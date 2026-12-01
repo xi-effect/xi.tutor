@@ -59,7 +59,12 @@ import {
 import { registerBoardAssetHygiene } from '../../../utils/boardAssetHygiene';
 import { hasBoardDeepLinkSearch, type BoardDeepLinkSearch } from '../../../utils/boardDeepLink';
 import { isBoardStoreReady } from '../../../utils/boardStoreStatus';
-import { focusDemoBoardGuide } from '../../../demo/demoBoardGuideCamera';
+import {
+  decideInitialBoardCamera,
+  focusDemoBoardGuide,
+  hasDemoBoardGuide,
+  isUserCameraMove,
+} from '../../../demo/demoBoardGuideCamera';
 import { useDrawStore, useFollowUserStore, useBoardPreferencesStore } from '../../../store';
 import { boardCustomShapeUtils } from '../../../shapes/boardShapeUtils';
 import { boardCustomTools } from '../../../shapes/boardCustomTools';
@@ -114,6 +119,11 @@ export const DrawCanvas = ({
   const allowPresentationZoom =
     broadcasterPresenceId != null && followingPresenceId === broadcasterPresenceId;
   const appliedInitialCameraRef = useRef(false);
+  const userMovedCameraRef = useRef(false);
+  const savedCameraRestoredRef = useRef(false);
+  const cameraSettleRef = useRef({ startedAt: 0, w: 0, h: 0 });
+  const getUserCameraRef = useRef(getUserCamera);
+  getUserCameraRef.current = getUserCamera;
   const didResetDrawScaleRef = useRef(false);
   const search = useSearch({ strict: false }) as BoardDeepLinkSearch;
   const hasDeepLink = hasBoardDeepLinkSearch(search);
@@ -291,50 +301,88 @@ export const DrawCanvas = ({
     }
   }, [editor, isReadonly]);
 
-  // Камеру демодоски ставим после раскладки холста. Ранний кадр на нулевом размере
-  // оставляет приветственный блок в левом верхнем углу, и сохранённая камера его закрепляет.
+  // Камеру демодоски ставим после раскладки холста и только на первом заходе.
+  // Сдвиг пользователя и сохранённая камера следующих заходов это перебивают.
   useEffect(() => {
     if (!editor || !isBoardStoreReady(status) || hasDeepLink) return;
 
-    let framedWidth = 0;
-    let framedHeight = 0;
-    const startedAt = Date.now();
+    if (cameraSettleRef.current.startedAt === 0) {
+      cameraSettleRef.current.startedAt = Date.now();
+    }
+
+    let applying = false;
+
+    const rememberFrame = (width: number, height: number) => {
+      cameraSettleRef.current.w = width;
+      cameraSettleRef.current.h = height;
+      appliedInitialCameraRef.current = true;
+    };
 
     const apply = () => {
-      const viewport = editor.getViewportScreenBounds();
-      const layoutChanged =
-        Math.abs(viewport.width - framedWidth) > 24 ||
-        Math.abs(viewport.height - framedHeight) > 24;
-      if (framedWidth > 0 && !layoutChanged) return;
-      if (framedWidth > 0 && Date.now() - startedAt > 2500) return;
+      if (applying) return;
+      applying = true;
+      try {
+        const viewport = editor.getViewportScreenBounds();
+        const saved = getUserCameraRef.current();
+        const decision = decideInitialBoardCamera({
+          viewport: { w: viewport.width, h: viewport.height },
+          hasSavedCamera: saved != null,
+          savedRestored: savedCameraRestoredRef.current,
+          userMoved: userMovedCameraRef.current,
+          hasGuide: hasDemoBoardGuide(editor),
+          pageHasShapes: editor.getCurrentPageShapes().length > 0,
+          framed: { w: cameraSettleRef.current.w, h: cameraSettleRef.current.h },
+          elapsedMs: Date.now() - cameraSettleRef.current.startedAt,
+          placed: appliedInitialCameraRef.current,
+        });
 
-      if (focusDemoBoardGuide(editor)) {
-        framedWidth = viewport.width;
-        framedHeight = viewport.height;
-        appliedInitialCameraRef.current = true;
-        return;
+        if (decision === 'wait' || decision === 'keep') return;
+
+        if (decision === 'restore-saved') {
+          if (!saved) return;
+          editor.setCamera(saved);
+          savedCameraRestoredRef.current = true;
+          rememberFrame(viewport.width, viewport.height);
+          return;
+        }
+
+        if (decision === 'focus-guide') {
+          if (!focusDemoBoardGuide(editor)) return;
+          rememberFrame(viewport.width, viewport.height);
+          return;
+        }
+
+        rememberFrame(viewport.width, viewport.height);
+      } finally {
+        applying = false;
       }
-
-      if (viewport.width < 320 || viewport.height < 320) return;
-      if (editor.getCurrentPageShapes().length === 0 || appliedInitialCameraRef.current) return;
-
-      const saved = getUserCamera();
-      if (saved) editor.setCamera(saved);
-      framedWidth = viewport.width;
-      framedHeight = viewport.height;
-      appliedInitialCameraRef.current = true;
     };
 
     apply();
 
-    const unsubscribe = editor.store.listen(() => apply());
+    const unsubscribe = editor.store.listen((entry) => {
+      if (!applying && isUserCameraMove(entry.source, Object.values(entry.changes.updated))) {
+        userMovedCameraRef.current = true;
+      }
+      apply();
+    });
     const container = editor.getContainer();
     const observer = new ResizeObserver(() => apply());
     observer.observe(container);
     const stop = window.setTimeout(() => {
-      if (appliedInitialCameraRef.current) return;
-      const saved = getUserCamera();
-      if (saved) editor.setCamera(saved);
+      if (
+        userMovedCameraRef.current ||
+        savedCameraRestoredRef.current ||
+        appliedInitialCameraRef.current
+      ) {
+        return;
+      }
+      const saved = getUserCameraRef.current();
+      if (!saved) return;
+      applying = true;
+      editor.setCamera(saved);
+      applying = false;
+      savedCameraRestoredRef.current = true;
       appliedInitialCameraRef.current = true;
     }, 4000);
 
@@ -343,12 +391,14 @@ export const DrawCanvas = ({
       observer.disconnect();
       unsubscribe();
     };
-  }, [editor, status, hasDeepLink, getUserCamera]);
+  }, [editor, status, hasDeepLink]);
 
   // Сохранение камеры при уходе: с вкладки, закрытии страницы или уходе с доски в приложении (без таймера — не дёргаем Document changed)
   useEffect(() => {
     if (!editor) return;
     const saveCameraIfNotFollowing = () => {
+      // Ранний кадр до раскладки не записываем: иначе угол холста закрепляется как камера пользователя.
+      if (!appliedInitialCameraRef.current && !userMovedCameraRef.current) return;
       if (!useFollowUserStore.getState().followingPresenceId) setUserCamera(editor.getCamera());
     };
     const onVisibilityChange = () => {

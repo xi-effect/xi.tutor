@@ -32,7 +32,81 @@ export const cameraCenteredOnBounds = (
   z: zoom,
 });
 
-const MIN_GUIDE_VIEWPORT = 320;
+export const MIN_GUIDE_VIEWPORT = 320;
+export const GUIDE_CAMERA_LAYOUT_EPSILON = 24;
+export const GUIDE_CAMERA_SETTLE_MS = 2500;
+
+/** Сдвиг меньше этого — служебный толчок камеры, не жест пользователя. */
+const USER_CAMERA_MOVE_EPSILON = 0.5;
+const USER_CAMERA_ZOOM_EPSILON = 0.001;
+
+export const camerasNear = (a: GuideCamera, b: GuideCamera): boolean =>
+  Math.abs(a.x - b.x) < USER_CAMERA_MOVE_EPSILON &&
+  Math.abs(a.y - b.y) < USER_CAMERA_MOVE_EPSILON &&
+  Math.abs(a.z - b.z) < USER_CAMERA_ZOOM_EPSILON;
+
+type CameraSnapshot = { typeName?: string; x?: number; y?: number; z?: number };
+
+/** Пользователь сам сдвинул камеру. Удалённая гидрация и микродвижение сюда не входят. */
+export const isUserCameraMove = (
+  source: 'user' | 'remote',
+  updated: ReadonlyArray<readonly [CameraSnapshot, CameraSnapshot]>,
+): boolean => {
+  if (source !== 'user') return false;
+  return updated.some(([from, to]) => {
+    if (to.typeName !== 'camera') return false;
+    if (
+      typeof from.x !== 'number' ||
+      typeof from.y !== 'number' ||
+      typeof from.z !== 'number' ||
+      typeof to.x !== 'number' ||
+      typeof to.y !== 'number' ||
+      typeof to.z !== 'number'
+    ) {
+      return false;
+    }
+    return !camerasNear(from as GuideCamera, to as GuideCamera);
+  });
+};
+
+export type InitialCameraDecision = 'wait' | 'keep' | 'restore-saved' | 'focus-guide' | 'done';
+
+/**
+ * Первый заход на демодоску показывает приветственный блок.
+ * После сдвига камеры и на следующих заходах возвращаем позицию пользователя.
+ */
+export const decideInitialBoardCamera = (input: {
+  viewport: { w: number; h: number };
+  hasSavedCamera: boolean;
+  savedRestored: boolean;
+  userMoved: boolean;
+  hasGuide: boolean;
+  pageHasShapes: boolean;
+  framed: { w: number; h: number };
+  elapsedMs: number;
+  placed: boolean;
+}): InitialCameraDecision => {
+  if (input.userMoved || input.savedRestored) return 'keep';
+
+  const viewportReady =
+    input.viewport.w >= MIN_GUIDE_VIEWPORT && input.viewport.h >= MIN_GUIDE_VIEWPORT;
+  if (!viewportReady) return 'wait';
+
+  if (input.hasSavedCamera) return 'restore-saved';
+
+  const layoutChanged =
+    Math.abs(input.viewport.w - input.framed.w) > GUIDE_CAMERA_LAYOUT_EPSILON ||
+    Math.abs(input.viewport.h - input.framed.h) > GUIDE_CAMERA_LAYOUT_EPSILON;
+
+  if (input.placed && !layoutChanged) return 'keep';
+  if (input.placed && input.elapsedMs > GUIDE_CAMERA_SETTLE_MS) return 'keep';
+  if (input.hasGuide) return 'focus-guide';
+  if (!input.pageHasShapes) return 'wait';
+  return 'done';
+};
+
+export const hasDemoBoardGuide = (editor: Editor): boolean =>
+  DEMO_BOARD_GUIDE_SHAPE_IDS.some((id) => editor.getShape(id as DrShapeId));
 
 /** Ставит камеру по центру приветственного блока демодоски. */
 export const focusDemoBoardGuide = (editor: Editor): boolean => {
