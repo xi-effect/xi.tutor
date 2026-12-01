@@ -1,94 +1,109 @@
 import { createRequire } from 'node:module';
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, powerMonitor } from 'electron';
 import type { AppUpdater } from 'electron-updater';
 import { EVENTS } from '../shared/channels';
+import { DESKTOP_DOWNLOAD_PAGE_URL } from '../shared/constants';
 import type { UpdaterState } from '../shared/types';
 import { openExternalUrl } from './navigation';
 import { sendToRenderer } from './send';
 import {
-  feedDirectoryUrl,
-  isReleasePageUrl,
-  pickLatestElectronTag,
-  publishedStableTagNames,
-  releasePageUrl,
-  releasesApiUrl,
+  UPDATE_COPY,
+  isDesktopDownloadPage,
+  manualUpdateMessage,
+  stableReleaseVersion,
+  updateDelivery,
+  updateFeedUrl,
 } from './updater-feed';
+import {
+  createUpdateCheckGate,
+  resolveCheckEvent,
+  type UpdateCheckEvent,
+  type UpdateCheckSource,
+} from './updater-policy';
+import { startUpdateScheduler } from './updater-schedule';
 
 const nodeRequire = createRequire(import.meta.url);
 
-const EMPTY: UpdaterState = {
-  status: 'not-available',
-  version: null,
-  percent: null,
-  releaseUrl: null,
-  canInstall: false,
-  message: null,
-};
+function emptyState(): UpdaterState {
+  return {
+    status: 'not-available',
+    version: null,
+    percent: null,
+    releaseUrl: null,
+    canInstall: false,
+    delivery: updateDelivery(process.platform),
+    message: null,
+  };
+}
 
-const PUBLIC_ERROR = 'Не удалось проверить обновления';
-const DOWNLOAD_ERROR = 'Не удалось скачать обновление';
-const STABLE_VERSION = /^\d+\.\d+\.\d+$/;
-
-let state: UpdaterState = EMPTY;
-let checking = false;
+let state: UpdaterState = emptyState();
 let updaterPromise: Promise<AppUpdater> | null = null;
+let checkTask: Promise<UpdaterState> | null = null;
+let checkFailureRecorded = false;
+let updateSchedule: { stop: () => void } | null = null;
+const updateCheckGate = createUpdateCheckGate();
 
 export function getUpdaterState(): UpdaterState {
   return state;
 }
 
+function sameSnapshot(left: UpdaterState, right: UpdaterState): boolean {
+  return (
+    left.status === right.status &&
+    left.version === right.version &&
+    left.percent === right.percent &&
+    left.releaseUrl === right.releaseUrl &&
+    left.canInstall === right.canInstall &&
+    left.delivery === right.delivery &&
+    left.message === right.message
+  );
+}
+
 function emit(next: UpdaterState): void {
+  if (sameSnapshot(state, next)) return;
   state = next;
   for (const window of BrowserWindow.getAllWindows()) {
     sendToRenderer(window.webContents, EVENTS.updaterState, next);
   }
 }
 
-function errorState(message: string): UpdaterState {
+function view(patch: Partial<UpdaterState> & Pick<UpdaterState, 'status'>): UpdaterState {
   return {
-    status: 'error',
-    version: state.version,
-    percent: null,
-    releaseUrl: state.releaseUrl,
-    canInstall: false,
-    message,
+    status: patch.status,
+    version: patch.version ?? null,
+    percent: patch.percent ?? null,
+    releaseUrl: patch.releaseUrl ?? null,
+    canInstall: patch.canInstall ?? false,
+    delivery: patch.delivery ?? updateDelivery(process.platform),
+    message: patch.message ?? null,
   };
 }
 
-function stableVersion(version: unknown): string | null {
-  return typeof version === 'string' && STABLE_VERSION.test(version) ? version : null;
+function errorState(message: string): UpdaterState {
+  return view({
+    status: 'error',
+    version: state.version,
+    releaseUrl: state.releaseUrl,
+    delivery: state.delivery,
+    message,
+  });
 }
 
-async function reportError(error: unknown, message = PUBLIC_ERROR): Promise<void> {
+async function logUpdaterError(error: unknown): Promise<void> {
   try {
     const logModule = await import('electron-log/main');
     logModule.default.error('[xi.electron] updater', error);
   } catch (logError) {
     console.error('[xi.electron] updater', error, logError);
   }
-  emit(errorState(message));
 }
 
-async function resolveLatestTag(): Promise<string | null> {
-  const tags: string[] = [];
-  for (let page = 1; page <= 5; page += 1) {
-    const response = await fetch(releasesApiUrl(page), {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'sovlium',
-      },
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (response.status === 404) return pickLatestElectronTag(tags);
-    if (!response.ok) {
-      throw new Error(`GitHub releases feed returned ${response.status}`);
-    }
-    const body: unknown = await response.json();
-    if (!Array.isArray(body) || body.length === 0) break;
-    tags.push(...publishedStableTagNames(body));
-    if (body.length < 100) break;
-  }
-  return pickLatestElectronTag(tags);
+async function reportError(
+  error: unknown,
+  message: string = UPDATE_COPY.checkFailed,
+): Promise<void> {
+  await logUpdaterError(error);
+  emit(errorState(message));
 }
 
 async function loadUpdater(): Promise<AppUpdater> {
@@ -120,6 +135,12 @@ async function createUpdater(): Promise<AppUpdater> {
     autoUpdater.autoInstallOnAppQuit = false;
     autoUpdater.allowPrerelease = false;
     autoUpdater.allowDowngrade = false;
+    // Same directory as app-update.yml. Runtime wins if the baked file is stale.
+    autoUpdater.setFeedURL({
+      provider: 'generic',
+      url: updateFeedUrl(),
+      channel: 'latest',
+    });
     bindUpdater(autoUpdater);
     return autoUpdater;
   } catch (error) {
@@ -128,141 +149,261 @@ async function createUpdater(): Promise<AppUpdater> {
   }
 }
 
+function availableState(version: string): UpdaterState {
+  if (updateDelivery(process.platform) === 'manual') {
+    return view({
+      status: 'available',
+      version,
+      releaseUrl: DESKTOP_DOWNLOAD_PAGE_URL,
+      delivery: 'manual',
+      message: manualUpdateMessage(version),
+    });
+  }
+  return view({
+    status: 'available',
+    version,
+    delivery: 'auto',
+  });
+}
+
+/** First failure of this attempt wins. A settled result is not turned into an error. */
+function rememberCheckFailure(): boolean {
+  if (!updateCheckGate.fail()) return false;
+  if (checkFailureRecorded) return false;
+  checkFailureRecorded = true;
+  return true;
+}
+
+function showCheckFailure(error: unknown): void {
+  if (!rememberCheckFailure()) return;
+  if (updateCheckGate.reportsToUser()) emit(errorState(UPDATE_COPY.checkFailed));
+  void logUpdaterError(error);
+}
+
+function applyAvailable(version: string): void {
+  updateCheckGate.noteSettled();
+  const ui = resolveCheckEvent(state, updateCheckGate.reportsToUser(), {
+    kind: 'available',
+    version,
+  });
+  if (ui.kind === 'available') emit(availableState(ui.version));
+}
+
+function applyCheckEvent(event: UpdateCheckEvent): void {
+  const ui = resolveCheckEvent(state, updateCheckGate.reportsToUser(), event);
+  if (ui.kind === 'checking') emit(view({ status: 'checking' }));
+  if (ui.kind === 'not-available') {
+    emit(view({ status: 'not-available', message: UPDATE_COPY.upToDate }));
+  }
+}
+
 function bindUpdater(autoUpdater: AppUpdater): void {
   autoUpdater.on('checking-for-update', () => {
-    if (state.status === 'downloading' || state.status === 'downloaded') return;
-    emit({ ...EMPTY, status: 'checking' });
+    applyCheckEvent({ kind: 'checking' });
   });
 
   autoUpdater.on('update-available', (info) => {
-    const version = stableVersion(info.version);
+    if (state.status === 'downloading' || state.status === 'downloaded') return;
+    const version = stableReleaseVersion(info.version);
     if (!version) {
-      emit(EMPTY);
+      showCheckFailure(new Error('updater announced a version that is not X.Y.Z'));
       return;
     }
-    emit({
-      status: 'available',
-      version,
-      percent: null,
-      releaseUrl: releasePageUrl(version),
-      canInstall: false,
-      message: null,
-    });
+    applyAvailable(version);
   });
 
   autoUpdater.on('download-progress', (progress) => {
+    if (updateDelivery(process.platform) !== 'auto') return;
     const percent = Number.isFinite(progress.percent)
       ? Math.max(0, Math.min(100, Math.round(progress.percent)))
       : null;
-    emit({
-      status: 'downloading',
-      version: state.version,
-      percent,
-      releaseUrl: state.releaseUrl,
-      canInstall: false,
-      message: null,
-    });
+    emit(
+      view({
+        status: 'downloading',
+        version: state.version,
+        percent,
+        releaseUrl: state.releaseUrl,
+        delivery: 'auto',
+      }),
+    );
   });
 
   autoUpdater.on('update-downloaded', (info) => {
-    const version = stableVersion(info.version) ?? state.version;
-    emit({
-      status: 'downloaded',
-      version,
-      percent: 100,
-      releaseUrl: version ? releasePageUrl(version) : state.releaseUrl,
-      canInstall: true,
-      message: null,
-    });
+    const version = stableReleaseVersion(info.version) ?? state.version;
+    if (updateDelivery(process.platform) !== 'auto' || !version) {
+      emit(version ? availableState(version) : errorState(UPDATE_COPY.installFailed));
+      return;
+    }
+    emit(
+      view({
+        status: 'downloaded',
+        version,
+        percent: 100,
+        canInstall: true,
+        delivery: 'auto',
+      }),
+    );
   });
 
   autoUpdater.on('update-not-available', () => {
-    emit(EMPTY);
+    if (state.status === 'downloading' || state.status === 'downloaded') return;
+    updateCheckGate.noteSettled();
+    applyCheckEvent({ kind: 'not-available' });
   });
 
   autoUpdater.on('error', (error) => {
-    const message = state.status === 'downloading' ? DOWNLOAD_ERROR : PUBLIC_ERROR;
-    void reportError(error, message);
+    if (state.status === 'downloading' || state.status === 'downloaded') {
+      const message =
+        state.status === 'downloading' ? UPDATE_COPY.downloadFailed : UPDATE_COPY.installFailed;
+      void reportError(error, message);
+      return;
+    }
+    // Squirrel.Mac can emit after a read-only check on an unsigned build.
+    // That must not replace a finished result or block the app.
+    if (updateDelivery(process.platform) === 'manual' && state.status !== 'checking') {
+      void logUpdaterError(error);
+      rememberCheckFailure();
+      return;
+    }
+    showCheckFailure(error);
   });
 }
 
 /**
  * Packaged-app updater.
  *
- * `/releases/latest` is not the Electron feed: another product release can be
- * newer. The newest published `electron-v*` tag on xi-effect/xi.tutor is
- * resolved from the public GitHub releases list (drafts and pre-releases are
- * skipped), then electron-updater reads `latest.yml` / `latest-mac.yml` from
- * that release.
+ * The feed is the generic directory `https://releases.sovlium.ru/desktop/`.
+ * electron-updater reads `latest.yml` or `latest-mac.yml` from it.
+ * Download and quitAndInstall run only after the user asks, and only where
+ * installation is supported. On unsigned macOS the check stays read-only.
  *
- * Download and quitAndInstall run only after the user asks.
+ * Call once after `app.whenReady()`. Dev builds do not schedule checks.
  */
 export function initUpdater(): void {
-  if (!app.isPackaged) return;
-  void checkForUpdates();
+  if (!app.isPackaged || updateSchedule) return;
+  updateSchedule = startUpdateScheduler({
+    check: () => checkForUpdates({ source: 'automatic' }),
+    getLastAttemptAt: () => updateCheckGate.lastAttemptAt(),
+    subscribeResume: (listener) => {
+      powerMonitor.on('resume', listener);
+      return () => {
+        powerMonitor.removeListener('resume', listener);
+      };
+    },
+    subscribeQuit: (listener) => {
+      app.on('will-quit', listener);
+      return () => {
+        app.removeListener('will-quit', listener);
+      };
+    },
+    logError: (error) => {
+      void logUpdaterError(error);
+    },
+  });
 }
 
-export async function checkForUpdates(): Promise<UpdaterState> {
-  if (!app.isPackaged) {
-    emit(EMPTY);
-    return state;
-  }
-  if (checking || state.status === 'downloading' || state.status === 'downloaded') {
-    return state;
-  }
-
-  checking = true;
-  emit({ ...EMPTY, status: 'checking' });
+async function performCheck(): Promise<UpdaterState> {
   try {
+    applyCheckEvent({ kind: 'checking' });
     const updater = await loadUpdater();
-    const tag = await resolveLatestTag();
-    const feed = tag ? feedDirectoryUrl(tag) : null;
-    if (!feed) {
-      emit(EMPTY);
-      return state;
+    const result = await updater.checkForUpdates();
+    if (result == null) {
+      showCheckFailure(new Error('updater check returned no result'));
     }
-    updater.setFeedURL({ provider: 'generic', url: feed });
-    await updater.checkForUpdates();
   } catch (error) {
-    await reportError(error);
-  } finally {
-    checking = false;
+    showCheckFailure(error);
   }
   return state;
 }
 
+/**
+ * Shared check for the scheduler, wake-from-sleep, and the About button.
+ * `source` defaults to manual so an explicit user action keeps its status text.
+ * Automatic failures are logged and do not replace a banner already on screen.
+ */
+export async function checkForUpdates(options?: {
+  source?: UpdateCheckSource;
+}): Promise<UpdaterState> {
+  const source = options?.source ?? 'manual';
+  if (!app.isPackaged) {
+    emit(emptyState());
+    return state;
+  }
+
+  const started = updateCheckGate.begin(source, state.status);
+  if (started.action === 'skip') return state;
+  if (started.action === 'join') {
+    if (started.feedback === 'checking') emit(view({ status: 'checking' }));
+    else if (started.feedback === 'error') emit(errorState(UPDATE_COPY.checkFailed));
+    return checkTask ?? state;
+  }
+
+  checkFailureRecorded = false;
+  let resolveTask: (value: UpdaterState) => void = () => {};
+  const task = new Promise<UpdaterState>((resolve) => {
+    resolveTask = resolve;
+  });
+  checkTask = task;
+
+  void performCheck()
+    .then((result) => {
+      resolveTask(result);
+    })
+    .catch((error: unknown) => {
+      console.error('[xi.electron] updater', error);
+      resolveTask(state);
+    })
+    .finally(() => {
+      updateCheckGate.finish();
+      if (checkTask === task) checkTask = null;
+    });
+
+  return task;
+}
+
 export async function downloadAvailableUpdate(): Promise<boolean> {
-  if (!app.isPackaged || state.status !== 'available') return false;
-  try {
-    const updater = await loadUpdater();
-    emit({
+  if (!app.isPackaged || updateDelivery(process.platform) !== 'auto') return false;
+  if (state.status === 'downloading' || state.status === 'downloaded') return false;
+  if (checkTask) await checkTask;
+  if (state.status !== 'available') return false;
+  // Claim the download before the next await so a second click cannot restart it.
+  emit(
+    view({
       status: 'downloading',
       version: state.version,
       percent: 0,
       releaseUrl: state.releaseUrl,
-      canInstall: false,
-      message: null,
-    });
+      delivery: 'auto',
+    }),
+  );
+  try {
+    const updater = await loadUpdater();
     void updater.downloadUpdate().catch((error: unknown) => {
-      void reportError(error, DOWNLOAD_ERROR);
+      void reportError(error, UPDATE_COPY.downloadFailed);
     });
     return true;
   } catch (error) {
-    await reportError(error, DOWNLOAD_ERROR);
+    await reportError(error, UPDATE_COPY.downloadFailed);
     return false;
   }
 }
 
 export async function installDownloadedUpdate(): Promise<boolean> {
+  if (updateDelivery(process.platform) !== 'auto') return false;
   if (state.status !== 'downloaded' || !state.canInstall) return false;
-  const updater = await loadUpdater();
-  updater.quitAndInstall(false, true);
-  return true;
+  try {
+    const updater = await loadUpdater();
+    updater.quitAndInstall(false, true);
+    return true;
+  } catch (error) {
+    await reportError(error, UPDATE_COPY.installFailed);
+    return false;
+  }
 }
 
 export async function openUpdateRelease(): Promise<boolean> {
   const url = state.releaseUrl;
-  if (!url || !isReleasePageUrl(url)) return false;
+  if (!url || !isDesktopDownloadPage(url)) return false;
   await openExternalUrl(url);
   return true;
 }

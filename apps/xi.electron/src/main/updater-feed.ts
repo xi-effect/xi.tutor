@@ -1,11 +1,58 @@
-import { ELECTRON_GITHUB_RELEASE } from '../shared/constants.ts';
+import { DESKTOP_DOWNLOAD_PAGE_URL, DESKTOP_UPDATE_FEED_URL } from '../shared/constants.ts';
+import type { UpdateDelivery } from '../shared/types.ts';
 
 const STABLE_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
-const STABLE_TAG = new RegExp(`^${ELECTRON_GITHUB_RELEASE.tagPrefix}(\\d+\\.\\d+\\.\\d+)$`);
-const RELEASE_TAG = new RegExp(
-  `/releases/tag/(${ELECTRON_GITHUB_RELEASE.tagPrefix}(\\d+\\.\\d+\\.\\d+))(?![\\w.-])`,
-  'g',
-);
+
+/**
+ * Temporary limit for the current beta builds.
+ *
+ * macOS artifacts are ad-hoc signed (`identity: '-'` in electron-builder.yml)
+ * and are not notarized. Squirrel.Mac cannot install them, so a newer version
+ * is only announced and the user installs the DMG from the download page.
+ *
+ * Set this to `true` after the Developer ID certificate and notarization are
+ * in place. Windows is unaffected: it keeps the normal download and install.
+ */
+export const MACOS_AUTOMATIC_UPDATES = false;
+
+export const UPDATE_COPY = {
+  upToDate: 'У вас установлена актуальная версия sovlium',
+  checkFailed: 'Не удалось проверить наличие обновлений. Попробуйте ещё раз позже.',
+  downloadFailed: 'Не удалось скачать обновление. Попробуйте ещё раз позже.',
+  installFailed: 'Не удалось установить обновление. Попробуйте ещё раз позже.',
+} as const;
+
+export function stableReleaseVersion(version: unknown): string | null {
+  return typeof version === 'string' && STABLE_VERSION.test(version) ? version : null;
+}
+
+export function manualUpdateMessage(version: string): string {
+  return `Доступна новая версия sovlium ${version}. Пока обновления на Mac устанавливаются вручную.`;
+}
+
+/** `latest.yml` on Windows, `latest-mac.yml` on macOS. Both sit in the feed directory. */
+export function updateManifestName(platform: 'darwin' | 'win32'): 'latest-mac.yml' | 'latest.yml' {
+  return platform === 'darwin' ? 'latest-mac.yml' : 'latest.yml';
+}
+
+export function updateFeedUrl(): string {
+  return DESKTOP_UPDATE_FEED_URL;
+}
+
+/**
+ * Windows installs through electron-updater.
+ * macOS installs automatically only after `MACOS_AUTOMATIC_UPDATES` is enabled.
+ * Any other platform stays manual so `quitAndInstall()` is not called there.
+ */
+export function updateDelivery(platform: NodeJS.Platform): UpdateDelivery {
+  if (platform === 'win32') return 'auto';
+  if (platform === 'darwin' && MACOS_AUTOMATIC_UPDATES) return 'auto';
+  return 'manual';
+}
+
+export function isDesktopDownloadPage(url: string): boolean {
+  return url === DESKTOP_DOWNLOAD_PAGE_URL;
+}
 
 function compareStable(left: string, right: string): number {
   const a = STABLE_VERSION.exec(left);
@@ -18,76 +65,8 @@ function compareStable(left: string, right: string): number {
   return 0;
 }
 
-/**
- * Tag names of published stable releases.
- * Drafts and GitHub pre-releases are ignored even when the tag looks like `electron-vX.Y.Z`.
- */
-export function publishedStableTagNames(releases: readonly unknown[]): string[] {
-  const tags: string[] = [];
-  for (const item of releases) {
-    if (!item || typeof item !== 'object') continue;
-    const record = item as Record<string, unknown>;
-    if (record.draft === true || record.prerelease === true) continue;
-    if (typeof record.tag_name === 'string') tags.push(record.tag_name);
-  }
-  return tags;
-}
-
 /** True when `candidate` is a newer stable `X.Y.Z` than `current`. */
 export function isNewerStableVersion(current: string, candidate: string): boolean {
   if (!STABLE_VERSION.test(current) || !STABLE_VERSION.test(candidate)) return false;
   return compareStable(candidate, current) > 0;
-}
-
-/** Newest stable `electron-vX.Y.Z` tag. Other tags and prereleases are ignored. */
-export function pickLatestElectronTag(tags: Iterable<string>): string | null {
-  const versions = new Map<string, string>();
-  for (const tag of tags) {
-    const match = STABLE_TAG.exec(tag);
-    const version = match?.[1];
-    if (!match || !version || !STABLE_VERSION.test(version)) continue;
-    versions.set(version, tag);
-  }
-  const latest = [...versions.keys()].sort(compareStable).at(-1);
-  return latest ? (versions.get(latest) ?? null) : null;
-}
-
-/**
- * Newest published `electron-vX.Y.Z` tag in the public GitHub releases Atom feed.
- * Drafts are absent from that feed.
- */
-export function pickLatestElectronReleaseTag(atomXml: string): string | null {
-  const tags: string[] = [];
-  for (const match of atomXml.matchAll(RELEASE_TAG)) {
-    const tag = match[1];
-    if (tag) tags.push(tag);
-  }
-  return pickLatestElectronTag(tags);
-}
-
-export function releasesApiUrl(page: number): string {
-  const { owner, repo } = ELECTRON_GITHUB_RELEASE;
-  return `https://api.github.com/repos/${owner}/${repo}/releases?per_page=100&page=${page}`;
-}
-
-export function releasePageUrl(version: string): string | null {
-  if (!STABLE_VERSION.test(version)) return null;
-  const { owner, repo, tagPrefix } = ELECTRON_GITHUB_RELEASE;
-  return `https://github.com/${owner}/${repo}/releases/tag/${tagPrefix}${version}`;
-}
-
-export function isReleasePageUrl(url: string): boolean {
-  const { owner, repo, tagPrefix } = ELECTRON_GITHUB_RELEASE;
-  const match = new RegExp(
-    `^https://github\\.com/${owner}/${repo}/releases/tag/${tagPrefix}(\\d+\\.\\d+\\.\\d+)$`,
-  ).exec(url);
-  if (!match?.[1]) return false;
-  return releasePageUrl(match[1]) === url;
-}
-
-/** Directory that contains `latest.yml` / `latest-mac.yml` for one Electron release. */
-export function feedDirectoryUrl(tag: string): string | null {
-  const { owner, repo, tagPrefix } = ELECTRON_GITHUB_RELEASE;
-  if (!new RegExp(`^${tagPrefix}\\d+\\.\\d+\\.\\d+$`).test(tag)) return null;
-  return `https://github.com/${owner}/${repo}/releases/download/${tag}`;
 }

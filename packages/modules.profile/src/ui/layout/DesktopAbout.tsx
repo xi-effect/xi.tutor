@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Button } from '@xipkg/button';
 import { getSovliumDesktop, isElectronShell, type UpdaterState } from 'common.platform';
 
+const DOWNLOAD_PAGE_URL = 'https://sovlium.ru/desktop';
+const SUPPORT_URL = 'https://support.sovlium.ru';
+
 type AppMeta = {
   version: string;
   build: string;
@@ -50,8 +53,11 @@ export function DesktopAbout() {
   return (
     <div className="border-border-default flex shrink-0 flex-col gap-1 border-t pt-4">
       <p className="text-text-secondary text-xs font-medium">О приложении</p>
-      <p className="text-text-primary text-sm font-medium">sovlium Desktop</p>
-      <p className="text-text-secondary text-sm">{versionLine(meta, update)}</p>
+      <p className="text-text-primary text-sm font-medium">
+        sovlium Desktop
+        <span className="text-text-secondary ml-2 text-xs font-normal">Бета-версия</span>
+      </p>
+      <p className="text-text-secondary text-sm">{`Версия ${meta.version}`}</p>
       <p className="text-text-secondary text-sm">Сборка {meta.build}</p>
       {details ? <p className="text-text-secondary text-sm">{details}</p> : null}
       {action ? (
@@ -73,19 +79,40 @@ export function DesktopAbout() {
           {action.label}
         </Button>
       ) : null}
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+        <button
+          type="button"
+          className="text-text-link text-sm"
+          onClick={() => openPage(DOWNLOAD_PAGE_URL)}
+        >
+          Страница загрузки
+        </button>
+        <button
+          type="button"
+          className="text-text-link text-sm"
+          onClick={() => openPage(SUPPORT_URL)}
+        >
+          Поддержка
+        </button>
+      </div>
     </div>
   );
 }
 
-function versionLine(meta: AppMeta, update: UpdaterState | null): string {
-  if (!meta.isDebug && update?.status === 'not-available') {
-    return `Версия ${meta.version} актуальна`;
-  }
-  return `Версия ${meta.version}`;
+function openPage(url: string): void {
+  const desktop = getSovliumDesktop();
+  if (!desktop) return;
+  void desktop.external.openUrl(url);
 }
 
 function statusLine(meta: AppMeta, update: UpdaterState | null): string | null {
   if (meta.isDebug || !update) return null;
+  if (update.status === 'available' && update.delivery === 'manual') {
+    return (
+      update.message ||
+      'Доступна новая версия sovlium. Пока обновления на Mac устанавливаются вручную.'
+    );
+  }
   if (update.status === 'available' && update.version) {
     return `Доступна версия ${update.version}`;
   }
@@ -97,8 +124,9 @@ function statusLine(meta: AppMeta, update: UpdaterState | null): string | null {
     return update.version ? `Обновление ${update.version} готово` : 'Обновление готово';
   }
   if (update.status === 'checking') return 'Проверяем обновления…';
+  if (update.status === 'not-available') return update.message;
   if (update.status === 'error') {
-    return update.message || 'Не удалось проверить обновления';
+    return update.message || 'Не удалось проверить наличие обновлений. Попробуйте ещё раз позже.';
   }
   return null;
 }
@@ -111,10 +139,16 @@ function nextAction(
   run: (desktop: NonNullable<ReturnType<typeof getSovliumDesktop>>) => Promise<unknown>;
 } | null {
   if (meta.isDebug || !update) return null;
-  if (update.status === 'downloaded' && update.canInstall) {
+  if (update.status === 'downloaded' && update.canInstall && update.delivery !== 'manual') {
     return {
       label: 'Перезапустить и обновить',
       run: (desktop) => desktop.updater.install(),
+    };
+  }
+  if (update.status === 'available' && update.delivery === 'manual') {
+    return {
+      label: 'Скачать обновление',
+      run: (desktop) => desktop.updater.openRelease(),
     };
   }
   if (update.status === 'available') {

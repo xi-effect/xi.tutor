@@ -73,7 +73,7 @@ export const AudioPlayer = ({ shape }: AudioPlayerProps) => {
     ? shape.props.timecodes
     : shape.props.timecodes.filter((t) => t.visibleToAll);
 
-  const cardHeight = computeAudioShapeHeight(visibleTimecodes.length);
+  const cardHeight = Math.max(shape.props.h, computeAudioShapeHeight(visibleTimecodes.length));
 
   if (error) {
     return (
@@ -103,7 +103,7 @@ export const AudioPlayer = ({ shape }: AudioPlayerProps) => {
 
   return (
     <div
-      className="bg-background-surface border-border-default overflow-hidden rounded-xl border shadow-md"
+      className="bg-background-surface border-border-default flex flex-col overflow-hidden rounded-xl border shadow-md"
       data-board-interactive-card=""
       style={{
         pointerEvents: 'none',
@@ -164,10 +164,7 @@ export const AudioPlayer = ({ shape }: AudioPlayerProps) => {
         </div>
       </div>
 
-      <div
-        className="min-h-0 flex-1 overflow-y-auto"
-        style={{ maxHeight: cardHeight - AUDIO_SHAPE_HEIGHT }}
-      >
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <AudioTimecodesList
           timecodes={visibleTimecodes}
           isTutor={isTutor}

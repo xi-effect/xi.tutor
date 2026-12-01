@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { EVENTS, IPC } from '../shared/channels';
+import { DESKTOP_DOWNLOAD_PAGE_URL } from '../shared/constants';
 import {
   UPDATER_STATUSES,
   type ConferenceState,
@@ -41,22 +42,22 @@ function readUpdaterState(payload: unknown): UpdaterState {
       ? Math.max(0, Math.min(100, Math.round(record.percent)))
       : null;
   const releaseUrl =
-    typeof record.releaseUrl === 'string' &&
-    /^https:\/\/github\.com\/xi-effect\/xi\.tutor\/releases\/tag\/electron-v\d+\.\d+\.\d+$/.test(
-      record.releaseUrl,
-    )
+    typeof record.releaseUrl === 'string' && record.releaseUrl === DESKTOP_DOWNLOAD_PAGE_URL
       ? record.releaseUrl
       : null;
+  const delivery = record.delivery === 'manual' ? 'manual' : 'auto';
   const message =
-    status === 'error' && typeof record.message === 'string'
-      ? record.message.replace(/\s+/g, ' ').slice(0, 180)
+    (status === 'error' || status === 'available' || status === 'not-available') &&
+    typeof record.message === 'string'
+      ? record.message.replace(/\s+/g, ' ').trim().slice(0, 180)
       : null;
   return {
     status,
     version,
     percent,
     releaseUrl,
-    canInstall: record.canInstall === true && status === 'downloaded',
+    canInstall: delivery === 'auto' && record.canInstall === true && status === 'downloaded',
+    delivery,
     message,
   };
 }

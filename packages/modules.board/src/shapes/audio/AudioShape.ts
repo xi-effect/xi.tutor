@@ -1,15 +1,16 @@
-import { T, DrBaseShape } from '@ibodr/draw';
+import { T, DrBaseShape, type DrRichText } from '@ibodr/draw';
+import { richTextValidator } from '@ibodr/schema';
 
 export const AUDIO_SHAPE_WIDTH = 392;
 export const AUDIO_SHAPE_HEIGHT = 80;
 export const AUDIO_MIN_WIDTH = 392;
-/** Высота одной строки таймкода (до 3 строк описания) */
+/** Минимальная высота одной строки таймкода. Сверх неё свободная высота карточки делится поровну. */
 export const TIMECODE_ROW_HEIGHT = 56;
 
 export type AudioTimecode = {
   id: string;
   time: number;
-  label: string;
+  label: DrRichText;
   visibleToAll: boolean;
   /** Таймкод создан учеником — ему разрешено редактировать описание и удалять */
   createdByStudent?: boolean;
@@ -43,7 +44,7 @@ declare module '@ibodr/draw' {
 const timecodeValidator = T.object({
   id: T.string,
   time: T.number,
-  label: T.string,
+  label: richTextValidator,
   visibleToAll: T.boolean,
   createdByStudent: T.boolean.optional(),
 });
@@ -100,4 +101,18 @@ export function getVisibleTimecodesCount(timecodes: AudioTimecode[]): number {
 
 export function computeAudioShapeHeight(timecodeCount: number): number {
   return AUDIO_SHAPE_HEIGHT + timecodeCount * TIMECODE_ROW_HEIGHT;
+}
+
+/**
+ * Сохраняет запас высоты, который пользователь вытянул вручную,
+ * когда число таймкодов меняется.
+ */
+export function audioShapeHeightAfterCountChange(
+  currentHeight: number,
+  previousCount: number,
+  nextCount: number,
+): number {
+  if (nextCount <= 0) return AUDIO_SHAPE_HEIGHT;
+  const extra = Math.max(0, currentHeight - computeAudioShapeHeight(previousCount));
+  return computeAudioShapeHeight(nextCount) + extra;
 }

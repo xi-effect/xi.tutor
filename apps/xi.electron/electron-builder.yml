@@ -20,10 +20,13 @@ electronLanguages:
 mac:
   category: public.app-category.education
   icon: resources/icons/icon.icns
-  # Ad-hoc signature: an unsigned bundle downloaded from the internet is
-  # reported by Gatekeeper as "damaged" on Apple Silicon.
+  # Ad-hoc signature only. This is not a Developer ID and it does not turn
+  # Gatekeeper off. Without it, a downloaded app is often reported as
+  # "damaged" on Apple Silicon, so Intel and Apple Silicon beta builds would
+  # not open. The user still allows the first launch in System Settings.
   # TODO: after the Apple Developer certificate is available, set the signing
   # identity, turn hardenedRuntime back on, and enable notarization.
+  # Then set MACOS_AUTOMATIC_UPDATES in src/main/updater-feed.ts.
   identity: '-'
   hardenedRuntime: false
   gatekeeperAssess: false
@@ -53,7 +56,11 @@ dmg:
   artifactName: ${productName}-${version}-mac-${arch}.${ext}
 win:
   icon: resources/icons/icon.ico
-  # TODO: remove after Windows code signing is configured.
+  # Unsigned beta builds. SHA-512 from latest.yml is still verified by
+  # electron-updater. While this is false, publisherName is omitted from
+  # app-update.yml and Authenticode verification is skipped, so a missing
+  # certificate does not block the update. After the certificate is
+  # available, set this back to true.
   verifyUpdateCodeSignature: false
   target:
     - target: nsis
@@ -68,6 +75,11 @@ nsis:
   shortcutName: sovlium
   uninstallDisplayName: sovlium
   artifactName: ${productName}-Setup-${version}.${ext}
+# GitHub stays the only publisher: `--publish always` still uploads the draft
+# release electron-vX.Y.Z, and latest.yml is generated once. The client feed
+# is rewritten into app-update.yml by afterPack, because a second publish
+# provider duplicates files in latest-mac.yml.
+afterPack: scripts/write-app-update-yml.mjs
 publish:
   provider: github
   owner: xi-effect

@@ -1,11 +1,16 @@
 export const PRODUCT_NAME = 'sovlium';
 
-/** GitHub Releases feed for the Electron shell. Tags are `electron-vX.Y.Z`. */
-export const ELECTRON_GITHUB_RELEASE = {
-  owner: 'xi-effect',
-  repo: 'xi.tutor',
-  tagPrefix: 'electron-v',
-} as const;
+/**
+ * Generic electron-updater directory.
+ * `latest.yml`, `latest-mac.yml`, installers and blockmaps live here together.
+ * `downloads.json` is for the landing page and is not part of this feed.
+ * The same value is copied in `scripts/update-feed-url.mjs` for app-update.yml.
+ */
+export const DESKTOP_UPDATE_FEED_URL = 'https://releases.sovlium.ru/desktop/';
+
+/** Public page where a macOS user downloads the next DMG. */
+export const DESKTOP_DOWNLOAD_PAGE_URL = 'https://sovlium.ru/desktop';
+
 export const APP_ID = 'ru.sovlium.electron.dev';
 export const PARTITION = 'persist:sovlium';
 export const APP_ORIGIN = 'https://app.sovlium.ru';

@@ -118,6 +118,9 @@ export type DesktopNotificationPermission = 'granted' | 'denied' | 'default';
 export type UpdaterStatus =
   'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error';
 
+/** `auto` downloads and installs. `manual` only opens the download page. */
+export type UpdateDelivery = 'auto' | 'manual';
+
 /** Safe updater snapshot from the Electron main process. */
 export interface UpdaterState {
   status: UpdaterStatus;
@@ -126,6 +129,8 @@ export interface UpdaterState {
   releaseUrl: string | null;
   /** The package is downloaded and quitAndInstall is allowed. */
   canInstall: boolean;
+  /** How this platform installs a detected update. */
+  delivery: UpdateDelivery;
   message: string | null;
 }
 
@@ -234,7 +239,7 @@ export interface SovliumDesktopAPI {
     download(): Promise<boolean>;
     /** Quit and run the downloaded installer. No-op unless `canInstall`. */
     install(): Promise<boolean>;
-    /** Open the GitHub Release page for the detected version. */
+    /** Open the official desktop download page for a manual update. */
     openRelease(): Promise<boolean>;
   };
   events: {
