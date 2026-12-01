@@ -110,10 +110,12 @@ export {
 
 export {
   registerShareSourcePicker,
+  registerScreenCapturePrompt,
   getLastShareSource,
   SHARE_SOURCE_CHANGE_EVENT,
   type ShareSource,
   type ShareSourcePicker,
+  type ScreenCapturePrompt,
 } from './src/shareSourcePicker';
 
 export {

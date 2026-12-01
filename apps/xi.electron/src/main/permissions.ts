@@ -1,4 +1,4 @@
-import { desktopCapturer, systemPreferences, type Session } from 'electron';
+import { desktopCapturer, shell, systemPreferences, type Session } from 'electron';
 import type { MediaPermissionKind, MediaPermissionStatus } from '../shared/types';
 import { isSovliumHost, isTrustedRendererOrigin, parseUrl } from './security';
 import { isDev } from './config';
@@ -76,11 +76,20 @@ function enqueueMediaAccess<T>(task: () => Promise<T>): Promise<T> {
   return next;
 }
 
+const SCREEN_CAPTURE_SETTINGS_URL =
+  'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
+
 export async function requestMediaPermission(
   kind: MediaPermissionKind,
 ): Promise<MediaPermissionStatus> {
   if (kind === 'screen') {
-    return getMediaPermissionStatus(kind);
+    const status = await getMediaPermissionStatus(kind);
+    // macOS does not show a screen-recording prompt. Opening the pane is the request,
+    // including when an old switch is still on for a previous build.
+    if (process.platform === 'darwin') {
+      await shell.openExternal(SCREEN_CAPTURE_SETTINGS_URL);
+    }
+    return status;
   }
 
   const current = await getMediaPermissionStatus(kind);

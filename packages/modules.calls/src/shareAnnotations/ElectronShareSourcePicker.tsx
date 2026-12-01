@@ -5,7 +5,8 @@
  * shared (the annotation canvas is placed over it) and whether it is a window.
  */
 
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { isElectronShell, registerShareSourcePicker, type ShareSource } from 'common.platform';
 import { trackDesktopScreenShare } from '../desktopAnalytics';
 
@@ -101,7 +102,7 @@ function PickerDialog({ request, onClose }: { request: Request; onClose(): void 
 
   return (
     <div
-      className="fixed inset-0 z-1000 flex items-center justify-center bg-black/50 p-6"
+      className="fixed inset-0 z-[4000] flex items-center justify-center bg-black/50 p-6"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) finish(null);
@@ -163,10 +164,15 @@ export function ElectronShareSourcePicker(): ReactElement | null {
     );
   }, []);
 
+  const requestRef = useRef<Request | null>(null);
+  requestRef.current = request;
   useEffect(() => {
-    return () => request?.resolve(null);
-  }, [request]);
+    return () => requestRef.current?.resolve(null);
+  }, []);
 
   if (!request) return null;
-  return <PickerDialog request={request} onClose={() => setRequest(null)} />;
+  return createPortal(
+    <PickerDialog request={request} onClose={() => setRequest(null)} />,
+    document.body,
+  );
 }

@@ -46,6 +46,11 @@ function useIsTutor(): boolean {
   return user?.default_layout === 'tutor';
 }
 
+function isShareCancel(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : '';
+  return message.includes('Screen share was cancelled');
+}
+
 const secondaryButton =
   'bg-background-page text-text-secondary hover:bg-background-subtle text-s-base rounded-xl px-4 py-2 font-medium disabled:opacity-60';
 const primaryButton =
@@ -88,11 +93,12 @@ function HostDialog({ host, tutor, onClose }: DialogProps): ReactElement {
         if (localParticipant.isScreenShareEnabled) {
           await localParticipant.setScreenShareEnabled(false);
         }
-        // Goes through the Electron in-app picker so the shared display id is known.
+        // The same gate as the conference share button: screen-recording dialog, then the picker.
         await localParticipant.setScreenShareEnabled(true, { audio: true });
       } catch (err) {
-        // Cancelling the picker rejects as well.
-        console.warn('[modules.calls] screen share for remote control was not started', err);
+        if (!isShareCancel(err)) {
+          console.warn('[modules.calls] screen share for remote control was not started', err);
+        }
       } finally {
         setChoosingScreen(false);
       }

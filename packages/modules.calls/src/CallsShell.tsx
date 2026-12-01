@@ -20,6 +20,7 @@ import { NativeShareOverlayBridge } from './useNativeShareOverlay';
 import { ShareAnnotationPublisher } from './shareAnnotations/useShareAnnotationPublisher';
 import { ShareAnnotationsOverlay } from './shareAnnotations/ShareAnnotationsOverlay';
 import { ElectronShareAnnotations } from './shareAnnotations/ElectronShareAnnotations';
+import { ElectronScreenCapturePrompt } from './shareAnnotations/ElectronScreenCapturePrompt';
 import { ElectronShareSourcePicker } from './shareAnnotations/ElectronShareSourcePicker';
 import { RemoteControlViewer } from './remoteControl/RemoteControlViewer';
 import {
@@ -96,6 +97,7 @@ const CallsShellProviders = ({ children }: CallsShellPropsT) => {
               <RemoteControlHostControls />
             </RemoteControlHostProvider>
             <ElectronShareSourcePicker />
+            <ElectronScreenCapturePrompt />
             <RemoteControlViewer />
             <BoardCallStorageWarmup />
             <LessonRecordingHost />

@@ -1,6 +1,12 @@
-import { isDesktopNative, isElectronShell, isMobileNative, isNativeShell } from './detect';
+import {
+  getNativeOs,
+  isDesktopNative,
+  isElectronShell,
+  isMobileNative,
+  isNativeShell,
+} from './detect';
 import { invokeCommand } from './native';
-import { chooseShareSource } from './shareSourcePicker';
+import { chooseShareSource, requestScreenCapturePrompt } from './shareSourcePicker';
 
 export type MediaPermissionKind = 'camera' | 'microphone' | 'screen';
 export type MediaPermissionStatus = 'granted' | 'denied' | 'prompt' | 'unsupported';
@@ -407,7 +413,21 @@ export function installNativeMediaAdapters(): void {
         } as DisplayMediaStreamOptions;
       }
       if (isElectronShell()) {
-        if (!(await chooseShareSource())) {
+        if (getNativeOs() === 'macos') {
+          const status = await queryMediaPermission('screen');
+          if (status !== 'granted') {
+            const allowed = await requestScreenCapturePrompt();
+            if (!allowed) {
+              throw new DOMException('Screen share was cancelled', 'NotAllowedError');
+            }
+          }
+        }
+        const choice = await chooseShareSource();
+        if (choice === 'unavailable') {
+          await requestScreenCapturePrompt();
+          throw new DOMException('Screen share was cancelled', 'NotAllowedError');
+        }
+        if (choice !== 'ready') {
           throw new DOMException('Screen share was cancelled', 'NotAllowedError');
         }
         options = { ...options, video: fitDisplayVideo(options?.video) };
@@ -416,8 +436,13 @@ export function installNativeMediaAdapters(): void {
             ...options,
             selfBrowserSurface: 'exclude',
           } as DisplayMediaStreamOptions);
-        } catch {
-          return originalGetDisplayMedia!(options);
+        } catch (firstError) {
+          try {
+            return await originalGetDisplayMedia!(options);
+          } catch (secondError) {
+            if (getNativeOs() === 'macos') await requestScreenCapturePrompt();
+            throw secondError ?? firstError;
+          }
         }
       }
 
