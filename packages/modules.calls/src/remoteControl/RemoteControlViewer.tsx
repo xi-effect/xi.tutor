@@ -1,492 +1,612 @@
 /**
- * Viewer side of remote control: a "request control" pill on a remote screen
- * share and, once granted, an input layer over the video that streams mouse
- * and keyboard to the sharer. Works in the browser app as well as in the shell.
+ * Viewer side of remote control: once the sharer hands control over, a layer
+ * over the picture of their screen share streams the mouse and the keyboard
+ * to them. Works in the browser app as well as in the shell.
+ *
+ * The layer is a separate mode of the share tile: it is only there while the
+ * local participant is in control, it is framed, and a banner says whose
+ * computer is being driven and how to stop.
  */
 
 import {
-  useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocalParticipant, useRoomContext, useTracks } from '@livekit/components-react';
-import type { TrackReferenceOrPlaceholder } from '@livekit/components-core';
 import { RoomEvent, Track, type Participant } from 'livekit-client';
-import { Hand } from '@xipkg/icons';
+import { ArrowBottom, ArrowUp, Hand } from '@xipkg/icons';
 import type { RemoteInput, RemoteMouseButton } from 'common.platform';
-import { useVideoContentBox, useVideoElement } from '../shareAnnotations/videoElement';
-import { keyboardEventToInput, modifiersOf, remoteOrigin } from './keymap';
+import { useCurrentUser } from 'common.services';
+import { trackDesktopRemoteControl } from '../desktopAnalytics';
+import { useVideoElement } from '../shareAnnotations/videoElement';
 import {
-  REMOTE_CONTROL_TOPIC,
-  decodeRemoteControl,
-  encodeRemoteControl,
-  type RemoteControlMessage,
-} from './protocol';
+  normalizePoint,
+  parseObjectFit,
+  videoContentRect,
+  visibleRect,
+  type Rect,
+} from './geometry';
+import { InputEncoder } from './inputEncoder';
+import {
+  isComposingKey,
+  keyboardEventToInput,
+  modifiersOf,
+  remoteOrigin,
+  textToInputs,
+} from './keymap';
+import { REMOTE_CONTROL_TOPIC, decodeRemoteControl, encodeRemoteControl } from './protocol';
+import { TEXT, VIEWER_NOTICE_TEXT, controlledBy, viewerControlling } from './texts';
+import { RemoteControlViewerSession, type ViewerHostView } from './viewerSession';
 
-type HostState = { available: boolean; controller: string | null };
-type RequestState = 'pending' | 'denied';
-
-const DENIED_VISIBLE_MS = 4000;
+const TICK_MS = 1000;
 const LINE_HEIGHT_PX = 40;
 const PAGE_HEIGHT_PX = 800;
-const MOUSE_BUTTONS: Record<number, RemoteMouseButton> = { 0: 'left', 1: 'middle', 2: 'right' };
+/** A picture smaller than this cannot be pointed at with any precision. */
+const MIN_LAYER_PX = 80;
+/** Pointer moves wait for the previous one to leave, but not longer than this. */
+const MAX_LOSSY_WAIT_MS = 250;
 
-type Send = (message: RemoteControlMessage, reliable?: boolean) => void;
+const BUTTONS: Record<number, RemoteMouseButton> = { 0: 'left', 1: 'middle', 2: 'right' };
+/** Bits of `MouseEvent.buttons`. */
+const BUTTON_MASK: Record<RemoteMouseButton, number> = { left: 1, right: 2, middle: 4 };
 
-function clamp01(value: number): number {
-  return Math.min(1, Math.max(0, value));
+type Placement = {
+  /** The whole picture; it is what coordinates are relative to. */
+  content: Rect;
+  /** The part of it that is on screen. */
+  visible: Rect;
+};
+
+/** Read from the live layout, so zoom, resizing and a new resolution need no bookkeeping. */
+function measureVideo(video: HTMLVideoElement): Placement | null {
+  const view = video.ownerDocument.defaultView;
+  if (!view || !video.isConnected) return null;
+  const bounds = video.getBoundingClientRect();
+  const element = {
+    left: bounds.left,
+    top: bounds.top,
+    width: bounds.width,
+    height: bounds.height,
+  };
+  const fit = parseObjectFit(view.getComputedStyle(video).objectFit);
+  const content = videoContentRect(element, video.videoWidth, video.videoHeight, fit);
+  return content ? { content, visible: visibleRect(content, element) } : null;
 }
 
 function wheelScale(event: WheelEvent): number {
-  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return LINE_HEIGHT_PX;
-  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return PAGE_HEIGHT_PX;
+  if (event.deltaMode === 1) return LINE_HEIGHT_PX;
+  if (event.deltaMode === 2) return PAGE_HEIGHT_PX;
   return 1;
 }
 
-function useInputStream(surface: HTMLDivElement | null, send: Send): void {
-  const sendRef = useRef(send);
-  sendRef.current = send;
+/** 0.00001 of the widest display is a fraction of a pixel; the message gets shorter. */
+function compact(value: number): number {
+  return Math.round(value * 1e5) / 1e5;
+}
+
+function block(event: Event): void {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+/**
+ * Streams pointer, wheel and keyboard activity on `surface` while it is
+ * mounted. `sink` is an invisible text field: it is what makes composed input
+ * (dead keys, an IME, a virtual keyboard) arrive as text.
+ */
+function useInputCapture(
+  surface: HTMLDivElement | null,
+  sink: HTMLTextAreaElement | null,
+  video: HTMLVideoElement,
+  emit: (input: RemoteInput) => void,
+  lossyBusy: () => boolean,
+): void {
+  const emitRef = useRef(emit);
+  emitRef.current = emit;
+  const lossyBusyRef = useRef(lossyBusy);
+  lossyBusyRef.current = lossyBusy;
 
   useEffect(() => {
-    if (!surface) return;
+    const view = surface?.ownerDocument.defaultView;
+    if (!surface || !sink || !view) return;
     const origin = remoteOrigin();
-    const pressed = new Set<RemoteMouseButton>();
-    let frame = 0;
-    let move: { x: number; y: number } | null = null;
-    let wheel = { dx: 0, dy: 0 };
-
-    const input = (value: RemoteInput, reliable = true) =>
-      sendRef.current({ type: 'input', input: value }, reliable);
+    const encoder = new InputEncoder((input) => emitRef.current(input), origin);
 
     const pointOf = (event: MouseEvent) => {
-      const rect = surface.getBoundingClientRect();
-      return {
-        x: clamp01((event.clientX - rect.left) / rect.width),
-        y: clamp01((event.clientY - rect.top) / rect.height),
-      };
+      const placement = measureVideo(video);
+      if (!placement) return null;
+      const point = normalizePoint(event.clientX, event.clientY, placement.content);
+      return { x: compact(point.x), y: compact(point.y) };
     };
 
-    const flush = () => {
-      frame = 0;
-      if (move) {
-        input({ type: 'move', ...move }, false);
-        move = null;
-      }
-      const dx = Math.round(wheel.dx);
-      const dy = Math.round(wheel.dy);
-      if (dx !== 0 || dy !== 0) {
-        input({ type: 'wheel', dx, dy }, false);
-        wheel = { dx: 0, dy: 0 };
-      }
-    };
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(flush);
-    };
-
-    const block = (event: Event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-
-    const onMove = (event: MouseEvent) => {
-      // Keep dragging when the pointer leaves the video while a button is held.
-      if (pressed.size === 0 && !surface.contains(event.target as Node)) return;
-      move = pointOf(event);
-      schedule();
-    };
-
-    const button = (event: MouseEvent, down: boolean) => {
-      const which = MOUSE_BUTTONS[event.button];
-      if (!which) return;
-      if (down) pressed.add(which);
-      else if (!pressed.delete(which)) return;
-      move = null;
-      input({
-        type: 'button',
-        ...pointOf(event),
-        button: which,
-        down,
-        clicks: Math.max(1, event.detail || 1),
-        mods: modifiersOf(event),
-        origin,
-      });
-    };
-
-    const onDown = (event: MouseEvent) => {
+    const onPointerDown = (event: PointerEvent) => {
       block(event);
-      surface.focus({ preventScroll: true });
-      button(event, true);
+      sink.focus({ preventScroll: true });
+      const button = BUTTONS[event.button];
+      const point = pointOf(event);
+      if (!button || !point) return;
+      try {
+        // A drag keeps going when the pointer leaves the picture.
+        surface.setPointerCapture(event.pointerId);
+      } catch {
+        // the pointer is already gone
+      }
+      encoder.pointerDown(button, point, modifiersOf(event), event.timeStamp);
     };
-    const onUp = (event: MouseEvent) => {
-      if (pressed.size === 0) return;
-      if (surface.contains(event.target as Node)) block(event);
-      button(event, false);
+
+    const onPointerMove = (event: PointerEvent) => {
+      const point = pointOf(event);
+      if (!point) return;
+      // A second button pressed while the first is held arrives as a move.
+      const button = BUTTONS[event.button];
+      if (!button) {
+        encoder.pointerMove(point);
+      } else if (event.buttons & BUTTON_MASK[button]) {
+        encoder.pointerDown(button, point, modifiersOf(event), event.timeStamp);
+      } else {
+        encoder.pointerUp(button, point, modifiersOf(event));
+      }
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      block(event);
+      const button = BUTTONS[event.button];
+      const point = pointOf(event);
+      if (button && point) encoder.pointerUp(button, point, modifiersOf(event));
+      else encoder.releaseAll();
+    };
+
+    const releaseAll = () => encoder.releaseAll();
+    const onVisibility = () => {
+      if (surface.ownerDocument.visibilityState === 'hidden') encoder.releaseAll();
     };
 
     const onWheel = (event: WheelEvent) => {
       block(event);
       const scale = wheelScale(event);
-      wheel = { dx: wheel.dx + event.deltaX * scale, dy: wheel.dy + event.deltaY * scale };
-      schedule();
+      // Shift has already turned the scroll sideways here; it must not do so again there.
+      encoder.wheel(event.deltaX * scale, event.deltaY * scale, {
+        ...modifiersOf(event),
+        shift: false,
+      });
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // Composed text and the keys of a virtual keyboard arrive through the field below.
+      if (isComposingKey(event) || event.key === 'Unidentified') return;
       block(event);
-      const value = keyboardEventToInput(event, origin);
-      if (value) input(value);
+      const input = keyboardEventToInput(event, origin);
+      if (input) encoder.key(input);
     };
 
-    // Tile handlers (pin, fullscreen on double click) sit under the layer.
-    // No preventDefault on pointerdown: Chromium then drops the mousedown used above.
-    const swallowed = ['click', 'dblclick', 'auxclick', 'pointerdown', 'pointerup'];
-    const stop = (event: Event) => event.stopPropagation();
+    const sendText = (text: string | null) => {
+      for (const input of textToInputs(text ?? '')) encoder.key(input);
+      sink.value = '';
+    };
+    const onCompositionEnd = (event: CompositionEvent) => sendText(event.data);
+    const onInput = (event: Event) => {
+      const { inputType, data, isComposing } = event as InputEvent;
+      if (isComposing) return;
+      if (inputType === 'insertText' || inputType === 'insertReplacementText') sendText(data);
+      else if (inputType !== 'insertCompositionText') sink.value = '';
+    };
 
-    const view = surface.ownerDocument.defaultView ?? window;
-    surface.addEventListener('mousedown', onDown);
+    let lastFlush = 0;
+    let frame = view.requestAnimationFrame(function flush(time) {
+      frame = view.requestAnimationFrame(flush);
+      if (!encoder.hasPending()) return;
+      // On a slow connection positions are skipped, not queued.
+      if (lossyBusyRef.current() && time - lastFlush < MAX_LOSSY_WAIT_MS) return;
+      lastFlush = time;
+      encoder.flush();
+    });
+
+    // The local clipboard never travels: paste shortcuts are sent as keys and
+    // paste what is on the sharer's computer.
+    const clipboard = ['paste', 'copy', 'cut', 'drop', 'dragover'];
+    // Tile handlers (pin, fullscreen on double click) must not fire under the layer.
+    const swallowed = ['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup'];
+
+    surface.addEventListener('pointerdown', onPointerDown);
+    surface.addEventListener('pointermove', onPointerMove);
+    surface.addEventListener('pointerup', onPointerUp);
+    surface.addEventListener('pointercancel', releaseAll);
+    surface.addEventListener('lostpointercapture', releaseAll);
     surface.addEventListener('wheel', onWheel, { passive: false });
-    surface.addEventListener('keydown', onKeyDown);
-    surface.addEventListener('keyup', block);
-    surface.addEventListener('contextmenu', block);
-    for (const type of swallowed) surface.addEventListener(type, stop);
-    view.addEventListener('mousemove', onMove);
-    view.addEventListener('mouseup', onUp);
-    surface.focus({ preventScroll: true });
+    for (const type of swallowed) surface.addEventListener(type, block);
+    for (const type of clipboard) surface.addEventListener(type, block);
+    sink.addEventListener('keydown', onKeyDown);
+    sink.addEventListener('keyup', block);
+    sink.addEventListener('compositionend', onCompositionEnd);
+    sink.addEventListener('input', onInput);
+    view.addEventListener('blur', releaseAll);
+    surface.ownerDocument.addEventListener('visibilitychange', onVisibility);
 
     return () => {
-      surface.removeEventListener('mousedown', onDown);
+      surface.removeEventListener('pointerdown', onPointerDown);
+      surface.removeEventListener('pointermove', onPointerMove);
+      surface.removeEventListener('pointerup', onPointerUp);
+      surface.removeEventListener('pointercancel', releaseAll);
+      surface.removeEventListener('lostpointercapture', releaseAll);
       surface.removeEventListener('wheel', onWheel);
-      surface.removeEventListener('keydown', onKeyDown);
-      surface.removeEventListener('keyup', block);
-      surface.removeEventListener('contextmenu', block);
-      for (const type of swallowed) surface.removeEventListener(type, stop);
-      view.removeEventListener('mousemove', onMove);
-      view.removeEventListener('mouseup', onUp);
-      if (frame) window.cancelAnimationFrame(frame);
-      for (const which of pressed) {
-        input({
-          type: 'button',
-          x: move?.x ?? 0.5,
-          y: move?.y ?? 0.5,
-          button: which,
-          down: false,
-          clicks: 1,
-          mods: { shift: false, ctrl: false, alt: false, meta: false },
-          origin,
-        });
-      }
+      for (const type of swallowed) surface.removeEventListener(type, block);
+      for (const type of clipboard) surface.removeEventListener(type, block);
+      sink.removeEventListener('keydown', onKeyDown);
+      sink.removeEventListener('keyup', block);
+      sink.removeEventListener('compositionend', onCompositionEnd);
+      sink.removeEventListener('input', onInput);
+      view.removeEventListener('blur', releaseAll);
+      surface.ownerDocument.removeEventListener('visibilitychange', onVisibility);
+      view.cancelAnimationFrame(frame);
+      // Whatever is still held is lifted while the sharer still accepts input.
+      encoder.releaseAll();
     };
-  }, [surface]);
+  }, [surface, sink, video]);
 }
+
+/** A node the layer can be mounted in: the fullscreen element when the picture is inside one. */
+function useLayerContainer(video: HTMLVideoElement): HTMLElement {
+  const doc = video.ownerDocument;
+  const [container, setContainer] = useState<HTMLElement>(doc.body);
+
+  useEffect(() => {
+    const sync = () => {
+      const fullscreen = doc.fullscreenElement;
+      const inside =
+        fullscreen instanceof (doc.defaultView ?? window).HTMLElement &&
+        fullscreen !== video &&
+        fullscreen.contains(video);
+      setContainer(inside ? fullscreen : doc.body);
+    };
+    sync();
+    doc.addEventListener('fullscreenchange', sync);
+    return () => doc.removeEventListener('fullscreenchange', sync);
+  }, [doc, video]);
+
+  return container;
+}
+
+/**
+ * Keeps `layer` exactly over the visible picture. Done every frame and
+ * straight on the node: the tile moves with the layout, the window and the
+ * resolution of the share, none of which React knows about.
+ */
+function useLayerPlacement(
+  video: HTMLVideoElement,
+  layer: HTMLDivElement | null,
+  /** `false` — the layer shows itself only under the pointer. */
+  alwaysVisible: boolean,
+): void {
+  useEffect(() => {
+    const view = video.ownerDocument.defaultView;
+    if (!layer || !view) return;
+    let pointer: { x: number; y: number } | null = null;
+    const onPointer = (event: PointerEvent) => {
+      pointer = { x: event.clientX, y: event.clientY };
+    };
+    const onLeave = () => {
+      pointer = null;
+    };
+
+    let applied = '';
+    let frame = view.requestAnimationFrame(function place() {
+      frame = view.requestAnimationFrame(place);
+      const rect = measureVideo(video)?.visible;
+      let next = 'hidden';
+      if (rect && rect.width >= MIN_LAYER_PX && rect.height >= MIN_LAYER_PX) {
+        const hovered =
+          pointer !== null &&
+          pointer.x >= rect.left &&
+          pointer.x <= rect.left + rect.width &&
+          pointer.y >= rect.top &&
+          pointer.y <= rect.top + rect.height;
+        next = `${rect.left}|${rect.top}|${rect.width}|${rect.height}|${alwaysVisible || hovered}`;
+      }
+      if (next === applied) return;
+      applied = next;
+      if (!rect || next === 'hidden') {
+        layer.style.display = 'none';
+        return;
+      }
+      layer.style.display = 'block';
+      layer.style.left = `${rect.left}px`;
+      layer.style.top = `${rect.top}px`;
+      layer.style.width = `${rect.width}px`;
+      layer.style.height = `${rect.height}px`;
+      // Not opacity: an invisible button must not be clickable.
+      layer.style.visibility = next.endsWith('true') ? 'visible' : 'hidden';
+    });
+
+    const root = view.document.documentElement;
+    view.addEventListener('pointermove', onPointer, { passive: true });
+    root.addEventListener('pointerleave', onLeave);
+    return () => {
+      view.cancelAnimationFrame(frame);
+      view.removeEventListener('pointermove', onPointer);
+      root.removeEventListener('pointerleave', onLeave);
+    };
+  }, [video, layer, alwaysVisible]);
+}
+
+const pillClass =
+  'pointer-events-auto flex w-max max-w-full items-center gap-2 rounded-full bg-black/75 py-1 pl-3 text-xs-base text-white shadow-lg backdrop-blur';
+const pillButtonClass =
+  'bg-brand-80 hover:bg-brand-90 active:bg-brand-100 text-text-on-accent flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 font-medium';
+const pillIconButtonClass =
+  'flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-white/15';
 
 type LayerProps = {
   video: HTMLVideoElement;
-  controlling: boolean;
+  view: ViewerHostView;
+  sharerName: string;
   controllerName: string | null;
-  request: RequestState | undefined;
+  /** The local participant is a student, so the sharer is their tutor. */
+  student: boolean;
   onRequest(): void;
   onRelease(): void;
-  send: Send;
+  emit(input: RemoteInput): void;
+  lossyBusy(): boolean;
 };
-
-const pillClass =
-  'pointer-events-auto flex items-center gap-2 rounded-full bg-black/70 py-1 pl-3 text-xs-base text-white shadow-lg backdrop-blur';
-const pillButtonClass =
-  'bg-brand-80 hover:bg-brand-90 active:bg-brand-100 text-text-on-accent flex items-center gap-1.5 rounded-full px-3 py-1 font-medium';
 
 const ControlLayer = ({
   video,
-  controlling,
+  view,
+  sharerName,
   controllerName,
-  request,
+  student,
   onRequest,
   onRelease,
-  send,
+  emit,
+  lossyBusy,
 }: LayerProps) => {
-  const box = useVideoContentBox(video);
+  const container = useLayerContainer(video);
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
-  const [frame, setFrame] = useState<{
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-  } | null>(null);
-  useInputStream(controlling ? surface : null, send);
+  const [sink, setSink] = useState<HTMLTextAreaElement | null>(null);
+  const [bannerAtBottom, setBannerAtBottom] = useState(false);
 
-  useLayoutEffect(() => {
-    if (!box) return;
-    const place = () => {
-      const rect = video.getBoundingClientRect();
-      const next = {
-        left: rect.left + box.left,
-        top: rect.top + box.top,
-        width: box.width,
-        height: box.height,
-      };
-      setFrame((current) =>
-        current &&
-        current.left === next.left &&
-        current.top === next.top &&
-        current.width === next.width &&
-        current.height === next.height
-          ? current
-          : next,
-      );
-    };
-    place();
-    const observer = new ResizeObserver(place);
-    observer.observe(video);
-    const view = video.ownerDocument.defaultView;
-    view?.addEventListener('scroll', place, true);
-    view?.addEventListener('resize', place);
-    return () => {
-      observer.disconnect();
-      view?.removeEventListener('scroll', place, true);
-      view?.removeEventListener('resize', place);
-    };
-  }, [video, box]);
+  const capturing = view.controlling && !view.paused;
+  // Asking for control is an offer, not a state: it stays out of the way of the lesson.
+  const offer = !view.controlling && !view.notice && !view.controller && view.request !== 'pending';
+  useLayerPlacement(video, layer, !offer);
+  useInputCapture(capturing ? surface : null, capturing ? sink : null, video, emit, lossyBusy);
 
-  if (!box || !frame) return null;
-
-  let pill: ReactElement;
-  if (controlling) {
-    pill = (
-      <div className={`${pillClass} pr-1`}>
-        <span>Вы управляете этим компьютером — водите мышью по картинке</span>
+  let banner: ReactNode = null;
+  if (view.controlling) {
+    let label: string;
+    if (view.paused) label = student ? TEXT.viewerPausedByTutor : TEXT.viewerPaused;
+    else label = student ? TEXT.viewerControllingTutor : viewerControlling(sharerName);
+    const moveLabel = bannerAtBottom ? TEXT.bannerUp : TEXT.bannerDown;
+    banner = (
+      <div className={`${pillClass} pr-1`} role="status">
+        <span className="min-w-0 truncate">{label}</span>
         <button type="button" className={pillButtonClass} onClick={onRelease}>
-          Завершить
+          {TEXT.finish}
+        </button>
+        <button
+          type="button"
+          className={pillIconButtonClass}
+          title={moveLabel}
+          aria-label={moveLabel}
+          onClick={() => setBannerAtBottom((value) => !value)}
+        >
+          {bannerAtBottom ? (
+            <ArrowUp className="size-3.5 fill-current" />
+          ) : (
+            <ArrowBottom className="size-3.5 fill-current" />
+          )}
         </button>
       </div>
     );
-  } else if (controllerName) {
-    pill = <div className={`${pillClass} pr-3`}>Управляет {controllerName}</div>;
-  } else if (request === 'pending') {
-    pill = <div className={`${pillClass} pr-3`}>Ждём разрешения…</div>;
-  } else {
-    pill = (
+  } else if (view.notice) {
+    banner = (
+      <div className={`${pillClass} pr-3`} role="status">
+        {VIEWER_NOTICE_TEXT[view.notice]}
+      </div>
+    );
+  } else if (view.controller) {
+    banner = (
+      <div className={`${pillClass} pr-3`}>
+        <span className="min-w-0 truncate">{controlledBy(controllerName ?? view.controller)}</span>
+      </div>
+    );
+  } else if (view.request === 'pending') {
+    banner = <div className={`${pillClass} pr-3`}>{TEXT.requestPending}</div>;
+  } else if (view.available) {
+    banner = (
       <div className={`${pillClass} pr-1`}>
-        {request === 'denied' ? <span>Запрос отклонён</span> : null}
+        {view.request === 'denied' ? <span>{TEXT.requestDenied}</span> : null}
         <button type="button" className={pillButtonClass} onClick={onRequest}>
-          <Hand className="h-3.5 w-3.5 fill-current" />
-          Запросить управление
+          <Hand className="size-3.5 fill-current" />
+          {TEXT.request}
         </button>
       </div>
     );
   }
 
-  // Fixed on the viewport: an absolute layer inside the tile is clipped and
-  // easy to miss, so the student sees no change after control is granted.
+  if (!banner) return null;
+
+  // Fixed on the viewport: a layer inside the tile would be clipped by it and
+  // would move with its own transforms.
   return createPortal(
     <div
+      ref={setLayer}
       style={{
         position: 'fixed',
-        left: frame.left,
-        top: frame.top,
-        width: frame.width,
-        height: frame.height,
+        display: 'none',
         zIndex: 80,
         pointerEvents: 'none',
       }}
     >
-      {controlling ? (
+      {capturing ? (
         <div
           ref={setSurface}
-          tabIndex={0}
-          aria-label="Удалённое управление экраном"
-          className="ring-brand-80 absolute inset-0 cursor-default ring-2 outline-none ring-inset"
-          style={{ pointerEvents: 'auto' }}
-        />
+          className="ring-brand-80 absolute inset-0 cursor-default ring-2 ring-inset"
+          style={{ pointerEvents: 'auto', touchAction: 'none', userSelect: 'none' }}
+        >
+          <textarea
+            ref={setSink}
+            aria-label={student ? TEXT.viewerControllingTutor : viewerControlling(sharerName)}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            tabIndex={-1}
+            className="pointer-events-none absolute top-0 left-0 h-px w-px resize-none overflow-hidden border-0 p-0 opacity-0 outline-none"
+          />
+        </div>
       ) : null}
-      <div className="absolute top-2 left-1/2 -translate-x-1/2">{pill}</div>
+      {view.controlling && view.paused ? (
+        <div className="absolute inset-0 bg-black/30 ring-2 ring-amber-400 ring-inset" />
+      ) : null}
+      <div
+        className={`absolute left-1/2 flex max-w-[calc(100%-16px)] -translate-x-1/2 justify-center ${
+          bannerAtBottom ? 'bottom-2' : 'top-2'
+        }`}
+      >
+        {banner}
+      </div>
     </div>,
-    video.ownerDocument.body,
+    container,
   );
 };
 
-type SharerProps = Omit<LayerProps, 'video'> & { trackReference: TrackReferenceOrPlaceholder };
+type SharerProps = Omit<LayerProps, 'video'> & { mediaStreamTrackId: string | undefined };
 
-const SharerControl = ({ trackReference, ...props }: SharerProps) => {
-  const video = useVideoElement(trackReference.publication?.track?.mediaStreamTrack?.id);
+const SharerControl = ({ mediaStreamTrackId, ...props }: SharerProps) => {
+  const video = useVideoElement(mediaStreamTrackId);
   if (!video) return null;
   return <ControlLayer video={video} {...props} />;
 };
 
-export const RemoteControlViewer = () => {
+export const RemoteControlViewer = (): ReactElement => {
   const room = useRoomContext();
   const { localParticipant } = useLocalParticipant();
-  const [hosts, setHosts] = useState<Record<string, HostState>>({});
-  const [requests, setRequests] = useState<Record<string, RequestState>>({});
+  const { data: user } = useCurrentUser();
   const tracks = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], {
     onlySubscribed: true,
   });
-  const deniedTimers = useRef(new Map<string, number>());
 
-  const setRequest = useCallback((identity: string, value: RequestState | null) => {
-    setRequests((current) => {
-      if (value === null) {
-        if (!(identity in current)) return current;
-        const next = { ...current };
-        delete next[identity];
-        return next;
-      }
-      return { ...current, [identity]: value };
-    });
-  }, []);
+  const localRef = useRef(localParticipant);
+  localRef.current = localParticipant;
+  /** Pointer moves on their way to the sharer. */
+  const lossyInFlight = useRef(0);
 
-  const publishTo = useCallback(
-    (identity: string, message: RemoteControlMessage, reliable = true) => {
-      void localParticipant
-        .publishData(encodeRemoteControl(message), {
-          reliable,
-          topic: REMOTE_CONTROL_TOPIC,
-          destinationIdentities: [identity],
-        })
-        .catch((err) => {
-          if (reliable) console.warn('[modules.calls] remote control message failed', err);
-        });
-    },
-    [localParticipant],
+  const [session] = useState(
+    () =>
+      new RemoteControlViewerSession({
+        publish(to, message, reliable) {
+          if (!reliable) lossyInFlight.current += 1;
+          void localRef.current
+            .publishData(encodeRemoteControl(message), {
+              reliable,
+              topic: REMOTE_CONTROL_TOPIC,
+              destinationIdentities: [to],
+            })
+            .catch((err) => {
+              if (reliable) console.warn('[modules.calls] remote control message failed', err);
+            })
+            .finally(() => {
+              if (!reliable) lossyInFlight.current -= 1;
+            });
+        },
+        now: () => performance.now(),
+        localIdentity: () => localRef.current.identity,
+      }),
   );
+  const hosts = useSyncExternalStore(session.subscribe, session.getSnapshot);
 
   useEffect(() => {
-    const timers = deniedTimers.current;
     const onData = (
       payload: Uint8Array,
       participant?: Participant,
       _kind?: unknown,
       topic?: string,
     ) => {
-      if (topic !== REMOTE_CONTROL_TOPIC || !participant) return;
+      // The sender is the participant LiveKit delivered the packet from, never a field of it.
+      if (topic !== REMOTE_CONTROL_TOPIC || !participant || participant.isLocal) return;
       const message = decodeRemoteControl(payload);
-      if (!message) return;
-      const identity = participant.identity;
-
-      if (message.type === 'state') {
-        setHosts((current) => ({
-          ...current,
-          [identity]: {
-            available: Boolean(message.available),
-            controller: message.controller ?? null,
-          },
-        }));
-        if (!message.available || message.controller === room.localParticipant.identity) {
-          setRequest(identity, null);
-        }
-      } else if (message.type === 'deny') {
-        setRequest(identity, 'denied');
-        window.clearTimeout(timers.get(identity));
-        timers.set(
-          identity,
-          window.setTimeout(() => setRequest(identity, null), DENIED_VISIBLE_MS),
-        );
-      }
+      if (message) session.handleMessage(participant.identity, message);
     };
-
-    const onLeft = (participant: Participant) => {
-      setHosts((current) => {
-        if (!(participant.identity in current)) return current;
-        const next = { ...current };
-        delete next[participant.identity];
-        return next;
-      });
-      setRequest(participant.identity, null);
-    };
+    const onLeft = (participant: Participant) => session.participantLeft(participant.identity);
+    const onInterrupted = () => session.connectionInterrupted();
+    const onDisconnected = () => session.reset();
 
     room.on(RoomEvent.DataReceived, onData);
     room.on(RoomEvent.ParticipantDisconnected, onLeft);
+    room.on(RoomEvent.Reconnecting, onInterrupted);
+    room.on(RoomEvent.Disconnected, onDisconnected);
     return () => {
       room.off(RoomEvent.DataReceived, onData);
       room.off(RoomEvent.ParticipantDisconnected, onLeft);
-      for (const timer of timers.values()) window.clearTimeout(timer);
-      timers.clear();
+      room.off(RoomEvent.Reconnecting, onInterrupted);
+      room.off(RoomEvent.Disconnected, onDisconnected);
     };
-  }, [room, setRequest]);
+  }, [room, session]);
 
-  const localIdentity = localParticipant.identity;
+  useEffect(() => {
+    const timer = window.setInterval(() => session.tick(), TICK_MS);
+    // Leaving the page hands control back instead of letting the sharer wait for a timeout.
+    const releaseAll = () => {
+      for (const [identity, view] of Object.entries(session.getSnapshot())) {
+        if (view.controlling) session.release(identity);
+      }
+    };
+    window.addEventListener('pagehide', releaseAll);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('pagehide', releaseAll);
+      releaseAll();
+    };
+  }, [session]);
+
+  const student = user?.default_layout === 'student';
 
   return (
     <>
       {tracks.map((trackReference) => {
-        const participant = trackReference.participant;
+        const { participant } = trackReference;
         if (participant.isLocal) return null;
         const identity = participant.identity;
-        const host = hosts[identity];
-        if (!host?.available) return null;
-        const controller = host.controller;
-        const controllerName = controller
-          ? (room.getParticipantByIdentity(controller)?.name ?? controller)
+        const view = hosts[identity];
+        if (!view) return null;
+        const controllerName = view.controller
+          ? (room.getParticipantByIdentity(view.controller)?.name ?? null)
           : null;
-        const controlling = controller === localIdentity;
-        const sharerName = participant.name || identity;
         return (
-          <span key={trackReference.publication?.trackSid ?? identity}>
-            <SharerControl
-              trackReference={trackReference}
-              controlling={controlling}
-              controllerName={controlling ? null : controllerName}
-              request={requests[identity]}
-              onRequest={() => {
-                setRequest(identity, 'pending');
-                publishTo(identity, { type: 'request' });
-              }}
-              onRelease={() => {
-                publishTo(identity, { type: 'release' });
-                setHosts((current) => ({ ...current, [identity]: { ...host, controller: null } }));
-              }}
-              send={(message, reliable) => publishTo(identity, message, reliable)}
-            />
-            {createPortal(
-              <div
-                className={`${pillClass} fixed top-4 left-1/2 z-[90] max-w-[min(640px,calc(100vw-32px))] -translate-x-1/2 flex-wrap justify-center pr-1 text-center`}
-              >
-                {controlling ? (
-                  <>
-                    <span>
-                      Вы управляете компьютером {sharerName}. Водите мышью по демонстрации экрана —
-                      клики и клавиатура сработают там.
-                    </span>
-                    <button
-                      type="button"
-                      className={pillButtonClass}
-                      onClick={() => {
-                        publishTo(identity, { type: 'release' });
-                        setHosts((current) => ({
-                          ...current,
-                          [identity]: { ...host, controller: null },
-                        }));
-                      }}
-                    >
-                      Завершить
-                    </button>
-                  </>
-                ) : controllerName ? (
-                  <span className="pr-2">Управляет {controllerName}</span>
-                ) : requests[identity] === 'pending' ? (
-                  <span className="pr-2">Ждём, пока {sharerName} разрешит управление…</span>
-                ) : (
-                  <>
-                    {requests[identity] === 'denied' ? <span>Запрос отклонён</span> : null}
-                    <span>{sharerName} показывает экран</span>
-                    <button
-                      type="button"
-                      className={pillButtonClass}
-                      onClick={() => {
-                        setRequest(identity, 'pending');
-                        publishTo(identity, { type: 'request' });
-                      }}
-                    >
-                      <Hand className="h-3.5 w-3.5 fill-current" />
-                      Запросить управление
-                    </button>
-                  </>
-                )}
-              </div>,
-              document.body,
-            )}
-          </span>
+          <SharerControl
+            key={trackReference.publication?.trackSid ?? identity}
+            mediaStreamTrackId={trackReference.publication?.track?.mediaStreamTrack?.id}
+            view={view}
+            sharerName={participant.name || identity}
+            controllerName={controllerName}
+            student={student}
+            onRequest={() => {
+              trackDesktopRemoteControl({
+                action: 'request',
+                surface: 'viewer',
+                role: student ? 'student' : 'unknown',
+              });
+              session.request(identity);
+            }}
+            onRelease={() => {
+              trackDesktopRemoteControl({
+                action: 'release',
+                surface: 'viewer',
+                role: student ? 'student' : 'unknown',
+              });
+              session.release(identity);
+            }}
+            emit={(input) => {
+              session.sendInput(identity, input);
+            }}
+            lossyBusy={() => lossyInFlight.current > 0}
+          />
         );
       })}
     </>

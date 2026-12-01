@@ -22,6 +22,10 @@ import { ShareAnnotationsOverlay } from './shareAnnotations/ShareAnnotationsOver
 import { ElectronShareAnnotations } from './shareAnnotations/ElectronShareAnnotations';
 import { ElectronShareSourcePicker } from './shareAnnotations/ElectronShareSourcePicker';
 import { RemoteControlViewer } from './remoteControl/RemoteControlViewer';
+import {
+  RemoteControlHostControls,
+  RemoteControlHostProvider,
+} from './remoteControl/RemoteControlHost';
 import { ElectronCallKeepAwake } from './ElectronCallKeepAwake';
 import { ElectronPermissionsHydrate } from './ElectronPermissionsHydrate';
 import { LiveKitDeadRoomGuard } from './LiveKitDeadRoomGuard';
@@ -87,7 +91,10 @@ const CallsShellProviders = ({ children }: CallsShellPropsT) => {
             <NativeShareOverlayBridge />
             <ShareAnnotationPublisher />
             <ShareAnnotationsOverlay />
-            <ElectronShareAnnotations />
+            <RemoteControlHostProvider>
+              <ElectronShareAnnotations />
+              <RemoteControlHostControls />
+            </RemoteControlHostProvider>
             <ElectronShareSourcePicker />
             <RemoteControlViewer />
             <BoardCallStorageWarmup />

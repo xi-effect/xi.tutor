@@ -18,7 +18,7 @@ import {
 import { listShareSources, selectShareSource } from '../share-sources';
 import {
   injectRemoteInput,
-  parseRemoteInput,
+  releaseRemoteInput,
   remoteControlStatus,
   requestRemoteControlAccess,
   setRemoteControlActive,
@@ -223,25 +223,53 @@ export function registerIpc(options: {
     setShareToolbarSize(asNumber(record.width), asNumber(record.height));
   });
 
-  handle(IPC.remoteControlStatus, async () => remoteControlStatus());
+  /**
+   * Input injection is reachable only from the top frame of a window that can
+   * host the call: popups and embedded frames of the same origin are refused.
+   */
+  const isCallSurface = (event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): boolean => {
+    const sender = event.sender;
+    if (event.senderFrame !== sender.mainFrame) return false;
+    const main = getMainWindow();
+    if (main && !main.isDestroyed() && main.webContents === sender) return true;
+    return conference.ownsWebContents(sender);
+  };
 
-  handle(IPC.remoteControlRequestAccess, async () => requestRemoteControlAccess());
+  handle(IPC.remoteControlStatus, async (event) => {
+    if (!isCallSurface(event))
+      return { supported: false, trusted: false, display: 'none' as const };
+    return remoteControlStatus();
+  });
 
-  handle(IPC.remoteControlSetActive, async (_event, enabled) => {
-    setRemoteControlActive(asBoolean(enabled));
+  handle(IPC.remoteControlRequestAccess, async (event) => {
+    if (!isCallSurface(event))
+      return { supported: false, trusted: false, display: 'none' as const };
+    return requestRemoteControlAccess();
+  });
+
+  handle(IPC.remoteControlSetActive, async (event, enabled) => {
+    if (!isCallSurface(event)) return { active: false, stopShortcut: null };
+    return setRemoteControlActive(event.sender, asBoolean(enabled));
   });
 
   // Fire-and-forget: pointer moves arrive at display refresh rate.
-  ipcMain.on(IPC.remoteControlInput, (event, payload) => {
-    try {
-      assertTrustedSender(event, IPC.remoteControlInput);
-    } catch (error) {
-      console.warn(error);
-      return;
-    }
-    const input = parseRemoteInput(payload);
-    if (input) injectRemoteInput(input);
-  });
+  const onRemoteControl = (
+    channel: string,
+    listener: (sender: Electron.WebContents, payload: unknown) => void,
+  ) => {
+    ipcMain.on(channel, (event, payload) => {
+      try {
+        assertTrustedSender(event, channel);
+      } catch (error) {
+        console.warn(error);
+        return;
+      }
+      if (isCallSurface(event)) listener(event.sender, payload);
+    });
+  };
+
+  onRemoteControl(IPC.remoteControlInput, injectRemoteInput);
+  onRemoteControl(IPC.remoteControlReleaseAll, releaseRemoteInput);
 
   handle(IPC.filesSave, async (event, input) => {
     const record = asRecord(input);

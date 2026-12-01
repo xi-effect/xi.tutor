@@ -30,6 +30,7 @@ type AnnotationWindowKind = 'canvas' | 'toolbar';
 const TOOLBAR_TOP_OFFSET_PX = 16;
 
 const windows: Partial<Record<AnnotationWindowKind, BrowserWindow>> = {};
+let sharedKind: 'screen' | 'window' | null = null;
 let sharedDisplayId: string | null = null;
 let captureSize: ShareCaptureSize | null = null;
 let drawing = false;
@@ -50,9 +51,10 @@ function alive(kind: AnnotationWindowKind): BrowserWindow | null {
   return window && !window.isDestroyed() ? window : null;
 }
 
-/** Display id reported by `desktopCapturer` when the shell picked the source itself. */
-export function rememberSharedDisplay(displayId: string | undefined): void {
-  sharedDisplayId = displayId ? String(displayId) : null;
+/** Source granted to `getDisplayMedia`; `displayId` is what `desktopCapturer` reported for a screen. */
+export function rememberSharedSource(kind: 'screen' | 'window', displayId?: string): void {
+  sharedKind = kind;
+  sharedDisplayId = kind === 'screen' && displayId ? String(displayId) : null;
 }
 
 function physicalSize(display: Display): ShareCaptureSize {
@@ -86,6 +88,30 @@ export function sharedDisplay(): Display {
   const sameRatio = displays.filter((d) => Math.abs(d.size.width / d.size.height - ratio) < 0.01);
   if (sameRatio.some((d) => d.id === owner.id)) return owner;
   return sameRatio[0] ?? owner;
+}
+
+/**
+ * The shared display for remote control, where a guess is not good enough:
+ * input sent to the wrong monitor clicks on something the controller never saw.
+ * `null` when no whole screen is shared; `exact: false` when the display had to be guessed.
+ */
+export function resolveSharedDisplay(): { display: Display; exact: boolean } | null {
+  if (sharedKind !== 'screen') return null;
+  const displays = screen.getAllDisplays();
+  const byId = sharedDisplayId ? displays.find((d) => String(d.id) === sharedDisplayId) : undefined;
+  if (byId) return { display: byId, exact: true };
+  // The id is known but matches nothing: that display was disconnected. Another one is a guess.
+  if (sharedDisplayId) return { display: sharedDisplay(), exact: false };
+  if (displays.length === 1) return { display: displays[0], exact: true };
+  if (captureSize) {
+    const { width, height } = captureSize;
+    const sameSize = displays.filter((d) => {
+      const size = physicalSize(d);
+      return size.width === width && size.height === height;
+    });
+    if (sameSize.length === 1) return { display: sameSize[0], exact: true };
+  }
+  return { display: sharedDisplay(), exact: false };
 }
 
 function pin(window: BrowserWindow, level: 'pop-up-menu' | 'screen-saver'): void {

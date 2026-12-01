@@ -58,16 +58,41 @@ export type RemoteInput =
       mods: RemoteModifiers;
       origin: RemoteOrigin;
     }
-  | { type: 'wheel'; dx: number; dy: number }
+  | { type: 'wheel'; dx: number; dy: number; mods: RemoteModifiers; origin: RemoteOrigin }
   | { type: 'text'; text: string }
   | { type: 'key'; key: string; mods: RemoteModifiers; origin: RemoteOrigin };
+
+/**
+ * Whether the shared screen can be driven:
+ * `none` — no whole screen is shared; `unknown` — it cannot be told apart from
+ * another display; `unreachable` — the native module cannot click on it.
+ */
+export type RemoteControlDisplay = 'ok' | 'none' | 'unknown' | 'unreachable';
 
 export interface RemoteControlStatus {
   /** Input injection is available on this OS and the native module loaded. */
   supported: boolean;
   /** macOS Accessibility permission; always `true` elsewhere. */
   trusted: boolean;
+  display: RemoteControlDisplay;
 }
+
+export interface RemoteControlActivation {
+  /** `false` when the shell refused: no permission, no display, or another window holds control. */
+  active: boolean;
+  /** Label of the system-wide shortcut that stops control, when it could be registered. */
+  stopShortcut: string | null;
+}
+
+export const REMOTE_CONTROL_STOP_REASONS = [
+  'shortcut',
+  'expired',
+  'display',
+  'permission',
+] as const;
+
+/** Why the shell itself stopped injecting input. */
+export type RemoteControlStopReason = (typeof REMOTE_CONTROL_STOP_REASONS)[number];
 
 export interface ConferenceState {
   active: boolean;
@@ -194,8 +219,15 @@ export interface SovliumDesktopAPI {
   remoteControl: {
     status(): Promise<RemoteControlStatus>;
     requestAccess(): Promise<RemoteControlStatus>;
-    setActive(enabled: boolean): Promise<void>;
+    /**
+     * `true` starts injection or renews its lease: the shell stops on its own
+     * unless this is repeated every few seconds. `false` stops at once.
+     */
+    setActive(enabled: boolean): Promise<RemoteControlActivation>;
     input(event: RemoteInput): void;
+    /** Lifts held buttons and modifiers without ending control. */
+    releaseAll(): void;
+    onStopped(handler: (reason: RemoteControlStopReason) => void): () => void;
   };
   files: {
     save(request: SaveFileRequest): Promise<boolean>;

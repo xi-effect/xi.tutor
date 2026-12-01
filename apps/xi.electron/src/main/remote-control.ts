@@ -1,14 +1,30 @@
-import { screen, shell, systemPreferences } from 'electron';
+import {
+  app,
+  globalShortcut,
+  screen,
+  shell,
+  systemPreferences,
+  type Display,
+  type WebContents,
+} from 'electron';
 import { createRequire as createModuleRequire } from 'node:module';
+import { EVENTS } from '../shared/channels';
 import type {
+  RemoteControlActivation,
+  RemoteControlDisplay,
   RemoteControlStatus,
-  RemoteInput,
-  RemoteModifiers,
-  RemoteMouseButton,
-  RemoteOrigin,
+  RemoteControlStopReason,
 } from '../shared/types';
-import { asBoolean, asNumber, asRecord, asString } from './ipc/validate';
-import { sharedDisplay } from './share-annotations';
+import {
+  createInjector,
+  parseRemoteInput,
+  pointInRect,
+  type Injector,
+  type ScreenPoint,
+  type ScreenRect,
+} from './remote-control-core';
+import { sendToRenderer } from './send';
+import { resolveSharedDisplay, setShareAnnotationDrawing } from './share-annotations';
 
 /**
  * AnyDesk-like remote control of the shared screen.
@@ -16,6 +32,10 @@ import { sharedDisplay } from './share-annotations';
  * The call renderer receives input from the participant it granted control to
  * (LiveKit data channel) and forwards it here; `@jitsi/robotjs` injects it
  * into the OS. Coordinates arrive normalized to the shared display.
+ *
+ * Injection is a lease held by one renderer: it starts only for the shared
+ * display, ends when that renderer stops renewing it, navigates or dies, and
+ * can always be cut from the keyboard of this computer.
  */
 
 type Robot = typeof import('@jitsi/robotjs');
@@ -26,36 +46,31 @@ const isWindows = process.platform === 'win32';
 const ACCESSIBILITY_SETTINGS_URL =
   'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility';
 
-/** Browser wheel deltas are ~100 px per notch; Windows expects 120 per notch. */
-const WHEEL_SCALE = isWindows ? 1.2 : 1;
-const MAX_WHEEL = 2000;
-const MAX_TEXT_LENGTH = 32;
+/** The renderer renews every second; a hung or crashed one loses control after this. */
+const LEASE_MS = 5000;
+const WATCH_INTERVAL_MS = 1000;
+/** A button held with no input behind it is a lost release, not a long press. */
+const HELD_IDLE_MS = 4000;
+const SETTLE_ATTEMPTS = 6;
 
-const BUTTONS: readonly RemoteMouseButton[] = ['left', 'right', 'middle'];
+/** Not taken by either OS, and awkward enough not to be pressed by accident. */
+const STOP_ACCELERATOR = 'Control+Alt+Escape';
+const STOP_SHORTCUT_LABEL = isMac ? '⌃⌥Esc' : 'Ctrl+Alt+Esc';
 
-const NAMED_KEYS = new Set([
-  'backspace',
-  'delete',
-  'enter',
-  'tab',
-  'escape',
-  'up',
-  'down',
-  'left',
-  'right',
-  'home',
-  'end',
-  'pageup',
-  'pagedown',
-  'space',
-  'insert',
-  ...Array.from({ length: 12 }, (_, i) => `f${i + 1}`),
-]);
-const CHAR_KEYS = /^[a-z0-9\-=[\]\\;',./`]$/;
+type Session = {
+  owner: WebContents;
+  injector: Injector;
+  /** Shared display in the units the native module expects. */
+  target: ScreenRect;
+  leaseUntil: number;
+  lastInputAt: number;
+  stopShortcut: boolean;
+  dispose(): void;
+};
 
 let robot: Robot | null | undefined;
-let active = false;
-const held = new Set<RemoteMouseButton>();
+let session: Session | null = null;
+let quitHookInstalled = false;
 
 function loadRobot(): Robot | null {
   if (robot === undefined) {
@@ -73,10 +88,44 @@ function loadRobot(): Robot | null {
   return robot;
 }
 
+function isTrusted(prompt = false): boolean {
+  return !isMac || systemPreferences.isTrustedAccessibilityClient(prompt);
+}
+
+/** robotjs takes physical pixels on Windows and points (= DIP) on macOS. */
+function nativeRect(display: Display): ScreenRect {
+  const { bounds } = display;
+  if (!isWindows) return bounds;
+  try {
+    return screen.dipToScreenRect(null, bounds);
+  } catch {
+    const origin = screen.dipToScreenPoint({ x: bounds.x, y: bounds.y });
+    return {
+      x: origin.x,
+      y: origin.y,
+      width: Math.round(bounds.width * display.scaleFactor),
+      height: Math.round(bounds.height * display.scaleFactor),
+    };
+  }
+}
+
+function resolveTarget(): { state: RemoteControlDisplay; rect: ScreenRect | null } {
+  const shared = resolveSharedDisplay();
+  if (!shared) return { state: 'none', rect: null };
+  if (!shared.exact) return { state: 'unknown', rect: null };
+  const rect = nativeRect(shared.display);
+  // The native module reads the pointer position into an unsigned type before a
+  // click on macOS, so a display left of or above the main one cannot be clicked.
+  if (isMac && (rect.x < 0 || rect.y < 0)) return { state: 'unreachable', rect: null };
+  return { state: 'ok', rect };
+}
+
 export function remoteControlStatus(prompt = false): RemoteControlStatus {
-  const supported = (isMac || isWindows) && loadRobot() !== null;
-  const trusted = !isMac || systemPreferences.isTrustedAccessibilityClient(prompt);
-  return { supported, trusted };
+  return {
+    supported: (isMac || isWindows) && loadRobot() !== null,
+    trusted: isTrusted(prompt),
+    display: resolveTarget().state,
+  };
 }
 
 export async function requestRemoteControlAccess(): Promise<RemoteControlStatus> {
@@ -86,170 +135,168 @@ export async function requestRemoteControlAccess(): Promise<RemoteControlStatus>
   return status;
 }
 
-function releaseAll(): void {
-  const r = robot;
-  if (!r) {
-    held.clear();
+/**
+ * macOS applies a posted move asynchronously, while the native click reads the
+ * pointer position right away: without the wait the click lands on the old spot.
+ */
+function createSettle(r: Robot): (point: ScreenPoint) => void {
+  const sleeper = new Int32Array(new SharedArrayBuffer(4));
+  return (point) => {
+    for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt += 1) {
+      const position = r.getMousePos();
+      if (Math.abs(position.x - point.x) <= 1 && Math.abs(position.y - point.y) <= 1) return;
+      try {
+        Atomics.wait(sleeper, 0, 0, 1);
+      } catch {
+        // Blocking is not allowed on this thread: the click goes ahead without the wait.
+        return;
+      }
+    }
+  };
+}
+
+function stop(reason: RemoteControlStopReason | null): void {
+  const current = session;
+  if (!current) return;
+  session = null;
+  current.injector.releaseAll();
+  current.dispose();
+  // A stop the renderer did not ask for has to reach the call, so the controller is told.
+  if (reason) sendToRenderer(current.owner, EVENTS.remoteControlStopped, reason);
+}
+
+function retarget(): void {
+  if (!session) return;
+  // Windows caches the virtual screen for absolute pointer moves.
+  if (isWindows) loadRobot()?.updateScreenMetrics();
+  const { rect } = resolveTarget();
+  if (!rect) {
+    stop('display');
     return;
   }
-  for (const button of held) {
-    try {
-      r.mouseToggle('up', button);
-    } catch {
-      // nothing to release
-    }
+  session.target = rect;
+}
+
+function watch(): void {
+  const current = session;
+  if (!current) return;
+  const now = Date.now();
+  if (now > current.leaseUntil) {
+    stop('expired');
+    return;
   }
-  held.clear();
+  if (!isTrusted()) {
+    stop('permission');
+    return;
+  }
+  if (current.injector.isHolding() && now - current.lastInputAt > HELD_IDLE_MS) {
+    current.injector.releaseAll();
+  }
 }
 
-export function setRemoteControlActive(enabled: boolean): void {
-  active = enabled && loadRobot() !== null;
-  if (!active) releaseAll();
-}
+function start(owner: WebContents, r: Robot, target: ScreenRect): Session {
+  const injector = createInjector({
+    robot: r,
+    platform: isMac ? 'darwin' : 'win32',
+    toScreen: (x, y) => (session ? pointInRect(session.target, x, y) : null),
+    settle: isMac ? createSettle(r) : undefined,
+  });
 
-function toScreen(x: number, y: number): { x: number; y: number } {
-  const { bounds } = sharedDisplay();
-  const point = {
-    x: Math.round(bounds.x + x * (bounds.width - 1)),
-    y: Math.round(bounds.y + y * (bounds.height - 1)),
+  const onOwnerGone = () => {
+    if (session?.owner === owner) stop(null);
   };
-  // robotjs takes physical pixels on Windows and points (= DIP) on macOS.
-  return isWindows ? screen.dipToScreenPoint(point) : point;
-}
+  const onNavigation = (details: { isMainFrame: boolean; isSameDocument: boolean }) => {
+    if (details.isMainFrame && !details.isSameDocument) onOwnerGone();
+  };
+  owner.once('destroyed', onOwnerGone);
+  owner.on('render-process-gone', onOwnerGone);
+  owner.on('did-start-navigation', onNavigation);
 
-function modifierKeys(mods: RemoteModifiers, origin: RemoteOrigin): string[] {
-  const keys = new Set<string>();
-  if (mods.shift) keys.add('shift');
-  if (mods.alt) keys.add('alt');
-  // Cmd+C from a Mac must copy on Windows and vice versa.
-  const shortcut = origin === 'mac' ? mods.meta : mods.ctrl;
-  const other = origin === 'mac' ? mods.ctrl : mods.meta;
-  if (shortcut) keys.add(isMac ? 'command' : 'control');
-  if (other) keys.add(isMac || origin === 'mac' ? 'control' : 'command');
-  return [...keys];
-}
+  screen.on('display-metrics-changed', retarget);
+  screen.on('display-added', retarget);
+  screen.on('display-removed', retarget);
 
-function toggleModifiers(r: Robot, keys: string[], down: boolean): void {
-  for (const key of keys) r.keyToggle(key, down ? 'down' : 'up');
-}
-
-function moveTo(r: Robot, point: { x: number; y: number }): void {
-  // macOS apps only see a drag in "dragged" events, not in plain moves.
-  if (held.has('left')) r.dragMouse(point.x, point.y);
-  else r.moveMouse(point.x, point.y);
-}
-
-function inject(r: Robot, input: RemoteInput): void {
-  switch (input.type) {
-    case 'move':
-      moveTo(r, toScreen(input.x, input.y));
-      return;
-    case 'button': {
-      moveTo(r, toScreen(input.x, input.y));
-      // macOS needs the click count on the event itself; robotjs only sets it in its double click.
-      const macDouble = isMac && input.button === 'left' && input.clicks >= 2;
-      if (input.down) {
-        if (macDouble) return;
-        const keys = modifierKeys(input.mods, input.origin);
-        toggleModifiers(r, keys, true);
-        r.mouseToggle('down', input.button);
-        held.add(input.button);
-        toggleModifiers(r, keys, false);
-        return;
-      }
-      if (macDouble && !held.has(input.button)) {
-        r.mouseClick(input.button, true);
-        return;
-      }
-      r.mouseToggle('up', input.button);
-      held.delete(input.button);
-      return;
-    }
-    case 'wheel':
-      r.scrollMouse(Math.round(-input.dx * WHEEL_SCALE), Math.round(-input.dy * WHEEL_SCALE));
-      return;
-    case 'text':
-      r.typeString(input.text);
-      return;
-    case 'key':
-      r.keyTap(input.key, modifierKeys(input.mods, input.origin));
-      return;
-  }
-}
-
-export function injectRemoteInput(input: RemoteInput): void {
-  if (!active) return;
-  const r = loadRobot();
-  if (!r) return;
+  let stopShortcut = false;
   try {
-    inject(r, input);
+    stopShortcut = globalShortcut.register(STOP_ACCELERATOR, () => stop('shortcut'));
+  } catch (error) {
+    console.warn('[xi.electron] remote control stop shortcut is unavailable', error);
+  }
+
+  const timer = setInterval(watch, WATCH_INTERVAL_MS);
+
+  if (!quitHookInstalled) {
+    quitHookInstalled = true;
+    app.on('before-quit', () => stop(null));
+  }
+
+  if (isWindows) r.updateScreenMetrics();
+  // Injected clicks would otherwise land on the annotation canvas and draw.
+  setShareAnnotationDrawing(false);
+
+  return {
+    owner,
+    injector,
+    target,
+    leaseUntil: Date.now() + LEASE_MS,
+    lastInputAt: Date.now(),
+    stopShortcut,
+    dispose() {
+      clearInterval(timer);
+      if (stopShortcut) globalShortcut.unregister(STOP_ACCELERATOR);
+      screen.off('display-metrics-changed', retarget);
+      screen.off('display-added', retarget);
+      screen.off('display-removed', retarget);
+      if (!owner.isDestroyed()) {
+        owner.off('destroyed', onOwnerGone);
+        owner.off('render-process-gone', onOwnerGone);
+        owner.off('did-start-navigation', onNavigation);
+      }
+    },
+  };
+}
+
+const INACTIVE: RemoteControlActivation = { active: false, stopShortcut: null };
+
+function activation(current: Session): RemoteControlActivation {
+  return { active: true, stopShortcut: current.stopShortcut ? STOP_SHORTCUT_LABEL : null };
+}
+
+/** Starts injection for `owner`, or renews the lease it already holds. */
+export function setRemoteControlActive(
+  owner: WebContents,
+  enabled: boolean,
+): RemoteControlActivation {
+  if (!enabled) {
+    if (session?.owner === owner) stop(null);
+    return INACTIVE;
+  }
+  if (session) {
+    if (session.owner !== owner) return INACTIVE;
+    session.leaseUntil = Date.now() + LEASE_MS;
+    return activation(session);
+  }
+  const r = loadRobot();
+  if (!r || !(isMac || isWindows) || !isTrusted()) return INACTIVE;
+  const { rect } = resolveTarget();
+  if (!rect) return INACTIVE;
+  session = start(owner, r, rect);
+  return activation(session);
+}
+
+export function injectRemoteInput(owner: WebContents, payload: unknown): void {
+  const current = session;
+  if (!current || current.owner !== owner) return;
+  const input = parseRemoteInput(payload);
+  if (!input) return;
+  current.lastInputAt = Date.now();
+  try {
+    current.injector.inject(input);
   } catch (error) {
     console.warn('[xi.electron] remote input failed', input.type, error);
   }
 }
 
-function unit(value: unknown): number | null {
-  const n = asNumber(value, Number.NaN);
-  return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
-}
-
-function parseMods(value: unknown): RemoteModifiers {
-  const record = asRecord(value);
-  return {
-    shift: asBoolean(record.shift),
-    ctrl: asBoolean(record.ctrl),
-    alt: asBoolean(record.alt),
-    meta: asBoolean(record.meta),
-  };
-}
-
-function parseOrigin(value: unknown): RemoteOrigin {
-  return value === 'mac' ? 'mac' : 'other';
-}
-
-function clampWheel(value: unknown): number {
-  return Math.min(MAX_WHEEL, Math.max(-MAX_WHEEL, asNumber(value)));
-}
-
-export function parseRemoteInput(value: unknown): RemoteInput | null {
-  const record = asRecord(value);
-  switch (record.type) {
-    case 'move': {
-      const x = unit(record.x);
-      const y = unit(record.y);
-      return x === null || y === null ? null : { type: 'move', x, y };
-    }
-    case 'button': {
-      const x = unit(record.x);
-      const y = unit(record.y);
-      const button = BUTTONS.find((item) => item === record.button);
-      if (x === null || y === null || !button) return null;
-      return {
-        type: 'button',
-        x,
-        y,
-        button,
-        down: asBoolean(record.down),
-        clicks: Math.max(1, Math.min(3, Math.round(asNumber(record.clicks, 1)))),
-        mods: parseMods(record.mods),
-        origin: parseOrigin(record.origin),
-      };
-    }
-    case 'wheel': {
-      const dx = clampWheel(record.dx);
-      const dy = clampWheel(record.dy);
-      return dx === 0 && dy === 0 ? null : { type: 'wheel', dx, dy };
-    }
-    case 'text': {
-      const text = asString(record.text);
-      return text && text.length <= MAX_TEXT_LENGTH ? { type: 'text', text } : null;
-    }
-    case 'key': {
-      const key = asString(record.key);
-      if (!NAMED_KEYS.has(key) && !CHAR_KEYS.test(key)) return null;
-      return { type: 'key', key, mods: parseMods(record.mods), origin: parseOrigin(record.origin) };
-    }
-    default:
-      return null;
-  }
+export function releaseRemoteInput(owner: WebContents): void {
+  if (session?.owner === owner) session.injector.releaseAll();
 }

@@ -12,6 +12,7 @@ import {
   onShareOverlayStop,
   showShareOverlay,
 } from 'common.platform';
+import { trackDesktopScreenShare } from './desktopAnalytics';
 
 export function useNativeShareOverlay(): void {
   const { isScreenShareEnabled, localParticipant } = useLocalParticipant();
@@ -26,6 +27,7 @@ export function useNativeShareOverlay(): void {
     void (async () => {
       try {
         unlisten = await onShareOverlayStop(() => {
+          trackDesktopScreenShare({ action: 'stop', surface: 'overlay' });
           void localParticipant.setScreenShareEnabled(false).catch((err) => {
             console.error('[modules.calls] failed to stop screen share from overlay', err);
           });

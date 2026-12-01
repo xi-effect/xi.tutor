@@ -7,6 +7,7 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import { isElectronShell, registerShareSourcePicker, type ShareSource } from 'common.platform';
+import { trackDesktopScreenShare } from '../desktopAnalytics';
 
 type Request = {
   sources: ShareSource[];
@@ -60,6 +61,11 @@ function PickerDialog({ request, onClose }: { request: Request; onClose(): void 
   const selected = request.sources.find((source) => source.id === selectedId) ?? null;
 
   const finish = (source: ShareSource | null) => {
+    if (source) {
+      trackDesktopScreenShare({ action: 'confirm', kind: source.kind, surface: 'picker' });
+    } else {
+      trackDesktopScreenShare({ action: 'cancel', surface: 'picker' });
+    }
     request.resolve(source);
     onClose();
   };
@@ -111,8 +117,8 @@ function PickerDialog({ request, onClose }: { request: Request; onClose(): void 
           <h2 className="text-text-primary text-xl-base font-semibold">Что показать?</h2>
         </div>
         <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-6 py-4">
-          {section('Весь экран', screens, 'рисовать поверх можно только здесь')}
-          {section('Окно', windows)}
+          {section('Весь экран', screens, 'рисование и удалённое управление — только здесь')}
+          {section('Окно', windows, 'управление компьютером недоступно')}
           {request.sources.length === 0 ? (
             <p className="text-text-secondary text-s-base">
               Нет доступных источников. Проверьте разрешение «Запись экрана» в настройках macOS.

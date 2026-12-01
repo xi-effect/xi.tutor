@@ -5,17 +5,26 @@
 
 import { isElectronShell } from './detect';
 import { getSovliumDesktop } from './electron';
-import type { RemoteControlStatus, RemoteInput } from './electron-api';
+import type {
+  RemoteControlActivation,
+  RemoteControlStatus,
+  RemoteControlStopReason,
+  RemoteInput,
+} from './electron-api';
 
 export type {
+  RemoteControlActivation,
+  RemoteControlDisplay,
   RemoteControlStatus,
+  RemoteControlStopReason,
   RemoteInput,
   RemoteModifiers,
   RemoteMouseButton,
   RemoteOrigin,
 } from './electron-api';
 
-const UNSUPPORTED: RemoteControlStatus = { supported: false, trusted: false };
+const UNSUPPORTED: RemoteControlStatus = { supported: false, trusted: false, display: 'none' };
+const INACTIVE: RemoteControlActivation = { active: false, stopShortcut: null };
 
 export async function getRemoteControlStatus(): Promise<RemoteControlStatus> {
   if (!isElectronShell()) return UNSUPPORTED;
@@ -28,12 +37,28 @@ export async function requestRemoteControlAccess(): Promise<RemoteControlStatus>
   return (await getSovliumDesktop()?.remoteControl?.requestAccess()) ?? UNSUPPORTED;
 }
 
-/** Input is dropped by the shell unless control is currently granted. */
-export async function setRemoteControlActive(enabled: boolean): Promise<void> {
-  if (!isElectronShell()) return;
-  await getSovliumDesktop()?.remoteControl?.setActive(enabled);
+/**
+ * `true` starts input injection or renews its lease; the shell drops control
+ * on its own when the lease is not renewed. `false` stops at once.
+ */
+export async function setRemoteControlActive(enabled: boolean): Promise<RemoteControlActivation> {
+  if (!isElectronShell()) return INACTIVE;
+  return (await getSovliumDesktop()?.remoteControl?.setActive(enabled)) ?? INACTIVE;
 }
 
+/** Input is dropped by the shell unless control is currently active. */
 export function sendRemoteInput(input: RemoteInput): void {
   getSovliumDesktop()?.remoteControl?.input(input);
+}
+
+/** Lifts the buttons and modifiers the controller holds, without ending control. */
+export function releaseRemoteInput(): void {
+  getSovliumDesktop()?.remoteControl?.releaseAll?.();
+}
+
+/** The shell stopped control on its own: the stop shortcut, a lost display or permission. */
+export function onRemoteControlStopped(
+  handler: (reason: RemoteControlStopReason) => void,
+): () => void {
+  return getSovliumDesktop()?.remoteControl?.onStopped?.(handler) ?? (() => undefined);
 }

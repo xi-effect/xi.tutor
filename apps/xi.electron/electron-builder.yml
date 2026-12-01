@@ -2,6 +2,12 @@ appId: ru.sovlium.electron.dev
 productName: sovlium
 copyright: Copyright © sovlium
 asar: true
+# @jitsi/robotjs loads a .node binary; with pnpm the automatic unpack detector
+# can miss it, and a native addon extracted to noexec /tmp fails at runtime.
+asarUnpack:
+  - '**/*.node'
+  - '**/@jitsi/robotjs/**'
+  - '**/node-gyp-build/**'
 directories:
   output: release
   buildResources: resources

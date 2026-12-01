@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { EVENTS, IPC } from '../shared/channels';
 import { DESKTOP_DOWNLOAD_PAGE_URL } from '../shared/constants';
 import {
+  REMOTE_CONTROL_STOP_REASONS,
   UPDATER_STATUSES,
   type ConferenceState,
   type MediaPermissionKind,
@@ -176,6 +177,12 @@ const api: SovliumDesktopAPI = {
     requestAccess: () => ipcRenderer.invoke(IPC.remoteControlRequestAccess),
     setActive: (enabled) => ipcRenderer.invoke(IPC.remoteControlSetActive, enabled),
     input: (event) => ipcRenderer.send(IPC.remoteControlInput, event),
+    releaseAll: () => ipcRenderer.send(IPC.remoteControlReleaseAll),
+    onStopped: (handler) =>
+      subscribe(EVENTS.remoteControlStopped, (payload) => {
+        const reason = REMOTE_CONTROL_STOP_REASONS.find((item) => item === payload);
+        if (reason) handler(reason);
+      }),
   },
   files: {
     save: (request) => ipcRenderer.invoke(IPC.filesSave, request),

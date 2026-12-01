@@ -22,6 +22,19 @@ import type {
   LessonDurationThreshold,
   LessonFinishReason,
   LessonRecordingFailureReason,
+  DesktopRemoteControlAction,
+  DesktopRemoteControlSurface,
+  DesktopRemoteControlEndReason,
+  DesktopRemoteControlBlocker,
+  DesktopCallWindowAction,
+  DesktopCallWindowSource,
+  DesktopScreenShareAction,
+  DesktopScreenShareKind,
+  DesktopScreenShareSurface,
+  DesktopAnnotationAction,
+  DesktopAnnotationTool,
+  DesktopAppAction,
+  DesktopAnalyticsShell,
   MediaType,
   OnboardingSkipReason,
   OnboardingStepFailReason,
@@ -1023,6 +1036,40 @@ export type ProductAnalyticsEventMap = {
   };
   campaign_visit: BaseProps & {
     campaign_id: string;
+  };
+
+  desktop_remote_control: {
+    event_version?: number;
+    action: DesktopRemoteControlAction;
+    surface?: DesktopRemoteControlSurface;
+    reason?: DesktopRemoteControlEndReason;
+    blocker?: DesktopRemoteControlBlocker;
+    shell?: DesktopAnalyticsShell;
+    role?: ProductAnalyticsRole;
+  };
+  desktop_call_window: {
+    event_version?: number;
+    action: DesktopCallWindowAction;
+    source: DesktopCallWindowSource;
+    shell?: DesktopAnalyticsShell;
+  };
+  desktop_screen_share: {
+    event_version?: number;
+    action: DesktopScreenShareAction;
+    kind?: DesktopScreenShareKind;
+    surface?: DesktopScreenShareSurface;
+    shell?: DesktopAnalyticsShell;
+  };
+  desktop_annotation: {
+    event_version?: number;
+    action: DesktopAnnotationAction;
+    tool?: DesktopAnnotationTool;
+    shell?: DesktopAnalyticsShell;
+  };
+  desktop_app: {
+    event_version?: number;
+    action: DesktopAppAction;
+    shell?: DesktopAnalyticsShell;
   };
 };
 

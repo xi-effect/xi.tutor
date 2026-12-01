@@ -21,6 +21,8 @@ import {
   onMainWindowFocusChanged,
   isMainWindowMinimized,
 } from 'common.platform';
+import { useCallHeaderSlot } from './callHeaderSlot';
+import { trackDesktopCallWindow } from './desktopAnalytics';
 
 const PIP_REQUEST = 'sovlium:call-pip-request';
 const PIP_CLOSE = 'sovlium:call-pip-close';
@@ -74,6 +76,7 @@ export function useNativeCallPip(): void {
           blurTimer = window.setTimeout(
             () => {
               if (cancelled || document.hasFocus()) return;
+              trackDesktopCallWindow({ action: 'open', source: 'minimize' });
               dispatch(PIP_REQUEST);
             },
             minimized ? 0 : 700,
@@ -176,10 +179,13 @@ function NativeCallPipButton(): ReactElement | null {
   const floating = isElectronShell() ? overlayOpen : active;
   const label = floating ? 'Закрыть плавающее окно' : 'Поверх окон';
   const toggle = () => {
+    const source = compact ? 'compact' : 'header';
     if (isElectronShell() && floating) {
+      trackDesktopCallWindow({ action: 'close', source });
       closeElectronCallOverlay();
       return;
     }
+    trackDesktopCallWindow({ action: floating ? 'close' : 'open', source });
     dispatch(PIP_REQUEST);
   };
 
@@ -195,7 +201,6 @@ function NativeCallPipButton(): ReactElement | null {
         className={`flex h-10 w-10 flex-row items-center justify-center rounded-xl p-0 ${
           floating ? 'bg-background-page' : 'hover:bg-background-page bg-transparent'
         }`}
-        data-umami-event="call-native-pip"
       >
         <PipIcon />
       </button>,
@@ -231,55 +236,6 @@ function PipIcon(): ReactElement {
       <rect x="13" y="13" width="9" height="7" rx="1.5" />
     </svg>
   );
-}
-
-const HEADER_ANCHOR_SELECTOR = '[data-umami-event="call-toggle-layout"]';
-
-/**
- * `UpBar` from `@xipkg/calls-ui` has no extension point, so the button is
- * portalled into a node placed right after its «Вид» button.
- */
-function useCallHeaderSlot(enabled: boolean): HTMLElement | null {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (!enabled) {
-      setSlot(null);
-      return;
-    }
-
-    const node = document.createElement('div');
-    node.style.display = 'contents';
-    let frame: number | undefined;
-
-    const attach = () => {
-      frame = undefined;
-      const anchor = document.querySelector(HEADER_ANCHOR_SELECTOR);
-      if (!anchor) {
-        node.remove();
-        setSlot(null);
-        return;
-      }
-      if (anchor.nextElementSibling !== node) anchor.insertAdjacentElement('afterend', node);
-      setSlot(node);
-    };
-    const schedule = () => {
-      if (frame === undefined) frame = window.requestAnimationFrame(attach);
-    };
-
-    attach();
-    const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true });
-
-    return () => {
-      observer.disconnect();
-      if (frame !== undefined) window.cancelAnimationFrame(frame);
-      node.remove();
-      setSlot(null);
-    };
-  }, [enabled]);
-
-  return slot;
 }
 
 export function NativeCallPipBridge(): ReactElement | null {

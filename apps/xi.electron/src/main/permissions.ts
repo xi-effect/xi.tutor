@@ -2,7 +2,7 @@ import { desktopCapturer, systemPreferences, type Session } from 'electron';
 import type { MediaPermissionKind, MediaPermissionStatus } from '../shared/types';
 import { isSovliumHost, isTrustedRendererOrigin, parseUrl } from './security';
 import { isDev } from './config';
-import { rememberSharedDisplay } from './share-annotations';
+import { rememberSharedSource } from './share-annotations';
 import { resolveShareSource } from './share-sources';
 import { takeLessonSystemAudio } from './lesson-recording';
 
@@ -156,7 +156,8 @@ export function installPermissionHandlers(ses: Session): void {
         callback({});
         return;
       }
-      rememberSharedDisplay(source.id.startsWith('screen:') ? source.display_id : undefined);
+      if (source.id.startsWith('screen:')) rememberSharedSource('screen', source.display_id);
+      else rememberSharedSource('window');
       callback({
         video: source,
         ...(_request.audioRequested ? { audio: 'loopback' as const } : {}),

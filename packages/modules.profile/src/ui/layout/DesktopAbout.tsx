@@ -67,6 +67,8 @@ export function DesktopAbout() {
           size="s"
           className="mt-2 w-fit"
           disabled={pending}
+          data-umami-event="desktop_app"
+          data-umami-event-action={updateActionName(update)}
           onClick={() => {
             const desktop = getSovliumDesktop();
             if (!desktop) return;
@@ -83,6 +85,8 @@ export function DesktopAbout() {
         <button
           type="button"
           className="text-text-link text-sm"
+          data-umami-event="desktop_app"
+          data-umami-event-action="open_page"
           onClick={() => openPage(DOWNLOAD_PAGE_URL)}
         >
           Страница загрузки
@@ -90,6 +94,8 @@ export function DesktopAbout() {
         <button
           type="button"
           className="text-text-link text-sm"
+          data-umami-event="desktop_app"
+          data-umami-event-action="support"
           onClick={() => openPage(SUPPORT_URL)}
         >
           Поддержка
@@ -97,6 +103,13 @@ export function DesktopAbout() {
       </div>
     </div>
   );
+}
+
+function updateActionName(update: UpdaterState | null): string {
+  if (!update) return 'check';
+  if (update.status === 'downloaded') return 'install';
+  if (update.status === 'available') return 'download';
+  return 'check';
 }
 
 function openPage(url: string): void {

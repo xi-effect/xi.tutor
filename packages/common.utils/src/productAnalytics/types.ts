@@ -137,6 +137,62 @@ export type LessonRecordingFailureReason =
   | 'conference_unavailable'
   | 'unknown';
 
+/** Действие в режиме удалённого управления компьютером. */
+export type DesktopRemoteControlAction =
+  | 'open'
+  | 'grant'
+  | 'revoke'
+  | 'pause'
+  | 'resume'
+  | 'cancel'
+  | 'allow'
+  | 'deny'
+  | 'download'
+  | 'settings'
+  | 'choose_screen'
+  | 'choose'
+  | 'request'
+  | 'release'
+  | 'ended';
+
+export type DesktopRemoteControlSurface = 'header' | 'dialog' | 'bar' | 'toolbar' | 'viewer';
+
+/** Почему сессия управления закончилась. Совпадает с причинами на стороне репетитора. */
+export type DesktopRemoteControlEndReason =
+  | 'revoked'
+  | 'shortcut'
+  | 'released'
+  | 'left'
+  | 'unavailable'
+  | 'no-response'
+  | 'timeout'
+  | 'disconnected'
+  | 'system'
+  | 'replaced';
+
+export type DesktopRemoteControlBlocker =
+  | 'desktop'
+  | 'unsupported'
+  | 'permission'
+  | 'share'
+  | 'window'
+  | 'display-unknown'
+  | 'display-unreachable';
+
+export type DesktopCallWindowAction = 'open' | 'close';
+export type DesktopCallWindowSource = 'header' | 'compact' | 'minimize';
+
+export type DesktopScreenShareAction = 'confirm' | 'cancel' | 'stop';
+export type DesktopScreenShareKind = 'screen' | 'window';
+export type DesktopScreenShareSurface = 'picker' | 'toolbar' | 'overlay';
+
+export type DesktopAnnotationAction = 'tool' | 'color' | 'undo' | 'clear' | 'back_to_call';
+export type DesktopAnnotationTool = 'pointer' | 'pen' | 'highlighter' | 'eraser';
+
+export type DesktopAppAction = 'install' | 'download' | 'check' | 'open_page' | 'support';
+
+export type DesktopAnalyticsShell = 'electron' | 'browser';
+
 export type ProductAnalyticsBoardTrigger = 'duration' | 'objects' | 'collaboration';
 
 export type MathBankAnalyticsSource = 'page' | 'board' | 'editor';

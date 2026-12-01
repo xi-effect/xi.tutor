@@ -1,81 +1,182 @@
 /**
- * Sharer side of remote control (Electron shell): announces availability,
- * handles requests and forwards the controller's input to the shell.
+ * Sharer side of remote control (Electron shell): wires the host session to
+ * the LiveKit room and to the shell, and tells the UI what stands in the way
+ * of handing control over.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
-import { RoomEvent, type Participant } from 'livekit-client';
 import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  useConnectionState,
+  useLocalParticipant,
+  useRemoteParticipants,
+  useRoomContext,
+} from '@livekit/components-react';
+import { ConnectionState, RoomEvent, Track, type Participant } from 'livekit-client';
+import {
+  SHARE_SOURCE_CHANGE_EVENT,
+  getLastShareSource,
   getRemoteControlStatus,
+  isElectronShell,
+  onRemoteControlStopped,
+  releaseRemoteInput,
   requestRemoteControlAccess,
   sendRemoteInput,
   setRemoteControlActive,
   type RemoteControlStatus,
 } from 'common.platform';
-import {
-  REMOTE_CONTROL_TOPIC,
-  decodeRemoteControl,
-  encodeRemoteControl,
-  type RemoteControlMessage,
-} from './protocol';
+import { RemoteControlHostSession, type HostSnapshot } from './hostSession';
+import { REMOTE_CONTROL_TOPIC, decodeRemoteControl, encodeRemoteControl } from './protocol';
+import type { HostBlocker } from './texts';
 
-/** Picks up the Accessibility switch without restarting the share. */
+/** Picks up the Accessibility switch and a rearranged display without restarting the share. */
 const STATUS_POLL_MS = 2000;
+const TICK_MS = 1000;
+
+export type RemoteControlPerson = { identity: string; name: string };
 
 export type RemoteControlHost = {
-  status: RemoteControlStatus | null;
-  /** Identity of the participant in control. */
-  controller: string | null;
-  /** Identity of the participant waiting for an answer. */
-  pending: string | null;
+  snapshot: HostSnapshot;
+  /** What has to be fixed before control can be handed over; `null` — nothing. */
+  blocker: HostBlocker | null;
+  /** The shell has not answered for the current share yet. */
+  checking: boolean;
+  /** Everyone else in the call. */
+  people: RemoteControlPerson[];
+  /** System-wide shortcut that takes control back, as shown to the user. */
+  stopShortcut: string | null;
+  nameOf(identity: string): string;
+  /** Hands control over; the caller has already asked the sharer to confirm. */
   grant(identity: string): void;
   revoke(): void;
+  pause(): void;
+  resume(): void;
   deny(): void;
+  /** macOS: shows the Accessibility prompt and opens its settings pane. */
   requestAccess(): void;
 };
 
-export function useRemoteControlHost(enabled: boolean): RemoteControlHost {
+export const RemoteControlHostContext = createContext<RemoteControlHost | null>(null);
+
+export function useRemoteControlHost(): RemoteControlHost {
+  const host = useContext(RemoteControlHostContext);
+  if (!host) throw new Error('RemoteControlHostProvider is missing');
+  return host;
+}
+
+type CheckedStatus = { status: RemoteControlStatus; shareKey: string };
+
+function blockerOf(status: RemoteControlStatus, sharing: boolean): HostBlocker | null {
+  if (!status.supported) return 'unsupported';
+  if (!status.trusted) return 'permission';
+  if (!sharing) return 'share';
+  if (getLastShareSource()?.kind === 'window') return 'window';
+  if (status.display === 'ok') return null;
+  return status.display === 'unreachable' ? 'display-unreachable' : 'display-unknown';
+}
+
+export function useRemoteControlHostController(): RemoteControlHost {
+  const electron = isElectronShell();
   const room = useRoomContext();
-  const { localParticipant } = useLocalParticipant();
-  const [status, setStatus] = useState<RemoteControlStatus | null>(null);
-  const [controller, setController] = useState<string | null>(null);
-  const [pending, setPending] = useState<string | null>(null);
+  const { localParticipant, isScreenShareEnabled } = useLocalParticipant();
+  const connectionState = useConnectionState();
+  const remoteParticipants = useRemoteParticipants();
+  // A signal reconnect keeps the data channels; a full one does not.
+  const connected =
+    connectionState === ConnectionState.Connected ||
+    connectionState === ConnectionState.SignalReconnecting;
 
-  const available = enabled && Boolean(status?.supported);
-  const controllerRef = useRef(controller);
-  controllerRef.current = controller;
-  const availableRef = useRef(available);
-  availableRef.current = available;
+  const roomRef = useRef(room);
+  roomRef.current = room;
+  const localRef = useRef(localParticipant);
+  localRef.current = localParticipant;
 
-  const publish = useCallback(
-    (message: RemoteControlMessage, identities?: string[]) => {
-      void localParticipant
-        .publishData(encodeRemoteControl(message), {
-          reliable: true,
-          topic: REMOTE_CONTROL_TOPIC,
-          destinationIdentities: identities,
-        })
-        .catch((err) => {
-          console.warn('[modules.calls] remote control message failed', err);
-        });
-    },
-    [localParticipant],
+  const [stopShortcut, setStopShortcut] = useState<string | null>(null);
+  const [checked, setChecked] = useState<CheckedStatus | null>(null);
+  const [sourceVersion, setSourceVersion] = useState(0);
+
+  const [session] = useState(
+    () =>
+      new RemoteControlHostSession({
+        publish(message, to) {
+          void localRef.current
+            .publishData(encodeRemoteControl(message), {
+              reliable: true,
+              topic: REMOTE_CONTROL_TOPIC,
+              destinationIdentities: to,
+            })
+            .catch((err) => {
+              console.warn('[modules.calls] remote control message failed', err);
+            });
+        },
+        async activate() {
+          const result = await setRemoteControlActive(true);
+          if (result.active) setStopShortcut(result.stopShortcut);
+          return result.active;
+        },
+        deactivate() {
+          void setRemoteControlActive(false).catch((err) => {
+            console.warn('[modules.calls] remote control stop failed', err);
+          });
+        },
+        inject: sendRemoteInput,
+        releaseInput: releaseRemoteInput,
+        isPresent: (identity) => roomRef.current.remoteParticipants.has(identity),
+        now: () => performance.now(),
+        createSessionId: () => crypto.randomUUID(),
+      }),
   );
+  const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
+
+  // The shell answers for the display that is shared right now; an answer
+  // given before the share started (or for the previous one) is not used.
+  const shareTrackSid = localParticipant.getTrackPublication(Track.Source.ScreenShare)?.trackSid;
+  const shareKey = isScreenShareEnabled ? `${shareTrackSid ?? 'starting'}:${sourceVersion}` : 'off';
+  const shareKeyRef = useRef(shareKey);
+  shareKeyRef.current = shareKey;
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!electron) return;
+    const onSource = () => setSourceVersion((version) => version + 1);
+    window.addEventListener(SHARE_SOURCE_CHANGE_EVENT, onSource);
+    return () => window.removeEventListener(SHARE_SOURCE_CHANGE_EVENT, onSource);
+  }, [electron]);
+
+  useEffect(() => {
+    if (!electron || !connected) {
+      setChecked(null);
+      return;
+    }
     let cancelled = false;
     let timer: number | undefined;
     const refresh = () => {
+      const key = shareKeyRef.current;
       void getRemoteControlStatus()
-        .then((next) => {
+        .then((status) => {
           if (cancelled) return;
-          setStatus(next);
-          if (next.supported && !next.trusted) timer = window.setTimeout(refresh, STATUS_POLL_MS);
+          setChecked((current) =>
+            current &&
+            current.shareKey === key &&
+            current.status.supported === status.supported &&
+            current.status.trusted === status.trusted &&
+            current.status.display === status.display
+              ? current
+              : { status, shareKey: key },
+          );
         })
         .catch((err) => {
           console.warn('[modules.calls] remote control status failed', err);
+        })
+        .finally(() => {
+          if (!cancelled) timer = window.setTimeout(refresh, STATUS_POLL_MS);
         });
     };
     refresh();
@@ -83,123 +184,117 @@ export function useRemoteControlHost(enabled: boolean): RemoteControlHost {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [enabled]);
+  }, [electron, connected, shareKey]);
+
+  const fresh = checked !== null && checked.shareKey === shareKey;
+  const checking = electron && connected && !fresh;
+  let blocker: HostBlocker | null = null;
+  if (!electron) blocker = 'desktop';
+  else if (fresh) blocker = blockerOf(checked.status, isScreenShareEnabled);
+
+  const available = electron && connected && fresh && blocker === null;
+  useEffect(() => {
+    session.setAvailable(available);
+    // `snapshot.available`: the session drops it on its own when the room disconnects.
+  }, [session, available, snapshot.available]);
 
   useEffect(() => {
-    if (enabled) return;
-    setController(null);
-    setPending(null);
-  }, [enabled]);
+    if (!electron) return;
 
-  useEffect(() => {
-    if (!available) return;
-    publish({ type: 'state', available: true, controller });
-  }, [available, controller, publish]);
-
-  // A participant who missed the first packet (or joined the tile late) still
-  // learns who is allowed to control.
-  useEffect(() => {
-    if (!available) return;
-    const timer = window.setInterval(() => {
-      publish({ type: 'state', available: true, controller: controllerRef.current });
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [available, publish]);
-
-  useEffect(() => {
-    if (!available) return;
-    return () => publish({ type: 'state', available: false, controller: null });
-  }, [available, publish]);
-
-  const active = available && controller !== null && Boolean(status?.trusted);
-  useEffect(() => {
-    void setRemoteControlActive(active).catch((err) => {
-      console.warn('[modules.calls] remote control toggle failed', err);
-    });
-    if (!active) return;
-    return () => {
-      void setRemoteControlActive(false).catch(() => undefined);
-    };
-  }, [active]);
-
-  useEffect(() => {
     const onData = (
       payload: Uint8Array,
       participant?: Participant,
       _kind?: unknown,
       topic?: string,
     ) => {
-      if (topic !== REMOTE_CONTROL_TOPIC || !participant) return;
+      // The sender is the participant LiveKit delivered the packet from, never a field of it.
+      if (topic !== REMOTE_CONTROL_TOPIC || !participant || participant.isLocal) return;
       const message = decodeRemoteControl(payload);
-      if (!message) return;
-      const identity = participant.identity;
-
-      switch (message.type) {
-        case 'input':
-          if (identity === controllerRef.current) sendRemoteInput(message.input);
-          return;
-        case 'request':
-          if (!availableRef.current) {
-            publish({ type: 'state', available: false, controller: null }, [identity]);
-          } else if (identity !== controllerRef.current) {
-            setPending(identity);
-          }
-          return;
-        case 'release':
-          if (identity === controllerRef.current) setController(null);
-          return;
-        default:
-      }
+      if (message) session.handleMessage(participant.identity, message);
     };
-
-    const onJoined = (participant: Participant) => {
-      if (!availableRef.current) return;
-      publish({ type: 'state', available: true, controller: controllerRef.current }, [
-        participant.identity,
-      ]);
-    };
-
-    const onLeft = (participant: Participant) => {
-      setController((current) => (current === participant.identity ? null : current));
-      setPending((current) => (current === participant.identity ? null : current));
-    };
+    const onJoined = (participant: Participant) => session.participantJoined(participant.identity);
+    const onLeft = (participant: Participant) => session.participantLeft(participant.identity);
+    const onInterrupted = () => session.connectionInterrupted();
+    const onDisconnected = () => session.disconnected();
 
     room.on(RoomEvent.DataReceived, onData);
     room.on(RoomEvent.ParticipantConnected, onJoined);
     room.on(RoomEvent.ParticipantDisconnected, onLeft);
+    room.on(RoomEvent.SignalReconnecting, onInterrupted);
+    room.on(RoomEvent.Reconnecting, onDisconnected);
+    room.on(RoomEvent.Disconnected, onDisconnected);
     return () => {
       room.off(RoomEvent.DataReceived, onData);
       room.off(RoomEvent.ParticipantConnected, onJoined);
       room.off(RoomEvent.ParticipantDisconnected, onLeft);
+      room.off(RoomEvent.SignalReconnecting, onInterrupted);
+      room.off(RoomEvent.Reconnecting, onDisconnected);
+      room.off(RoomEvent.Disconnected, onDisconnected);
     };
-  }, [room, publish]);
+  }, [electron, room, session]);
+
+  useEffect(() => {
+    if (!electron) return;
+    const timer = window.setInterval(() => session.tick(), TICK_MS);
+    const unsubscribe = onRemoteControlStopped((reason) => {
+      session.nativeStopped(reason === 'shortcut');
+    });
+    const onPageHide = () => session.shutdown();
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.clearInterval(timer);
+      unsubscribe();
+      window.removeEventListener('pagehide', onPageHide);
+      session.shutdown();
+    };
+  }, [electron, session]);
+
+  const people = useMemo(
+    () =>
+      remoteParticipants.map((participant) => ({
+        identity: participant.identity,
+        name: participant.name || participant.identity,
+      })),
+    [remoteParticipants],
+  );
+  const peopleRef = useRef(people);
+  peopleRef.current = people;
+  /** Names outlive the participant: «… больше не в звонке» still needs one. */
+  const names = useRef(new Map<string, string>());
+  for (const person of people) names.current.set(person.identity, person.name);
+
+  const nameOf = useCallback(
+    (identity: string) =>
+      peopleRef.current.find((person) => person.identity === identity)?.name ??
+      names.current.get(identity) ??
+      identity,
+    [],
+  );
 
   const requestAccess = useCallback(() => {
+    const key = shareKeyRef.current;
     void requestRemoteControlAccess()
-      .then(setStatus)
+      .then((status) => setChecked({ status, shareKey: key }))
       .catch((err) => {
         console.warn('[modules.calls] remote control access request failed', err);
       });
   }, []);
 
-  const grant = useCallback(
-    (identity: string) => {
-      if (!status?.trusted) {
-        requestAccess();
-        return;
-      }
-      setController(identity);
-      setPending((current) => (current === identity ? null : current));
-    },
-    [status, requestAccess],
+  return useMemo(
+    () => ({
+      snapshot,
+      blocker,
+      checking,
+      people,
+      stopShortcut,
+      nameOf,
+      grant: (identity: string) => session.grant(identity),
+      revoke: () => session.revoke(),
+      pause: () => session.pause(),
+      resume: () => session.resume(),
+      deny: () => session.deny(),
+      requestAccess,
+    }),
+    [snapshot, blocker, checking, people, stopShortcut, nameOf, session, requestAccess],
   );
-
-  const revoke = useCallback(() => setController(null), []);
-
-  const deny = useCallback(() => {
-    if (pending) publish({ type: 'deny' }, [pending]);
-    setPending(null);
-  }, [pending, publish]);
-
-  return { status, controller, pending, grant, revoke, deny, requestAccess };
 }

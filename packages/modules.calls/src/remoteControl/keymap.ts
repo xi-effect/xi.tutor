@@ -31,13 +31,34 @@ const CODE_KEYS: Record<string, string> = {
   Backquote: '`',
 };
 
+function namedKey(name: string): string | null {
+  return Object.prototype.hasOwnProperty.call(CODE_KEYS, name) ? CODE_KEYS[name] : null;
+}
+
 function keyNameForCode(code: string): string | null {
-  if (code in CODE_KEYS) return CODE_KEYS[code];
+  const named = namedKey(code);
+  if (named) return named;
   if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
   if (/^Digit[0-9]$/.test(code)) return code.slice(5);
   if (/^F([1-9]|1[0-2])$/.test(code)) return code.toLowerCase();
   return null;
 }
+
+/** The part of `KeyboardEvent` and `MouseEvent` that carries modifiers. */
+export type ModifierState = {
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+};
+
+/** The part of `KeyboardEvent` the mapping reads. */
+export type KeyEventLike = ModifierState & {
+  key: string;
+  code: string;
+  isComposing: boolean;
+  getModifierState(key: string): boolean;
+};
 
 export function remoteOrigin(): RemoteOrigin {
   const platform =
@@ -46,7 +67,7 @@ export function remoteOrigin(): RemoteOrigin {
   return /mac|iphone|ipad/i.test(platform) ? 'mac' : 'other';
 }
 
-export function modifiersOf(event: KeyboardEvent | MouseEvent): RemoteModifiers {
+export function modifiersOf(event: ModifierState): RemoteModifiers {
   return {
     shift: event.shiftKey,
     ctrl: event.ctrlKey,
@@ -61,14 +82,22 @@ function isCharacter(key: string): boolean {
 }
 
 /**
+ * An IME, a dead key or a key the browser is still turning into text: the
+ * result arrives later as committed text and must not be sent as a key.
+ */
+export function isComposingKey(event: KeyEventLike): boolean {
+  return event.isComposing || event.key === 'Dead' || event.key === 'Process';
+}
+
+/**
  * Typed characters travel as text so any layout (Cyrillic included) arrives
  * as the user sees it; shortcuts and navigation keys travel as key taps.
  */
 export function keyboardEventToInput(
-  event: KeyboardEvent,
+  event: KeyEventLike,
   origin: RemoteOrigin,
-): RemoteInput | null {
-  if (event.isComposing || event.key === 'Dead') return null;
+): Extract<RemoteInput, { type: 'key' | 'text' }> | null {
+  if (isComposingKey(event)) return null;
 
   const altGraph = event.getModifierState('AltGraph');
   // macOS Option produces characters (ø, «, …); elsewhere Alt is a shortcut modifier.
@@ -77,7 +106,26 @@ export function keyboardEventToInput(
     return { type: 'text', text: event.key };
   }
 
-  const key = keyNameForCode(event.code);
+  // The numeric keypad without NumLock reports arrows and Home/End only in `key`.
+  const key = keyNameForCode(event.code) ?? namedKey(event.key);
   if (!key) return null;
   return { type: 'key', key, mods: modifiersOf(event), origin };
+}
+
+/** Longest text one message carries, in UTF-16 units (the shell accepts 32). */
+const TEXT_CHUNK_UNITS = 32;
+
+/** Splits committed text (an IME phrase) into messages without cutting a surrogate pair. */
+export function textToInputs(text: string): Array<Extract<RemoteInput, { type: 'text' }>> {
+  const inputs: Array<Extract<RemoteInput, { type: 'text' }>> = [];
+  let chunk = '';
+  for (const char of text) {
+    if (chunk.length + char.length > TEXT_CHUNK_UNITS) {
+      inputs.push({ type: 'text', text: chunk });
+      chunk = '';
+    }
+    chunk += char;
+  }
+  if (chunk) inputs.push({ type: 'text', text: chunk });
+  return inputs;
 }

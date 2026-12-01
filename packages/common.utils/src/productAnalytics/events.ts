@@ -170,6 +170,13 @@ export const PRODUCT_ANALYTICS_EVENTS = {
   // Email / campaign attribution
   CAMPAIGN_VISIT: 'campaign_visit',
 
+  // Desktop app: remote control, floating call, share picker, annotations, updater
+  DESKTOP_REMOTE_CONTROL: 'desktop_remote_control',
+  DESKTOP_CALL_WINDOW: 'desktop_call_window',
+  DESKTOP_SCREEN_SHARE: 'desktop_screen_share',
+  DESKTOP_ANNOTATION: 'desktop_annotation',
+  DESKTOP_APP: 'desktop_app',
+
   // Activation help (P1)
   ACTIVATION_HELP_OPENED: 'activation_help_opened',
   ACTIVATION_SUPPORT_CONTACTED: 'activation_support_contacted',

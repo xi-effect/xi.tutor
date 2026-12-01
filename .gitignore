@@ -81,3 +81,5 @@ yarn-error.log*
 /.idea/xi.tutor.iml
 .idea/workspace.xml
 /sovlium_physics_bank_30000
+
+.rc-build-check
