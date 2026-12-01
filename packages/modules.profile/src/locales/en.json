@@ -12,6 +12,7 @@
     "tags": "Tags",
     "board": "Board",
     "report": "Report",
+    "about": "About",
     "logout": "Log out",
     "logoutConfirmTitle": "Sign out?",
     "logoutConfirmDescription": "You will be signed out and returned to the login screen",
@@ -270,6 +271,27 @@
       "enabled": "enabled",
       "disabled": "disabled"
     }
+  },
+  "about": {
+    "name": "sovlium Desktop",
+    "beta": "Beta",
+    "version": "Version",
+    "build": "Build",
+    "updates": "Updates",
+    "links": "Links",
+    "downloadPage": "Download page",
+    "support": "Support",
+    "restart": "Restart and update",
+    "downloadUpdate": "Download update",
+    "retry": "Try again",
+    "check": "Check for updates",
+    "manualUpdate": "A new version of sovlium is available. On Mac, updates are installed manually for now.",
+    "available": "Version {{version}} is available",
+    "downloading": "Downloading update",
+    "ready": "Update is ready",
+    "readyVersion": "Update {{version}} is ready",
+    "checking": "Checking for updates…",
+    "checkFailed": "Could not check for updates. Try again later."
   },
   "validation": {
     "required": "Required field",

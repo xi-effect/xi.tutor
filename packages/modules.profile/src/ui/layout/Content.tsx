@@ -10,6 +10,7 @@ import { TechnicalReport } from '../report';
 import { Schedule } from '../schedule';
 import { Tags } from '../tags';
 import { SubscriptionSettings } from 'features.subscription';
+import { DesktopAbout } from './DesktopAbout';
 
 type ComponentMapT = {
   [key: string]: ReactElement;
@@ -27,6 +28,7 @@ const componentMap: ComponentMapT = {
   board: <Board />,
   report: <TechnicalReport />,
   subscription: <SubscriptionSettings />,
+  about: <DesktopAbout />,
 };
 
 type ContentPropsT = {

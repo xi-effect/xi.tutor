@@ -3,6 +3,7 @@ import {
   Calendar,
   File,
   Flag,
+  Laptop,
   Key,
   Music,
   Notification,
@@ -13,6 +14,7 @@ import {
 } from '@xipkg/icons';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@xipkg/sidebar';
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
+import { isElectronShell } from 'common.platform';
 import { useCurrentUser } from 'common.services';
 import { useSubscriptionUiStore } from 'common.subscription';
 import { THEME_CUSTOMIZATION_ENABLED } from 'common.theme';
@@ -50,6 +52,8 @@ const SectionIcon = ({ id }: { id: SettingsSectionId }) => {
       return <WhiteBoard className={className} />;
     case 'report':
       return <File className={className} />;
+    case 'about':
+      return <Laptop className={`${className} fill-current`} />;
     default:
       return null;
   }
@@ -66,6 +70,7 @@ export const SettingsNav = () => {
   const sections = visibleSettingsSections({
     isTutor: Boolean(isTutor),
     themeEnabled: THEME_CUSTOMIZATION_ENABLED,
+    desktop: isElectronShell(),
   });
 
   return (

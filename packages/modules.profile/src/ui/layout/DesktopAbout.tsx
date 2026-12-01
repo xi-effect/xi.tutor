@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@xipkg/button';
+import { ArrowUpRight } from '@xipkg/icons';
 import { getSovliumDesktop, isElectronShell, type UpdaterState } from 'common.platform';
+import { useTranslation } from 'react-i18next';
+import { SettingsGroup } from './SettingsGroup';
 
 const DOWNLOAD_PAGE_URL = 'https://sovlium.ru/desktop';
 const SUPPORT_URL = 'https://support.sovlium.ru';
@@ -12,6 +15,7 @@ type AppMeta = {
 };
 
 export function DesktopAbout() {
+  const { t } = useTranslation('profile');
   const electron = isElectronShell();
   const [meta, setMeta] = useState<AppMeta | null>(null);
   const [update, setUpdate] = useState<UpdaterState | null>(null);
@@ -47,61 +51,88 @@ export function DesktopAbout() {
 
   if (!electron || !meta) return null;
 
-  const action = nextAction(meta, update);
-  const details = statusLine(meta, update);
+  const action = nextAction(meta, update, t);
+  const details = statusLine(meta, update, t);
 
   return (
-    <div className="border-border-default flex shrink-0 flex-col gap-1 border-t pt-4">
-      <p className="text-text-secondary text-xs font-medium">О приложении</p>
-      <p className="text-text-primary text-sm font-medium">
-        sovlium Desktop
-        <span className="text-text-secondary ml-2 text-xs font-normal">Бета-версия</span>
-      </p>
-      <p className="text-text-secondary text-sm">{`Версия ${meta.version}`}</p>
-      <p className="text-text-secondary text-sm">Сборка {meta.build}</p>
-      {details ? <p className="text-text-secondary text-sm">{details}</p> : null}
-      {action ? (
-        <Button
-          type="button"
-          variant="primary"
-          size="s"
-          className="mt-2 w-fit"
-          disabled={pending}
-          data-umami-event="desktop_app"
-          data-umami-event-action={updateActionName(update)}
-          onClick={() => {
-            const desktop = getSovliumDesktop();
-            if (!desktop) return;
-            setPending(true);
-            void action.run(desktop).finally(() => {
-              setPending(false);
-            });
-          }}
-        >
-          {action.label}
-        </Button>
+    <div className="flex w-full flex-col gap-6">
+      <SettingsGroup title={t('about.name')} description={t('about.beta')}>
+        <Fact label={t('about.version')} value={meta.version} />
+        <Fact label={t('about.build')} value={meta.build} />
+      </SettingsGroup>
+
+      {!meta.isDebug && (details || action) ? (
+        <SettingsGroup title={t('about.updates')}>
+          {details ? <p className="text-text-secondary text-sm leading-5">{details}</p> : null}
+          {action ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="s"
+              className="w-fit"
+              disabled={pending}
+              data-umami-event="desktop_app"
+              data-umami-event-action={updateActionName(update)}
+              onClick={() => {
+                const desktop = getSovliumDesktop();
+                if (!desktop) return;
+                setPending(true);
+                void action.run(desktop).finally(() => {
+                  setPending(false);
+                });
+              }}
+            >
+              {action.label}
+            </Button>
+          ) : null}
+        </SettingsGroup>
       ) : null}
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-        <button
-          type="button"
-          className="text-text-link text-sm"
-          data-umami-event="desktop_app"
-          data-umami-event-action="open_page"
+
+      <SettingsGroup title={t('about.links')}>
+        <ExternalLink
+          label={t('about.downloadPage')}
+          action="open_page"
           onClick={() => openPage(DOWNLOAD_PAGE_URL)}
-        >
-          Страница загрузки
-        </button>
-        <button
-          type="button"
-          className="text-text-link text-sm"
-          data-umami-event="desktop_app"
-          data-umami-event-action="support"
+        />
+        <ExternalLink
+          label={t('about.support')}
+          action="support"
           onClick={() => openPage(SUPPORT_URL)}
-        >
-          Поддержка
-        </button>
-      </div>
+        />
+      </SettingsGroup>
     </div>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <span className="text-text-secondary text-sm">{label}</span>
+      <span className="text-text-primary text-sm font-medium">{value}</span>
+    </div>
+  );
+}
+
+function ExternalLink({
+  label,
+  action,
+  onClick,
+}: {
+  label: string;
+  action: string;
+  onClick(): void;
+}) {
+  return (
+    <button
+      type="button"
+      className="text-text-primary hover:bg-background-subtle -mx-1 flex w-[calc(100%+0.5rem)] items-center justify-between rounded-xl bg-transparent px-1 py-2 text-left text-base"
+      data-umami-event="desktop_app"
+      data-umami-event-action={action}
+      onClick={onClick}
+    >
+      <span>{label}</span>
+      <ArrowUpRight className="fill-icon-secondary size-4 shrink-0" aria-hidden />
+    </button>
   );
 }
 
@@ -118,28 +149,29 @@ function openPage(url: string): void {
   void desktop.external.openUrl(url);
 }
 
-function statusLine(meta: AppMeta, update: UpdaterState | null): string | null {
+function statusLine(
+  meta: AppMeta,
+  update: UpdaterState | null,
+  t: (key: string, options?: Record<string, string>) => string,
+): string | null {
   if (meta.isDebug || !update) return null;
   if (update.status === 'available' && update.delivery === 'manual') {
-    return (
-      update.message ||
-      'Доступна новая версия sovlium. Пока обновления на Mac устанавливаются вручную.'
-    );
+    return update.message || t('about.manualUpdate');
   }
   if (update.status === 'available' && update.version) {
-    return `Доступна версия ${update.version}`;
+    return t('about.available', { version: update.version });
   }
   if (update.status === 'downloading') {
     const percent = update.percent === null ? '' : ` — ${update.percent}%`;
-    return `Скачивание обновления${percent}`;
+    return `${t('about.downloading')}${percent}`;
   }
   if (update.status === 'downloaded') {
-    return update.version ? `Обновление ${update.version} готово` : 'Обновление готово';
+    return update.version ? t('about.readyVersion', { version: update.version }) : t('about.ready');
   }
-  if (update.status === 'checking') return 'Проверяем обновления…';
+  if (update.status === 'checking') return t('about.checking');
   if (update.status === 'not-available') return update.message;
   if (update.status === 'error') {
-    return update.message || 'Не удалось проверить наличие обновлений. Попробуйте ещё раз позже.';
+    return update.message || t('about.checkFailed');
   }
   return null;
 }
@@ -147,6 +179,7 @@ function statusLine(meta: AppMeta, update: UpdaterState | null): string | null {
 function nextAction(
   meta: AppMeta,
   update: UpdaterState | null,
+  t: (key: string) => string,
 ): {
   label: string;
   run: (desktop: NonNullable<ReturnType<typeof getSovliumDesktop>>) => Promise<unknown>;
@@ -154,31 +187,31 @@ function nextAction(
   if (meta.isDebug || !update) return null;
   if (update.status === 'downloaded' && update.canInstall && update.delivery !== 'manual') {
     return {
-      label: 'Перезапустить и обновить',
+      label: t('about.restart'),
       run: (desktop) => desktop.updater.install(),
     };
   }
   if (update.status === 'available' && update.delivery === 'manual') {
     return {
-      label: 'Скачать обновление',
+      label: t('about.downloadUpdate'),
       run: (desktop) => desktop.updater.openRelease(),
     };
   }
   if (update.status === 'available') {
     return {
-      label: 'Скачать обновление',
+      label: t('about.downloadUpdate'),
       run: (desktop) => desktop.updater.download(),
     };
   }
   if (update.status === 'error') {
     return {
-      label: 'Повторить',
+      label: t('about.retry'),
       run: (desktop) => desktop.updater.check(),
     };
   }
   if (update.status === 'not-available') {
     return {
-      label: 'Проверить обновления',
+      label: t('about.check'),
       run: (desktop) => desktop.updater.check(),
     };
   }

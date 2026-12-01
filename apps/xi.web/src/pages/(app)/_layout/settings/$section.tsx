@@ -16,6 +16,7 @@ const SECTION_TITLES: Record<string, string> = {
   tags: 'sovlium | Теги',
   board: 'sovlium | Доска',
   report: 'sovlium | Отчёт',
+  about: 'sovlium | О приложении',
 };
 
 const validateSettingsSearch = (search: Record<string, unknown>) => ({

@@ -11,7 +11,8 @@ export type SettingsSectionId =
   | 'effects'
   | 'tags'
   | 'board'
-  | 'report';
+  | 'report'
+  | 'about';
 
 export type SettingsSection = {
   id: SettingsSectionId;
@@ -27,9 +28,12 @@ export type SettingsSection = {
     | 'menu.effects'
     | 'menu.tags'
     | 'menu.board'
-    | 'menu.report';
+    | 'menu.report'
+    | 'menu.about';
   tutorOnly?: boolean;
   themeOnly?: boolean;
+  /** Пункт есть только в sovlium Desktop. */
+  desktopOnly?: boolean;
 };
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
@@ -54,11 +58,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'tags', slug: 'tags', titleKey: 'menu.tags', tutorOnly: true },
   { id: 'board', slug: 'board', titleKey: 'menu.board' },
   { id: 'report', slug: 'report', titleKey: 'menu.report' },
+  { id: 'about', slug: 'about', titleKey: 'menu.about', desktopOnly: true },
 ];
 
 export type SettingsVisibility = {
   isTutor: boolean;
   themeEnabled: boolean;
+  desktop: boolean;
 };
 
 export type SettingsSearch = {
@@ -74,10 +80,11 @@ export type SettingsReturnLocation = {
 export const isSettingsPath = (pathname: string) =>
   pathname === '/settings' || pathname.startsWith('/settings/');
 
-export const visibleSettingsSections = ({ isTutor, themeEnabled }: SettingsVisibility) =>
+export const visibleSettingsSections = ({ isTutor, themeEnabled, desktop }: SettingsVisibility) =>
   SETTINGS_SECTIONS.filter((section) => {
     if (section.tutorOnly && !isTutor) return false;
     if (section.themeOnly && !themeEnabled) return false;
+    if (section.desktopOnly && !desktop) return false;
     return true;
   });
 

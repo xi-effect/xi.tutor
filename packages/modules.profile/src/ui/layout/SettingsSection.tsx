@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { useMediaQuery } from '@xipkg/utils';
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { isElectronShell } from 'common.platform';
 import { useCurrentUser } from 'common.services';
 import { THEME_CUSTOMIZATION_ENABLED } from 'common.theme';
 import { SubscriptionHeaderCta } from 'features.subscription';
 import { useTranslation } from 'react-i18next';
 import { pickSettingsSearch, resolveVisibleSection } from '../../model/settingsSections';
 import { Content } from './Content';
-import { DesktopAbout } from './DesktopAbout';
 import { Header } from './Header';
 
 type SettingsSectionProps = {
@@ -23,6 +23,7 @@ export const SettingsSection = ({ slug }: SettingsSectionProps) => {
   const section = resolveVisibleSection(slug, {
     isTutor: user?.default_layout === 'tutor',
     themeEnabled: THEME_CUSTOMIZATION_ENABLED,
+    desktop: isElectronShell(),
   });
 
   useEffect(() => {
@@ -62,9 +63,6 @@ export const SettingsSection = ({ slug }: SettingsSectionProps) => {
       </div>
       <div className="mx-auto w-full max-w-4xl px-4 pb-6 md:px-8">
         <Content activeQuery={section.id} />
-        <div className="pt-8">
-          <DesktopAbout />
-        </div>
       </div>
     </div>
   );
