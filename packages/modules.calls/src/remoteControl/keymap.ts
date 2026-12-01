@@ -112,6 +112,20 @@ export function keyboardEventToInput(
   return { type: 'key', key, mods: modifiersOf(event), origin };
 }
 
+/** Copy, cut and paste travel as shortcuts. Shift and Alt make them something else. */
+export function clipboardAction(input: RemoteInput): 'copy' | 'cut' | 'paste' | null {
+  if (input.type !== 'key') return null;
+  const key = input.key.toLowerCase();
+  if (key !== 'c' && key !== 'x' && key !== 'v') return null;
+  const { mods, origin } = input;
+  if (mods.alt || mods.shift) return null;
+  const command = origin === 'mac' ? mods.meta && !mods.ctrl : mods.ctrl && !mods.meta;
+  if (!command) return null;
+  if (key === 'c') return 'copy';
+  if (key === 'x') return 'cut';
+  return 'paste';
+}
+
 /** Longest text one message carries, in UTF-16 units (the shell accepts 32). */
 const TEXT_CHUNK_UNITS = 32;
 

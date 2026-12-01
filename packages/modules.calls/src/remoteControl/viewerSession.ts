@@ -7,6 +7,7 @@
 import type { RemoteInput } from 'common.platform';
 import {
   HOST_LOST_MS,
+  MAX_CLIPBOARD_CHARS,
   PING_INTERVAL_MS,
   isLossyInput,
   type RemoteControlMessage,
@@ -28,7 +29,7 @@ export type ViewerHostView = {
 };
 
 export interface ViewerSessionDeps {
-  publish(to: string, message: RemoteControlMessage, reliable: boolean): void;
+  publish(to: string, message: RemoteControlMessage, reliable: boolean): void | Promise<void>;
   now(): number;
   localIdentity(): string;
 }
@@ -64,6 +65,7 @@ export type ViewerSnapshot = Readonly<Record<string, ViewerHostView>>;
 
 export class RemoteControlViewerSession {
   private readonly hosts = new Map<string, HostEntry>();
+  private readonly clipboardListeners = new Set<(host: string, text: string) => void>();
   private readonly listeners = new Set<() => void>();
   private snapshot: ViewerSnapshot = {};
 
@@ -127,6 +129,7 @@ export class RemoteControlViewerSession {
     const named = message.available && message.controller === this.deps.localIdentity();
     if (!named) entry.releasedSid = null;
     const controlling = named && message.sid !== null && message.sid !== entry.releasedSid;
+    const previousSid = entry.sid;
 
     if (controlling && entry.sid !== message.sid) {
       entry.sid = message.sid;
@@ -155,7 +158,11 @@ export class RemoteControlViewerSession {
     };
 
     // The sharer injects nothing until the controller answers the grant.
-    if (controlling && !this.snapshot[sender]?.controlling) this.ping(sender, entry);
+    // A new session id is a new grant, even if the previous one was never closed
+    // on this side: otherwise the handshake ping is skipped and control never starts.
+    const becameController = controlling && !this.snapshot[sender]?.controlling;
+    const sessionReplaced = controlling && previousSid !== entry.sid && entry.sid !== null;
+    if (becameController || sessionReplaced) this.ping(sender, entry);
     this.commit();
   }
 
@@ -206,6 +213,40 @@ export class RemoteControlViewerSession {
       !isLossyInput(input),
     );
     return true;
+  }
+
+  subscribeClipboard(listener: (host: string, text: string) => void): () => void {
+    this.clipboardListeners.add(listener);
+    return () => {
+      this.clipboardListeners.delete(listener);
+    };
+  }
+
+  /** Text copied on `host` during the session this participant controls. */
+  deliverClipboard(host: string, text: string): void {
+    for (const listener of this.clipboardListeners) listener(host, text);
+  }
+
+  /** The local participant may receive text copied on that computer. */
+  acceptsClipboard(host: string, sid: string): boolean {
+    const entry = this.hosts.get(host);
+    return Boolean(entry && entry.sid === sid && entry.view.controlling && !entry.view.paused);
+  }
+
+  /**
+   * Puts text on the sharer's clipboard before a paste shortcut.
+   * Resolves once the message has been handed to the connection, so the shortcut can follow it.
+   */
+  sendClipboard(host: string, text: string): Promise<boolean> {
+    const entry = this.hosts.get(host);
+    if (!entry?.sid || !entry.view.controlling || entry.view.paused) return Promise.resolve(false);
+    return Promise.resolve(
+      this.deps.publish(
+        host,
+        { type: 'clipboard', sid: entry.sid, text: text.slice(0, MAX_CLIPBOARD_CHARS) },
+        true,
+      ),
+    ).then(() => true);
   }
 
   /** The connection of this participant dropped: stop sending until the sharer is heard again. */

@@ -39,6 +39,9 @@ export const TEXT = {
   download: 'Скачать приложение',
   finish: 'Завершить управление',
   request: 'Запросить управление',
+  actionToTutor: 'Передать управление репетитору',
+  needsDesktop:
+    'Управление этим компьютером появится, когда его передадут из приложения sovlium: весь экран, затем «Передать управление».',
 
   checking: 'Проверяем доступ…',
   chooseTitle: 'Кому передать управление?',
@@ -65,7 +68,7 @@ export const TEXT = {
 
 /** Who gets control, in the words of the sharer: a tutor hands it to a student. */
 function peer(tutor: boolean): string {
-  return tutor ? 'Ученик' : 'Участник';
+  return tutor ? 'Ученик' : 'Репетитор';
 }
 
 /** Control is not limited to the sovlium window, and the sharer has to know that. */

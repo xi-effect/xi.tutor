@@ -47,6 +47,19 @@ describe('RemoteControlViewerSession', () => {
     expect(viewer.sent).toEqual([]);
   });
 
+  it('confirms a new session even when the previous one was not closed here first', () => {
+    const viewer = createViewer();
+    viewer.granted('sid-1');
+    viewer.sent.length = 0;
+
+    viewer.granted('sid-2');
+
+    expect(viewer.view()).toMatchObject({ controlling: true });
+    expect(viewer.sent).toEqual([
+      { to: 'tutor', message: { type: 'ping', sid: 'sid-2' }, reliable: true },
+    ]);
+  });
+
   it('confirms a grant at once and then keeps saying it is there', () => {
     const viewer = createViewer();
     viewer.granted();
@@ -352,6 +365,24 @@ describe('remote control between a sharer and viewers', () => {
       notice: 'revoked',
     });
     expect(room.peer('alice').sendInput('tutor', MOVE)).toBe(false);
+    expect(room.injected).toEqual([TEXT]);
+  });
+
+  it('grants control again after it was taken back', async () => {
+    const room = createRoom(['alice']);
+    room.host.setAvailable(true);
+    room.host.grant('alice');
+    await room.settle();
+    room.host.revoke();
+    expect(room.host.getSnapshot().phase).toBe('idle');
+
+    room.injected.length = 0;
+    room.host.grant('alice');
+    await room.settle();
+
+    expect(room.host.getSnapshot().phase).toBe('active');
+    expect(room.peer('alice').getSnapshot().tutor.controlling).toBe(true);
+    expect(room.peer('alice').sendInput('tutor', TEXT)).toBe(true);
     expect(room.injected).toEqual([TEXT]);
   });
 

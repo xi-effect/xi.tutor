@@ -9,10 +9,12 @@
  */
 
 import type { RemoteInput } from 'common.platform';
+import { clipboardAction } from './keymap';
 import {
   CONNECT_TIMEOUT_MS,
   CONTROLLER_LOST_MS,
   CONTROLLER_QUIET_MS,
+  MAX_CLIPBOARD_CHARS,
   MAX_INPUT_LAG_MS,
   STATE_INTERVAL_MS,
   isLossyInput,
@@ -68,6 +70,9 @@ export interface HostSessionDeps {
   inject(input: RemoteInput): void;
   /** Lifts held buttons and modifiers without ending control. */
   releaseInput(): void;
+  /** Text on this computer. Absent in tests that do not touch the clipboard. */
+  readClipboard?(): Promise<string>;
+  writeClipboard?(text: string): Promise<void>;
   isPresent(identity: string): boolean;
   now(): number;
   createSessionId(): string;
@@ -87,6 +92,9 @@ export class RemoteControlHostSession {
   private readonly listeners = new Set<() => void>();
 
   private sid: string | null = null;
+  /** Writes started by the controller; a following paste waits for the latest one. */
+  private clipboardWrite: Promise<void> = Promise.resolve();
+  private clipboardRead = 0;
   /** The shell confirmed that input is being injected. */
   private injecting = false;
   /** Bumped whenever injection is stopped, so a late answer of the shell is ignored. */
@@ -131,6 +139,8 @@ export class RemoteControlHostSession {
     this.sid = null;
     this.injecting = false;
     this.activation += 1;
+    this.clipboardRead += 1;
+    this.clipboardWrite = Promise.resolve();
     this.deps.deactivate();
     return { phase: 'idle', controller: null, quiet: false, ended: { controller, reason } };
   }
@@ -176,11 +186,17 @@ export class RemoteControlHostSession {
     this.announce();
   }
 
-  /** Hands control to `identity`; whoever had it loses it in the same step. */
-  grant(identity: string): void {
+  /**
+   * Hands control to `identity`. Whoever had it loses it in the same step.
+   * A second grant to the person already driving (or paused) does nothing.
+   * A grant that is still waiting to be confirmed starts over: the previous
+   * handshake may have been missed, and repeating it has to be possible.
+   * @returns whether a session was started.
+   */
+  grant(identity: string): boolean {
     const { available, phase, controller, pending } = this.snapshot;
-    if (!available || !identity || !this.deps.isPresent(identity)) return;
-    if (phase !== 'idle' && controller === identity) return;
+    if (!available || !identity || !this.deps.isPresent(identity)) return false;
+    if ((phase === 'active' || phase === 'paused') && controller === identity) return false;
     const ended = this.finish('replaced');
     if (pending && pending !== identity) this.deps.publish({ type: 'deny' }, [pending]);
 
@@ -193,12 +209,14 @@ export class RemoteControlHostSession {
     this.minLag = null;
     this.commit({
       ...ended,
+      ended: ended.ended ?? null,
       phase: 'connecting',
       controller: identity,
       quiet: false,
       pending: null,
     });
     this.announce();
+    return true;
   }
 
   /** Takes control back. Input stops before this returns. */
@@ -248,6 +266,22 @@ export class RemoteControlHostSession {
       case 'release':
         if (sender === controller && message.sid === this.sid) this.end('released');
         return;
+      case 'clipboard':
+        if (
+          sender !== controller ||
+          message.sid !== this.sid ||
+          !this.deps.writeClipboard ||
+          this.snapshot.phase !== 'active' ||
+          !this.injecting
+        ) {
+          return;
+        }
+        this.clipboardWrite = this.deps
+          .writeClipboard(message.text.slice(0, MAX_CLIPBOARD_CHARS))
+          .catch((err) => {
+            console.warn('[modules.calls] remote control clipboard write failed', err);
+          });
+        return;
       case 'ping':
       case 'input':
         if (sender !== controller || message.sid !== this.sid) return;
@@ -293,7 +327,38 @@ export class RemoteControlHostSession {
       return;
     }
 
+    const action = clipboardAction(message.input);
+    if (action === 'paste') {
+      const write = this.clipboardWrite;
+      void write.then(() => {
+        if (this.sid !== message.sid || !this.injecting) return;
+        this.deps.inject(message.input);
+      });
+      return;
+    }
+
     this.deps.inject(message.input);
+    if (action === 'copy' || action === 'cut') this.captureClipboard(message.sid);
+  }
+
+  /** The copy lands in the OS clipboard a moment after the shortcut is injected. */
+  private captureClipboard(sid: string): void {
+    const read = this.deps.readClipboard;
+    if (!read) return;
+    const token = (this.clipboardRead += 1);
+    setTimeout(() => {
+      if (token !== this.clipboardRead || this.sid !== sid || !this.snapshot.controller) return;
+      void read()
+        .then((text) => {
+          if (token !== this.clipboardRead || this.sid !== sid || !this.snapshot.controller) return;
+          this.deps.publish({ type: 'clipboard', sid, text: text.slice(0, MAX_CLIPBOARD_CHARS) }, [
+            this.snapshot.controller,
+          ]);
+        })
+        .catch((err) => {
+          console.warn('[modules.calls] remote control clipboard read failed', err);
+        });
+    }, 150);
   }
 
   participantJoined(identity: string): void {

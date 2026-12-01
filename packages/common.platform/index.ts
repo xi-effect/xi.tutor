@@ -57,7 +57,14 @@ export {
   type NotificationPermissionState,
 } from './src/notifications';
 
-export { writeText, readText, writeHtmlAndText, readHtml } from './src/clipboard';
+export {
+  writeText,
+  readText,
+  writeSystemText,
+  readSystemText,
+  writeHtmlAndText,
+  readHtml,
+} from './src/clipboard';
 
 export { saveBlob, pickFiles, type SaveBlobOptions, type PickFilesOptions } from './src/files';
 

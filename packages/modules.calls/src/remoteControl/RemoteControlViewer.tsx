@@ -20,7 +20,7 @@ import { createPortal } from 'react-dom';
 import { useLocalParticipant, useRoomContext, useTracks } from '@livekit/components-react';
 import { RoomEvent, Track, type Participant } from 'livekit-client';
 import { ArrowBottom, ArrowUp, Hand } from '@xipkg/icons';
-import type { RemoteInput, RemoteMouseButton } from 'common.platform';
+import { readText, writeText, type RemoteInput, type RemoteMouseButton } from 'common.platform';
 import { useCurrentUser } from 'common.services';
 import { trackDesktopRemoteControl } from '../desktopAnalytics';
 import { useVideoElement } from '../shareAnnotations/videoElement';
@@ -33,6 +33,7 @@ import {
 } from './geometry';
 import { InputEncoder } from './inputEncoder';
 import {
+  clipboardAction,
   isComposingKey,
   keyboardEventToInput,
   modifiersOf,
@@ -44,6 +45,15 @@ import { TEXT, VIEWER_NOTICE_TEXT, controlledBy, viewerControlling } from './tex
 import { RemoteControlViewerSession, type ViewerHostView } from './viewerSession';
 
 const TICK_MS = 1000;
+/** A share whose computer has not announced remote control. */
+const QUIET: ViewerHostView = {
+  available: false,
+  controller: null,
+  controlling: false,
+  paused: false,
+  request: null,
+  notice: null,
+};
 const LINE_HEIGHT_PX = 40;
 const PAGE_HEIGHT_PX = 800;
 /** A picture smaller than this cannot be pointed at with any precision. */
@@ -105,11 +115,19 @@ function useInputCapture(
   video: HTMLVideoElement,
   emit: (input: RemoteInput) => void,
   lossyBusy: () => boolean,
+  clipboard: {
+    /** Writes text copied on the sharer's computer into the local clipboard. */
+    flush(): Promise<void>;
+    /** Sends the local clipboard before a paste shortcut, and resolves once it is on the way. */
+    paste(text: string): Promise<void>;
+  },
 ): void {
   const emitRef = useRef(emit);
   emitRef.current = emit;
   const lossyBusyRef = useRef(lossyBusy);
   lossyBusyRef.current = lossyBusy;
+  const clipboardRef = useRef(clipboard);
+  clipboardRef.current = clipboard;
 
   useEffect(() => {
     const view = surface?.ownerDocument.defaultView;
@@ -126,6 +144,7 @@ function useInputCapture(
 
     const onPointerDown = (event: PointerEvent) => {
       block(event);
+      void clipboardRef.current.flush();
       sink.focus({ preventScroll: true });
       const button = BUTTONS[event.button];
       const point = pointOf(event);
@@ -181,7 +200,20 @@ function useInputCapture(
       if (isComposingKey(event) || event.key === 'Unidentified') return;
       block(event);
       const input = keyboardEventToInput(event, origin);
-      if (input) encoder.key(input);
+      if (!input) return;
+      // Paste reads this computer and puts that text on the sharer's clipboard first.
+      if (clipboardAction(input) === 'paste') {
+        void clipboardRef.current
+          .flush()
+          .then(() => readText().catch(() => ''))
+          .then(async (text) => {
+            await clipboardRef.current.paste(text);
+            encoder.key(input);
+          });
+        return;
+      }
+      void clipboardRef.current.flush();
+      encoder.key(input);
     };
 
     const sendText = (text: string | null) => {
@@ -206,9 +238,8 @@ function useInputCapture(
       encoder.flush();
     });
 
-    // The local clipboard never travels: paste shortcuts are sent as keys and
-    // paste what is on the sharer's computer.
-    const clipboard = ['paste', 'copy', 'cut', 'drop', 'dragover'];
+    // The browser must not paste into the page: the shortcut is sent to the sharer.
+    const clipboardEvents = ['paste', 'copy', 'cut', 'drop', 'dragover'];
     // Tile handlers (pin, fullscreen on double click) must not fire under the layer.
     const swallowed = ['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup'];
 
@@ -219,7 +250,7 @@ function useInputCapture(
     surface.addEventListener('lostpointercapture', releaseAll);
     surface.addEventListener('wheel', onWheel, { passive: false });
     for (const type of swallowed) surface.addEventListener(type, block);
-    for (const type of clipboard) surface.addEventListener(type, block);
+    for (const type of clipboardEvents) surface.addEventListener(type, block);
     sink.addEventListener('keydown', onKeyDown);
     sink.addEventListener('keyup', block);
     sink.addEventListener('compositionend', onCompositionEnd);
@@ -235,7 +266,7 @@ function useInputCapture(
       surface.removeEventListener('lostpointercapture', releaseAll);
       surface.removeEventListener('wheel', onWheel);
       for (const type of swallowed) surface.removeEventListener(type, block);
-      for (const type of clipboard) surface.removeEventListener(type, block);
+      for (const type of clipboardEvents) surface.removeEventListener(type, block);
       sink.removeEventListener('keydown', onKeyDown);
       sink.removeEventListener('keyup', block);
       sink.removeEventListener('compositionend', onCompositionEnd);
@@ -347,6 +378,10 @@ type LayerProps = {
   controllerName: string | null;
   /** The local participant is a student, so the sharer is their tutor. */
   student: boolean;
+  hostIdentity: string;
+  /** The sharer has said whether this computer can be driven. */
+  announced: boolean;
+  session: RemoteControlViewerSession;
   onRequest(): void;
   onRelease(): void;
   emit(input: RemoteInput): void;
@@ -359,6 +394,9 @@ const ControlLayer = ({
   sharerName,
   controllerName,
   student,
+  hostIdentity,
+  announced,
+  session,
   onRequest,
   onRelease,
   emit,
@@ -369,12 +407,51 @@ const ControlLayer = ({
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
   const [sink, setSink] = useState<HTMLTextAreaElement | null>(null);
   const [bannerAtBottom, setBannerAtBottom] = useState(false);
+  const [waited, setWaited] = useState(false);
+  /** Text copied on the sharer's computer, still waiting for a moment when the browser allows a write. */
+  const pendingClipboard = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (announced) return;
+    const timer = window.setTimeout(() => setWaited(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, [announced]);
+
+  useEffect(() => {
+    return session.subscribeClipboard((host, text) => {
+      if (host !== hostIdentity) return;
+      pendingClipboard.current = text;
+      void writeText(text).then(
+        () => {
+          if (pendingClipboard.current === text) pendingClipboard.current = null;
+        },
+        () => undefined,
+      );
+    });
+  }, [session, hostIdentity]);
 
   const capturing = view.controlling && !view.paused;
   // Asking for control is an offer, not a state: it stays out of the way of the lesson.
-  const offer = !view.controlling && !view.notice && !view.controller && view.request !== 'pending';
+  const canAsk =
+    !view.controlling && !view.notice && !view.controller && view.request !== 'pending';
+  const showNeedsDesktop = canAsk && !view.available && (announced || waited);
+  const offer = canAsk && (view.available || showNeedsDesktop);
   useLayerPlacement(video, layer, !offer);
-  useInputCapture(capturing ? surface : null, capturing ? sink : null, video, emit, lossyBusy);
+  useInputCapture(capturing ? surface : null, capturing ? sink : null, video, emit, lossyBusy, {
+    flush() {
+      const text = pendingClipboard.current;
+      if (text == null) return Promise.resolve();
+      return writeText(text).then(
+        () => {
+          if (pendingClipboard.current === text) pendingClipboard.current = null;
+        },
+        () => undefined,
+      );
+    },
+    paste(text) {
+      return session.sendClipboard(hostIdentity, text).then(() => undefined);
+    },
+  });
 
   let banner: ReactNode = null;
   if (view.controlling) {
@@ -425,6 +502,12 @@ const ControlLayer = ({
           <Hand className="size-3.5 fill-current" />
           {TEXT.request}
         </button>
+      </div>
+    );
+  } else if (showNeedsDesktop) {
+    banner = (
+      <div className={`${pillClass} pr-3`} role="status">
+        {TEXT.needsDesktop}
       </div>
     );
   }
@@ -502,7 +585,7 @@ export const RemoteControlViewer = (): ReactElement => {
       new RemoteControlViewerSession({
         publish(to, message, reliable) {
           if (!reliable) lossyInFlight.current += 1;
-          void localRef.current
+          return localRef.current
             .publishData(encodeRemoteControl(message), {
               reliable,
               topic: REMOTE_CONTROL_TOPIC,
@@ -531,7 +614,14 @@ export const RemoteControlViewer = (): ReactElement => {
       // The sender is the participant LiveKit delivered the packet from, never a field of it.
       if (topic !== REMOTE_CONTROL_TOPIC || !participant || participant.isLocal) return;
       const message = decodeRemoteControl(payload);
-      if (message) session.handleMessage(participant.identity, message);
+      if (!message) return;
+      if (message.type === 'clipboard') {
+        if (session.acceptsClipboard(participant.identity, message.sid)) {
+          session.deliverClipboard(participant.identity, message.text);
+        }
+        return;
+      }
+      session.handleMessage(participant.identity, message);
     };
     const onLeft = (participant: Participant) => session.participantLeft(participant.identity);
     const onInterrupted = () => session.connectionInterrupted();
@@ -573,8 +663,7 @@ export const RemoteControlViewer = (): ReactElement => {
         const { participant } = trackReference;
         if (participant.isLocal) return null;
         const identity = participant.identity;
-        const view = hosts[identity];
-        if (!view) return null;
+        const view = hosts[identity] ?? QUIET;
         const controllerName = view.controller
           ? (room.getParticipantByIdentity(view.controller)?.name ?? null)
           : null;
@@ -583,6 +672,9 @@ export const RemoteControlViewer = (): ReactElement => {
             key={trackReference.publication?.trackSid ?? identity}
             mediaStreamTrackId={trackReference.publication?.track?.mediaStreamTrack?.id}
             view={view}
+            hostIdentity={identity}
+            announced={Boolean(hosts[identity])}
+            session={session}
             sharerName={participant.name || identity}
             controllerName={controllerName}
             student={student}

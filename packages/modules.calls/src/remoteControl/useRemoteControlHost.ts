@@ -26,6 +26,8 @@ import {
   getLastShareSource,
   getRemoteControlStatus,
   isElectronShell,
+  readSystemText,
+  writeSystemText,
   onRemoteControlStopped,
   releaseRemoteInput,
   requestRemoteControlAccess,
@@ -55,7 +57,8 @@ export type RemoteControlHost = {
   stopShortcut: string | null;
   nameOf(identity: string): string;
   /** Hands control over; the caller has already asked the sharer to confirm. */
-  grant(identity: string): void;
+  /** @returns whether a session was started. */
+  grant(identity: string): boolean;
   revoke(): void;
   pause(): void;
   resume(): void;
@@ -129,6 +132,8 @@ export function useRemoteControlHostController(): RemoteControlHost {
         },
         inject: sendRemoteInput,
         releaseInput: releaseRemoteInput,
+        readClipboard: readSystemText,
+        writeClipboard: writeSystemText,
         isPresent: (identity) => roomRef.current.remoteParticipants.has(identity),
         now: () => performance.now(),
         createSessionId: () => crypto.randomUUID(),

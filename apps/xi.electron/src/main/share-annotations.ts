@@ -37,6 +37,8 @@ let drawing = false;
 let ownerBounds: Rectangle | null = null;
 let toolbarWidth: number = SHARE_ANNOTATION_TOOLBAR_SIZE.width;
 let toolbarHeight: number = SHARE_ANNOTATION_TOOLBAR_SIZE.height;
+/** A resize measured earlier must not land after a newer one and clip the panel. */
+let toolbarSizeSerial = 0;
 
 function kindOf(details: { url: string; frameName: string }): AnnotationWindowKind | null {
   if (details.url !== '' && details.url !== 'about:blank') return null;
@@ -212,6 +214,7 @@ export function configureShareAnnotationsWindow(
     else {
       toolbarWidth = SHARE_ANNOTATION_TOOLBAR_SIZE.width;
       toolbarHeight = SHARE_ANNOTATION_TOOLBAR_SIZE.height;
+      toolbarSizeSerial = 0;
     }
   });
 
@@ -240,7 +243,9 @@ function clampToolbar(width: number, height: number): { width: number; height: n
 }
 
 /** Keeps the dragged position; size follows the bar and the panel under it. */
-export function setShareToolbarSize(width: number, height: number): void {
+export function setShareToolbarSize(width: number, height: number, serial = 0): void {
+  if (serial > 0 && serial < toolbarSizeSerial) return;
+  if (serial > 0) toolbarSizeSerial = serial;
   const size = clampToolbar(width, height);
   toolbarWidth = size.width;
   toolbarHeight = size.height;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { RemoteInput } from 'common.platform';
 import { RemoteControlHostSession } from '../hostSession';
 import {
@@ -25,7 +25,7 @@ const PRESS: RemoteInput = {
 
 type Published = { message: RemoteControlMessage; to?: string[] };
 
-function createHost() {
+function createHost(clipboard?: { read(): Promise<string>; write(text: string): Promise<void> }) {
   let now = 1000;
   let sessions = 0;
   let activation: boolean | Promise<boolean> = true;
@@ -50,6 +50,7 @@ function createHost() {
     isPresent: (identity) => present.has(identity),
     now: () => now,
     createSessionId: () => `sid-${(sessions += 1)}`,
+    ...(clipboard ? { readClipboard: clipboard.read, writeClipboard: clipboard.write } : {}),
   });
 
   let seq = 0;
@@ -574,5 +575,63 @@ describe('RemoteControlHostSession: requests and announcements', () => {
     });
     host.session.setAvailable(true);
     expect(calls).toBe(2);
+  });
+
+  it('sends copied text to the controller and pastes only after their text is on this computer', async () => {
+    let board = '';
+    let releaseWrite: (() => void) | null = null;
+    const host = createHost({
+      read: async () => board,
+      write: (text) =>
+        new Promise((resolve) => {
+          releaseWrite = () => {
+            board = text;
+            resolve();
+          };
+        }),
+    });
+    await host.start();
+
+    vi.useFakeTimers();
+    try {
+      const copy: RemoteInput = {
+        type: 'key',
+        key: 'c',
+        mods: { ...MODS, meta: true },
+        origin: 'mac',
+      };
+      board = 'привет';
+      host.input('alice', copy);
+      expect(host.injected).toEqual([copy]);
+
+      await vi.advanceTimersByTimeAsync(150);
+      expect(host.published.filter((entry) => entry.message.type === 'clipboard')).toEqual([
+        {
+          message: { type: 'clipboard', sid: 'sid-1', text: 'привет' },
+          to: ['alice'],
+        },
+      ]);
+
+      host.session.handleMessage('alice', {
+        type: 'clipboard',
+        sid: 'sid-1',
+        text: 'from student',
+      });
+      const paste: RemoteInput = {
+        type: 'key',
+        key: 'v',
+        mods: { ...MODS, meta: true },
+        origin: 'mac',
+      };
+      host.input('alice', paste);
+      expect(host.injected).toEqual([copy]);
+
+      releaseWrite?.();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(board).toBe('from student');
+      expect(host.injected).toEqual([copy, paste]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

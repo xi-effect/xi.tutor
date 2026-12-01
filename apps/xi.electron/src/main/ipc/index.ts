@@ -220,7 +220,7 @@ export function registerIpc(options: {
 
   handle(IPC.screenShareSetToolbarHeight, async (_event, size) => {
     const record = asRecord(size);
-    setShareToolbarSize(asNumber(record.width), asNumber(record.height));
+    setShareToolbarSize(asNumber(record.width), asNumber(record.height), asNumber(record.serial));
   });
 
   /**

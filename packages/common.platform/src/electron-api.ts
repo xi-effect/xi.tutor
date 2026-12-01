@@ -198,7 +198,7 @@ export interface SovliumDesktopAPI {
     selectSource(id: string | null): Promise<void>;
     layoutAnnotations(capture: ShareCaptureSize | null): Promise<void>;
     setAnnotationDrawing(enabled: boolean): Promise<void>;
-    setToolbarSize(size: { width: number; height: number }): Promise<void>;
+    setToolbarSize(size: { width: number; height: number; serial?: number }): Promise<void>;
   };
   remoteControl: {
     status(): Promise<RemoteControlStatus>;

@@ -20,7 +20,11 @@ export async function layoutShareAnnotations(capture: ShareCaptureSize | null): 
 }
 
 /** Toolbar window size: the bar plus the panel opened under it. */
-export async function setShareToolbarSize(size: { width: number; height: number }): Promise<void> {
+export async function setShareToolbarSize(size: {
+  width: number;
+  height: number;
+  serial?: number;
+}): Promise<void> {
   if (!isElectronShell()) return;
   await getSovliumDesktop()?.screenShare.setToolbarSize(size);
 }

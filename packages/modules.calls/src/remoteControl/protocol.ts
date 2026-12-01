@@ -29,7 +29,10 @@ export const HOST_LOST_MS = 7000;
 /** Input that arrives this much later than the rest of the session is not applied. */
 export const MAX_INPUT_LAG_MS = 2000;
 
-const MAX_PAYLOAD_BYTES = 2048;
+const MAX_CONTROL_BYTES = 2048;
+/** Copied text is the only large message, and only during an active session. */
+export const MAX_CLIPBOARD_CHARS = 100_000;
+const MAX_CLIPBOARD_BYTES = 128 * 1024;
 const MAX_ID_LENGTH = 128;
 
 export type RemoteControlStateMessage = {
@@ -49,7 +52,9 @@ export type RemoteControlMessage =
   | { type: 'deny' }
   | { type: 'release'; sid: string }
   | { type: 'ping'; sid: string }
-  | { type: 'input'; sid: string; seq: number; at: number; input: RemoteInput };
+  | { type: 'input'; sid: string; seq: number; at: number; input: RemoteInput }
+  /** Text copied or about to be pasted. The sender is the LiveKit participant. */
+  | { type: 'clipboard'; sid: string; text: string };
 
 const INPUT_TYPES = new Set(['move', 'button', 'wheel', 'text', 'key']);
 
@@ -78,7 +83,7 @@ export function isLossyInput(input: RemoteInput): boolean {
  * before anything reaches the OS.
  */
 export function decodeRemoteControl(payload: Uint8Array): RemoteControlMessage | null {
-  if (payload.byteLength > MAX_PAYLOAD_BYTES) return null;
+  if (payload.byteLength > MAX_CLIPBOARD_BYTES) return null;
   let value: Record<string, unknown>;
   try {
     const parsed: unknown = JSON.parse(decoder.decode(payload));
@@ -112,7 +117,12 @@ export function decodeRemoteControl(payload: Uint8Array): RemoteControlMessage |
       return isId(value.sid) ? { type: 'release', sid: value.sid } : null;
     case 'ping':
       return isId(value.sid) ? { type: 'ping', sid: value.sid } : null;
+    case 'clipboard': {
+      if (typeof value.text !== 'string' || value.text.length > MAX_CLIPBOARD_CHARS) return null;
+      return isId(value.sid) ? { type: 'clipboard', sid: value.sid, text: value.text } : null;
+    }
     case 'input': {
+      if (payload.byteLength > MAX_CONTROL_BYTES) return null;
       const input = value.input as { type?: unknown } | null;
       if (!isId(value.sid) || !isCount(value.seq) || !isCount(value.at)) return null;
       if (!input || typeof input !== 'object' || typeof input.type !== 'string') return null;

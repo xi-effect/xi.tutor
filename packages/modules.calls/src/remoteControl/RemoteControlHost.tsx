@@ -15,6 +15,7 @@ import { useCurrentUser } from 'common.services';
 import type { DesktopRemoteControlAction } from 'common.utils';
 import { trackDesktopRemoteControl } from '../desktopAnalytics';
 import { useCallHeaderSlot } from '../callHeaderSlot';
+import { useShareToolbarPresent } from '../shareAnnotations/toolbarPresence';
 import {
   RemoteControlHostContext,
   useRemoteControlHost,
@@ -240,8 +241,7 @@ function HostDialog({ host, tutor, onClose }: DialogProps): ReactElement {
               className={primaryButton}
               onClick={() => {
                 track('grant');
-                host.grant(target.identity);
-                onClose();
+                if (host.grant(target.identity)) onClose();
               }}
             >
               {TEXT.action}
@@ -314,6 +314,8 @@ function HostBar({
   host: RemoteControlHost;
   tutor: boolean;
 }): ReactElement | null {
+  // The share toolbar is on top of the screen and has the same controls.
+  const toolbarPresent = useShareToolbarPresent();
   const { snapshot, stopShortcut } = host;
   const { phase, controller, pending, quiet } = snapshot;
 
@@ -426,6 +428,8 @@ function HostBar({
     return null;
   }
 
+  if (toolbarPresent) return null;
+
   return (
     <div className="pointer-events-none fixed top-16 left-1/2 z-[205] flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col items-center gap-1.5">
       <div
@@ -505,8 +509,8 @@ export function RemoteControlHostControls(): ReactElement | null {
                 });
                 setOpen(true);
               }}
-              title={TEXT.action}
-              aria-label={TEXT.action}
+              title={tutor ? TEXT.action : TEXT.actionToTutor}
+              aria-label={tutor ? TEXT.action : TEXT.actionToTutor}
               aria-haspopup="dialog"
               className={`flex h-10 w-10 flex-row items-center justify-center rounded-xl p-0 ${
                 live ? 'bg-status-success-background' : 'hover:bg-background-page bg-transparent'

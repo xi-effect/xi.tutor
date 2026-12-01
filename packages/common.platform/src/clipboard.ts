@@ -22,6 +22,19 @@ async function readTextElectron(): Promise<string | null> {
   }
 }
 
+/** The OS clipboard. Shortcuts injected into other programs read and write this one. */
+export async function readSystemText(): Promise<string> {
+  const native = await readTextElectron();
+  if (native != null) return native;
+  return readText();
+}
+
+/** The OS clipboard. Shortcuts injected into other programs read and write this one. */
+export async function writeSystemText(text: string): Promise<void> {
+  if (await writeTextElectron(text)) return;
+  await writeText(text);
+}
+
 export async function writeText(text: string): Promise<void> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     try {

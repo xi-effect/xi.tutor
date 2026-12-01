@@ -32,6 +32,7 @@ describe('remote control protocol', () => {
         at: 1250,
         input: { type: 'key', key: 'c', mods: { ...MODS, ctrl: true }, origin: 'other' },
       },
+      { type: 'clipboard', sid: 'sid-1', text: 'привет' },
     ];
     for (const message of messages) {
       expect(decodeRemoteControl(encodeRemoteControl(message))).toEqual(message);
@@ -49,6 +50,19 @@ describe('remote control protocol', () => {
     expect(decodeRemoteControl(raw({ type: 'grant', controller: 'mallory' }))).toBeNull();
     expect(decodeRemoteControl(raw({}))).toBeNull();
     expect(decodeRemoteControl(new Uint8Array(0))).toBeNull();
+  });
+
+  it('accepts copied text and rejects text past the limit', () => {
+    const text = 'я'.repeat(4000);
+    expect(decodeRemoteControl(raw({ type: 'clipboard', sid: 'sid-1', text }))).toEqual({
+      type: 'clipboard',
+      sid: 'sid-1',
+      text,
+    });
+    expect(
+      decodeRemoteControl(raw({ type: 'clipboard', sid: 'sid-1', text: 'x'.repeat(100_001) })),
+    ).toBeNull();
+    expect(decodeRemoteControl(raw({ type: 'clipboard', sid: '', text: 'a' }))).toBeNull();
   });
 
   it('rejects an oversized payload without parsing it', () => {

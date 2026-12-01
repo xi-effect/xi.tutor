@@ -51,6 +51,7 @@ import {
   trackDesktopRemoteControl,
   trackDesktopScreenShare,
 } from '../desktopAnalytics';
+import { setShareToolbarPresent } from './toolbarPresence';
 import {
   useRemoteControlHost,
   type RemoteControlHost,
@@ -136,21 +137,26 @@ canvas {
 const TOOLBAR_CSS = `
 html, body {
   margin: 0;
-  width: 100%;
-  height: 100%;
+  width: max-content;
+  height: auto;
   overflow: hidden;
   background: transparent !important;
   font-family: Inter, system-ui, -apple-system, sans-serif;
   user-select: none;
   -webkit-user-select: none;
 }
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: max-content;
+  padding: 4px;
+}
 .bar {
   box-sizing: border-box;
-  position: absolute;
-  top: 4px;
-  left: 4px;
+  position: relative;
   width: max-content;
-  height: 44px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -215,12 +221,11 @@ html, body {
 .icon.live { background: #16a34a; color: #fff; }
 .panel {
   box-sizing: border-box;
-  position: absolute;
-  top: 52px;
-  left: 4px;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin-top: 4px;
   padding: 12px;
   border-radius: 14px;
   background: rgba(22, 26, 34, 0.96);
@@ -228,8 +233,16 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 13px;
   line-height: 18px;
+  -webkit-app-region: no-drag;
 }
 .panel *, .panel *::before, .panel *::after { box-sizing: border-box; }
+.panel button { -webkit-app-region: no-drag; }
+.hint {
+  color: rgba(244, 246, 250, 0.55);
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .panel.strip { flex-direction: row; align-items: center; padding: 6px 6px 6px 12px; }
 .panel-title { font-weight: 600; }
 .panel-text { color: rgba(244, 246, 250, 0.7); font-size: 12px; }
@@ -508,9 +521,8 @@ type ToolbarProps = {
 
 const WINDOW_SHARE_HINT = 'Рисовать можно при демонстрации всего экрана';
 const CONTROL_LOCK_HINT = 'Рисование недоступно, пока экраном управляет участник';
-/** Gap between the bar and the panel under it. */
-const PANEL_OFFSET_PX = 52;
-const PANEL_BOTTOM_PADDING_PX = 4;
+/** Later resizes must not be overwritten by one that was measured earlier. */
+let toolbarSizeSerial = 0;
 
 type PanelProps = {
   remote: RemoteControlHost;
@@ -593,6 +605,11 @@ function RemoteControlPanel({
       <div className="panel strip" role="status">
         <div className="live-dot" aria-hidden="true" />
         <div className="panel-grow">{quiet ? TEXT.quiet : controlledBy(name)}</div>
+        {stopShortcut ? (
+          <div className="hint" title={stopShortcutHint(stopShortcut)}>
+            {stopShortcut}
+          </div>
+        ) : null}
         <div className="panel-actions">
           <button
             type="button"
@@ -712,8 +729,7 @@ function RemoteControlPanel({
             className="btn primary"
             onClick={() => {
               trackDesktopRemoteControl({ action: 'grant', surface: 'toolbar' });
-              remote.grant(target.identity);
-              onCloseMenu();
+              if (remote.grant(target.identity)) onCloseMenu();
             }}
           >
             {TEXT.action}
@@ -762,6 +778,7 @@ function AnnotationToolbar({
   tutor,
 }: ToolbarProps): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false);
+  const stackRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const lastSize = useRef({ width: 0, height: 0 });
@@ -773,20 +790,34 @@ function AnnotationToolbar({
   }, [remoteAvailable]);
 
   useLayoutEffect(() => {
+    const stack = stackRef.current;
     const bar = barRef.current;
-    if (!bar) return;
-    const panel = panelRef.current?.firstElementChild as HTMLElement | null;
-    // The panel follows the bar, so the window is exactly as wide as the tools.
-    if (panel) panel.style.width = `${bar.offsetWidth}px`;
-    const width = bar.offsetWidth + PANEL_BOTTOM_PADDING_PX * 2;
-    const height = panel
-      ? PANEL_OFFSET_PX + panel.offsetHeight + PANEL_BOTTOM_PADDING_PX
-      : SHARE_ANNOTATION_TOOLBAR_SIZE.height;
-    if (width === lastSize.current.width && height === lastSize.current.height) return;
-    lastSize.current = { width, height };
-    void setShareToolbarSize({ width, height }).catch((err) => {
-      console.warn('[modules.calls] share toolbar resize failed', err);
-    });
+    const view = stack?.ownerDocument.defaultView;
+    if (!stack || !bar || !view) return;
+    let cancelled = false;
+    const send = () => {
+      if (cancelled) return;
+      const panel = panelRef.current?.firstElementChild as HTMLElement | null;
+      // The panel sits under the bar and matches its width.
+      if (panel) panel.style.width = `${bar.offsetWidth}px`;
+      const bounds = stack.getBoundingClientRect();
+      const width = Math.ceil(bounds.width);
+      const height = Math.ceil(bounds.height);
+      if (width < 1 || height < 1) return;
+      if (width === lastSize.current.width && height === lastSize.current.height) return;
+      lastSize.current = { width, height };
+      toolbarSizeSerial += 1;
+      void setShareToolbarSize({ width, height, serial: toolbarSizeSerial }).catch((err) => {
+        console.warn('[modules.calls] share toolbar resize failed', err);
+      });
+    };
+    send();
+    // The popup may not have laid the new panel out on the first read.
+    const frame = view.requestAnimationFrame(send);
+    return () => {
+      cancelled = true;
+      view.cancelAnimationFrame(frame);
+    };
   });
 
   const live = remote.snapshot.phase !== 'idle';
@@ -794,7 +825,7 @@ function AnnotationToolbar({
     live && remote.snapshot.controller ? remote.nameOf(remote.snapshot.controller) : null;
 
   return (
-    <>
+    <div ref={stackRef} className="stack">
       <div ref={barRef} className="bar" role="toolbar" aria-label="Демонстрация экрана">
         <div
           className="pulse"
@@ -802,80 +833,92 @@ function AnnotationToolbar({
           title={canDraw ? 'Демонстрация экрана' : 'Демонстрация окна'}
         />
         <div className="divider" aria-hidden="true" />
-        <div className="group">
-          {TOOLS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={tool === item.id ? 'icon active' : 'icon'}
-              title={
-                drawEnabled || item.id === 'pointer' ? `${item.label} (${item.shortcut})` : drawHint
-              }
-              aria-label={item.label}
-              aria-pressed={tool === item.id}
-              disabled={!drawEnabled && item.id !== 'pointer'}
-              onClick={() => {
-                trackDesktopAnnotation({ action: 'tool', tool: item.id });
-                onTool(item.id);
-              }}
-            >
-              <item.Icon />
-            </button>
-          ))}
-        </div>
-        <div className="group" role="group" aria-label="Цвет">
-          {COLORS.map((value, index) => (
-            <button
-              key={value}
-              type="button"
-              className={color === value && tool !== 'eraser' ? 'swatch active' : 'swatch'}
-              style={{ ['--swatch' as string]: value }}
-              title={drawEnabled ? `Цвет (${index + 1})` : drawHint}
-              aria-label={`Цвет ${value}`}
-              disabled={!drawEnabled}
-              onClick={() => {
-                trackDesktopAnnotation({ action: 'color' });
-                onColor(value);
-              }}
-            />
-          ))}
-        </div>
-        <div className="group">
-          <button
-            type="button"
-            className="icon"
-            title={`Отменить (${UNDO_SHORTCUT})`}
-            aria-label="Отменить"
-            disabled={!canDraw}
-            onClick={() => {
-              trackDesktopAnnotation({ action: 'undo' });
-              onUndo();
-            }}
-          >
-            <Undo />
-          </button>
-          <button
-            type="button"
-            className="icon"
-            title="Очистить"
-            aria-label="Очистить"
-            disabled={!canDraw}
-            onClick={() => {
-              trackDesktopAnnotation({ action: 'clear' });
-              onClear();
-            }}
-          >
-            <Trash />
-          </button>
-        </div>
-        <div className="divider" aria-hidden="true" />
+        {drawLocked ? null : (
+          <>
+            <div className="group">
+              {TOOLS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={tool === item.id ? 'icon active' : 'icon'}
+                  title={
+                    drawEnabled || item.id === 'pointer'
+                      ? `${item.label} (${item.shortcut})`
+                      : drawHint
+                  }
+                  aria-label={item.label}
+                  aria-pressed={tool === item.id}
+                  disabled={!drawEnabled && item.id !== 'pointer'}
+                  onClick={() => {
+                    trackDesktopAnnotation({ action: 'tool', tool: item.id });
+                    onTool(item.id);
+                  }}
+                >
+                  <item.Icon />
+                </button>
+              ))}
+            </div>
+            <div className="group" role="group" aria-label="Цвет">
+              {COLORS.map((value, index) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={color === value && tool !== 'eraser' ? 'swatch active' : 'swatch'}
+                  style={{ ['--swatch' as string]: value }}
+                  title={drawEnabled ? `Цвет (${index + 1})` : drawHint}
+                  aria-label={`Цвет ${value}`}
+                  disabled={!drawEnabled}
+                  onClick={() => {
+                    trackDesktopAnnotation({ action: 'color' });
+                    onColor(value);
+                  }}
+                />
+              ))}
+            </div>
+            <div className="group">
+              <button
+                type="button"
+                className="icon"
+                title={`Отменить (${UNDO_SHORTCUT})`}
+                aria-label="Отменить"
+                disabled={!canDraw}
+                onClick={() => {
+                  trackDesktopAnnotation({ action: 'undo' });
+                  onUndo();
+                }}
+              >
+                <Undo />
+              </button>
+              <button
+                type="button"
+                className="icon"
+                title="Очистить"
+                aria-label="Очистить"
+                disabled={!canDraw}
+                onClick={() => {
+                  trackDesktopAnnotation({ action: 'clear' });
+                  onClear();
+                }}
+              >
+                <Trash />
+              </button>
+            </div>
+            <div className="divider" aria-hidden="true" />
+          </>
+        )}
         <div className="group">
           {remoteAvailable ? (
             <button
               type="button"
               className={live ? 'icon live' : menuOpen ? 'icon active' : 'icon'}
-              title={controllerName ? controlledBy(controllerName) : TEXT.action}
-              aria-label={TEXT.action}
+              title={
+                controllerName
+                  ? controlledBy(controllerName)
+                  : tutor
+                    ? TEXT.action
+                    : TEXT.actionToTutor
+              }
+              aria-label={tutor ? TEXT.action : TEXT.actionToTutor}
               aria-expanded={menuOpen}
               // While someone is in control the panel is on screen anyway.
               onClick={() => {
@@ -925,13 +968,17 @@ function AnnotationToolbar({
           />
         ) : null}
       </div>
-    </>
+    </div>
   );
 }
 
 export function ElectronShareAnnotations(): ReactElement | null {
   const { isScreenShareEnabled, localParticipant } = useLocalParticipant();
   const popups = useAnnotationPopups(isElectronShell() && isScreenShareEnabled);
+  useEffect(() => {
+    setShareToolbarPresent(Boolean(popups));
+    return () => setShareToolbarPresent(false);
+  }, [popups]);
   const canvasHandle = useRef<CanvasHandle>(null);
   const [tool, setTool] = useState<Tool>('pointer');
   const [color, setColor] = useState(COLORS[0]);
@@ -990,6 +1037,7 @@ export function ElectronShareAnnotations(): ReactElement | null {
   useEffect(() => {
     if (!popups || !canDraw) return;
     const onKey = (event: KeyboardEvent) => {
+      if (drawLocked) return;
       const shortcut = annotationShortcut(event);
       if (!shortcut || (event.repeat && shortcut.type !== 'undo')) return;
       if (shortcut.type === 'undo') {
@@ -998,7 +1046,6 @@ export function ElectronShareAnnotations(): ReactElement | null {
         canvasHandle.current?.undo();
         return;
       }
-      if (drawLocked) return;
       event.preventDefault();
       if (shortcut.type === 'tool') {
         trackDesktopAnnotation({ action: 'tool', tool: shortcut.tool });
