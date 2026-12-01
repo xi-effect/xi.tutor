@@ -21,6 +21,12 @@ import {
   type UpdateCheckSource,
 } from './updater-policy';
 import { startUpdateScheduler } from './updater-schedule';
+import {
+  applyUpdaterPlan,
+  installNow,
+  updaterRuntimePlan,
+  versionAnnouncement,
+} from './updater-plan';
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -38,6 +44,9 @@ function emptyState(): UpdaterState {
 
 let state: UpdaterState = emptyState();
 let updaterPromise: Promise<AppUpdater> | null = null;
+let updaterInstance: AppUpdater | null = null;
+/** Windows is ending the session. A silent installer started now can be killed halfway. */
+let sessionEnding = false;
 let checkTask: Promise<UpdaterState> | null = null;
 let checkFailureRecorded = false;
 let updateSchedule: { stop: () => void } | null = null;
@@ -131,8 +140,8 @@ async function createUpdater(): Promise<AppUpdater> {
       error: (...args: unknown[]) => log.error(...args),
       debug: (...args: unknown[]) => log.debug(...args),
     };
-    autoUpdater.autoDownload = false;
-    autoUpdater.autoInstallOnAppQuit = false;
+    applyUpdaterPlan(autoUpdater, updaterRuntimePlan(process.platform));
+    if (sessionEnding) autoUpdater.autoInstallOnAppQuit = false;
     autoUpdater.allowPrerelease = false;
     autoUpdater.allowDowngrade = false;
     // Same directory as app-update.yml. Runtime wins if the baked file is stale.
@@ -142,6 +151,7 @@ async function createUpdater(): Promise<AppUpdater> {
       channel: 'latest',
     });
     bindUpdater(autoUpdater);
+    updaterInstance = autoUpdater;
     return autoUpdater;
   } catch (error) {
     updaterPromise = null;
@@ -203,10 +213,25 @@ function bindUpdater(autoUpdater: AppUpdater): void {
   });
 
   autoUpdater.on('update-available', (info) => {
-    if (state.status === 'downloading' || state.status === 'downloaded') return;
+    const plan = updaterRuntimePlan(process.platform);
+    // A newer build published while this one is downloading or already cached
+    // waits. Replacing it would drop the package the user can install.
+    if (versionAnnouncement(state.status, plan) === 'keep') return;
     const version = stableReleaseVersion(info.version);
     if (!version) {
       showCheckFailure(new Error('updater announced a version that is not X.Y.Z'));
+      return;
+    }
+    if (versionAnnouncement(state.status, plan) === 'download') {
+      updateCheckGate.noteSettled();
+      emit(
+        view({
+          status: 'downloading',
+          version,
+          percent: 0,
+          delivery: 'auto',
+        }),
+      );
       return;
     }
     applyAvailable(version);
@@ -274,13 +299,20 @@ function bindUpdater(autoUpdater: AppUpdater): void {
  *
  * The feed is the generic directory `https://releases.sovlium.ru/desktop/`.
  * electron-updater reads `latest.yml` or `latest-mac.yml` from it.
- * Download and quitAndInstall run only after the user asks, and only where
- * installation is supported. On unsigned macOS the check stays read-only.
+ * On Windows a found update downloads on its own. Closing the app installs it
+ * silently; «Перезапустить и обновить» installs it silently and relaunches.
+ * Unsigned macOS only announces the version. The download page stays manual.
  *
  * Call once after `app.whenReady()`. Dev builds do not schedule checks.
  */
+function holdInstallForSessionEnd(): void {
+  sessionEnding = true;
+  if (updaterInstance) updaterInstance.autoInstallOnAppQuit = false;
+}
+
 export function initUpdater(): void {
   if (!app.isPackaged || updateSchedule) return;
+  powerMonitor.on('shutdown', holdInstallForSessionEnd);
   updateSchedule = startUpdateScheduler({
     check: () => checkForUpdates({ source: 'automatic' }),
     getLastAttemptAt: () => updateCheckGate.lastAttemptAt(),
@@ -389,13 +421,23 @@ export async function downloadAvailableUpdate(): Promise<boolean> {
 }
 
 export async function installDownloadedUpdate(): Promise<boolean> {
-  if (updateDelivery(process.platform) !== 'auto') return false;
+  const plan = updaterRuntimePlan(process.platform);
+  if (!plan.immediateInstall) return false;
   if (state.status !== 'downloaded' || !state.canInstall) return false;
   try {
     const updater = await loadUpdater();
-    updater.quitAndInstall(false, true);
+    // The explicit install owns the quit. The on-quit handler must not start a second one.
+    updater.autoInstallOnAppQuit = false;
+    const started = installNow(updater, plan);
+    if (!started) {
+      updater.autoInstallOnAppQuit = plan.autoInstallOnAppQuit && !sessionEnding;
+      return false;
+    }
     return true;
   } catch (error) {
+    if (updaterInstance) {
+      updaterInstance.autoInstallOnAppQuit = plan.autoInstallOnAppQuit && !sessionEnding;
+    }
     await reportError(error, UPDATE_COPY.installFailed);
     return false;
   }

@@ -40,7 +40,9 @@ export function updateFeedUrl(): string {
 }
 
 /**
- * Windows installs through electron-updater.
+ * Windows downloads through electron-updater and installs silently.
+ * The NSIS target is per-user (`perMachine: false`), so a normal update does not
+ * ask for administrator rights. A directory that Windows protects can still show UAC.
  * macOS installs automatically only after `MACOS_AUTOMATIC_UPDATES` is enabled.
  * Any other platform stays manual so `quitAndInstall()` is not called there.
  */

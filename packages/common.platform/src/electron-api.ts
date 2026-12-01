@@ -262,7 +262,7 @@ export interface SovliumDesktopAPI {
     check(): Promise<UpdaterState>;
     /** Download the detected update. No-op unless status is `available`. */
     download(): Promise<boolean>;
-    /** Quit and run the downloaded installer. No-op unless `canInstall`. */
+    /** Silently install the downloaded update and relaunch. No-op unless `canInstall`. */
     install(): Promise<boolean>;
     /** Open the official desktop download page for a manual update. */
     openRelease(): Promise<boolean>;

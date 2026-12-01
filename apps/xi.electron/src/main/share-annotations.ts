@@ -242,7 +242,7 @@ function clampToolbar(width: number, height: number): { width: number; height: n
   };
 }
 
-/** Keeps the dragged position; size follows the bar and the panel under it. */
+/** Keeps the dragged position; size follows the single toolbar row. */
 export function setShareToolbarSize(width: number, height: number, serial = 0): void {
   if (serial > 0 && serial < toolbarSizeSerial) return;
   if (serial > 0) toolbarSizeSerial = serial;

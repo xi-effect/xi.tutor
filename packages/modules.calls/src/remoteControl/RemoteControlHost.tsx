@@ -7,6 +7,7 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocalParticipant } from '@livekit/components-react';
+import { Button } from '@xipkg/button';
 import { useCallStore } from '@xipkg/calls-store';
 import { Laptop } from '@xipkg/icons';
 import { toast } from 'sonner';
@@ -52,12 +53,14 @@ function isShareCancel(err: unknown): boolean {
   return message.includes('Screen share was cancelled');
 }
 
-const secondaryButton =
-  'bg-background-page text-text-secondary hover:bg-background-subtle text-s-base rounded-xl px-4 py-2 font-medium disabled:opacity-60';
-const primaryButton =
-  'bg-brand-80 hover:bg-brand-90 active:bg-brand-100 text-text-on-accent text-s-base rounded-xl px-4 py-2 font-medium disabled:opacity-60';
-const dangerButton =
-  'text-s-base rounded-xl bg-red-600 px-4 py-2 font-medium text-white hover:bg-red-700 disabled:opacity-60';
+/**
+ * `h-auto` lets the padding set the height of `@xipkg/button`.
+ * `appearance-none` drops the macOS button control: its hit target is the label,
+ * and the painted padding does not receive clicks.
+ */
+const modalButtonClass = 'h-auto appearance-none px-5 py-2.5';
+const secondaryButtonClass =
+  'bg-background-page text-text-secondary hover:bg-background-subtle hover:text-text-secondary focus:bg-background-subtle focus:text-text-secondary active:bg-background-subtle active:text-text-secondary h-auto appearance-none px-5 py-2.5';
 
 type DialogProps = {
   host: RemoteControlHost;
@@ -111,9 +114,15 @@ function HostDialog({ host, tutor, onClose }: DialogProps): ReactElement {
     trackDesktopRemoteControl({ action, surface: 'dialog', role });
 
   const cancel = (
-    <button type="button" className={secondaryButton} onClick={onClose}>
+    <Button
+      type="button"
+      variant="none"
+      size="m"
+      className={secondaryButtonClass}
+      onClick={onClose}
+    >
       {TEXT.cancel}
-    </button>
+    </Button>
   );
   const text = (value: string) => <p className="text-text-secondary text-s-base">{value}</p>;
 
@@ -129,47 +138,59 @@ function HostDialog({ host, tutor, onClose }: DialogProps): ReactElement {
         actions = (
           <>
             {cancel}
-            <button
+            <Button
               type="button"
-              className={primaryButton}
+              variant="primary"
+              size="m"
+              className={modalButtonClass}
               onClick={() => {
                 track('download');
                 void openUrl(DESKTOP_DOWNLOAD_URL);
               }}
             >
               {TEXT.download}
-            </button>
+            </Button>
           </>
         );
       } else if (blocker === 'unsupported') {
         actions = (
-          <button type="button" className={secondaryButton} onClick={onClose}>
+          <Button
+            type="button"
+            variant="none"
+            size="m"
+            className={secondaryButtonClass}
+            onClick={onClose}
+          >
             {TEXT.close}
-          </button>
+          </Button>
         );
       } else if (blocker === 'permission') {
         actions = (
           <>
             {cancel}
-            <button
+            <Button
               type="button"
-              className={primaryButton}
+              variant="primary"
+              size="m"
+              className={modalButtonClass}
               onClick={() => {
                 track('settings');
                 host.requestAccess();
               }}
             >
               {TEXT.openSettings}
-            </button>
+            </Button>
           </>
         );
       } else {
         actions = (
           <>
             {cancel}
-            <button
+            <Button
               type="button"
-              className={primaryButton}
+              variant="primary"
+              size="m"
+              className={modalButtonClass}
               disabled={choosingScreen}
               onClick={() => {
                 track('choose_screen');
@@ -177,7 +198,7 @@ function HostDialog({ host, tutor, onClose }: DialogProps): ReactElement {
               }}
             >
               {TEXT.chooseScreen}
-            </button>
+            </Button>
           </>
         );
       }
@@ -199,12 +220,20 @@ function HostDialog({ host, tutor, onClose }: DialogProps): ReactElement {
         body: text(controlledBy(target.name)),
         actions: (
           <>
-            <button type="button" className={secondaryButton} onClick={onClose}>
-              {TEXT.close}
-            </button>
-            <button
+            <Button
               type="button"
-              className={dangerButton}
+              variant="none"
+              size="m"
+              className={secondaryButtonClass}
+              onClick={onClose}
+            >
+              {TEXT.close}
+            </Button>
+            <Button
+              type="button"
+              variant="error"
+              size="m"
+              className={modalButtonClass}
               onClick={() => {
                 track('revoke');
                 host.revoke();
@@ -212,7 +241,7 @@ function HostDialog({ host, tutor, onClose }: DialogProps): ReactElement {
               }}
             >
               {TEXT.takeBack}
-            </button>
+            </Button>
           </>
         ),
       };
@@ -230,22 +259,30 @@ function HostDialog({ host, tutor, onClose }: DialogProps): ReactElement {
         actions: (
           <>
             {people.length > 1 ? (
-              <button type="button" className={secondaryButton} onClick={() => setSelected(null)}>
+              <Button
+                type="button"
+                variant="none"
+                size="m"
+                className={secondaryButtonClass}
+                onClick={() => setSelected(null)}
+              >
                 {TEXT.back}
-              </button>
+              </Button>
             ) : (
               cancel
             )}
-            <button
+            <Button
               type="button"
-              className={primaryButton}
+              variant="primary"
+              size="m"
+              className={modalButtonClass}
               onClick={() => {
                 track('grant');
                 if (host.grant(target.identity)) onClose();
               }}
             >
               {TEXT.action}
-            </button>
+            </Button>
           </>
         ),
       };
@@ -266,16 +303,18 @@ function HostDialog({ host, tutor, onClose }: DialogProps): ReactElement {
               {person.identity === controller ? (
                 <span className="text-text-secondary text-xs-base px-2">{TEXT.current}</span>
               ) : (
-                <button
+                <Button
                   type="button"
-                  className={secondaryButton}
+                  variant="none"
+                  size="m"
+                  className={secondaryButtonClass}
                   onClick={() => {
                     track('choose');
                     setSelected(person.identity);
                   }}
                 >
                   {TEXT.choose}
-                </button>
+                </Button>
               )}
             </li>
           ))}
@@ -329,16 +368,18 @@ function HostBar({
     trackDesktopRemoteControl({ action, surface: 'bar', role });
 
   const takeBack = (
-    <button
+    <Button
       type="button"
-      className={dangerButton}
+      variant="error"
+      size="m"
+      className={modalButtonClass}
       onClick={() => {
         track('revoke');
         host.revoke();
       }}
     >
       {TEXT.takeBack}
-    </button>
+    </Button>
   );
 
   if (phase !== 'idle' && controller) {
@@ -348,16 +389,18 @@ function HostBar({
       title = TEXT.connectingTitle;
       detail = waitingFor(name);
       actions = (
-        <button
+        <Button
           type="button"
-          className={secondaryButton}
+          variant="none"
+          size="m"
+          className={secondaryButtonClass}
           onClick={() => {
             track('cancel');
             host.revoke();
           }}
         >
           {TEXT.cancel}
-        </button>
+        </Button>
       );
     } else if (phase === 'paused') {
       dot = 'bg-amber-500';
@@ -365,16 +408,18 @@ function HostBar({
       detail = name;
       actions = (
         <>
-          <button
+          <Button
             type="button"
-            className={secondaryButton}
+            variant="none"
+            size="m"
+            className={secondaryButtonClass}
             onClick={() => {
               track('resume');
               host.resume();
             }}
           >
             {TEXT.resume}
-          </button>
+          </Button>
           {takeBack}
         </>
       );
@@ -383,16 +428,18 @@ function HostBar({
       detail = quiet ? `${controlledBy(name)} · ${TEXT.quiet}` : controlledBy(name);
       actions = (
         <>
-          <button
+          <Button
             type="button"
-            className={secondaryButton}
+            variant="none"
+            size="m"
+            className={secondaryButtonClass}
             onClick={() => {
               track('pause');
               host.pause();
             }}
           >
             {TEXT.pause}
-          </button>
+          </Button>
           {takeBack}
         </>
       );
@@ -402,26 +449,30 @@ function HostBar({
     title = asksForControl(host.nameOf(pending));
     actions = (
       <>
-        <button
+        <Button
           type="button"
-          className={secondaryButton}
+          variant="none"
+          size="m"
+          className={secondaryButtonClass}
           onClick={() => {
             track('deny');
             host.deny();
           }}
         >
           {TEXT.decline}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={primaryButton}
+          variant="primary"
+          size="m"
+          className={modalButtonClass}
           onClick={() => {
             track('allow');
             host.grant(pending);
           }}
         >
           {TEXT.allow}
-        </button>
+        </Button>
       </>
     );
   } else {
@@ -512,7 +563,7 @@ export function RemoteControlHostControls(): ReactElement | null {
               title={tutor ? TEXT.action : TEXT.actionToTutor}
               aria-label={tutor ? TEXT.action : TEXT.actionToTutor}
               aria-haspopup="dialog"
-              className={`flex h-10 w-10 flex-row items-center justify-center rounded-xl p-0 ${
+              className={`flex h-10 w-10 appearance-none flex-row items-center justify-center rounded-xl p-0 ${
                 live ? 'bg-status-success-background' : 'hover:bg-background-page bg-transparent'
               }`}
             >

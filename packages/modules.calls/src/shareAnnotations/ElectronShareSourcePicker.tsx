@@ -7,8 +7,13 @@
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from '@xipkg/button';
 import { isElectronShell, registerShareSourcePicker, type ShareSource } from 'common.platform';
 import { trackDesktopScreenShare } from '../desktopAnalytics';
+
+const modalButtonClass = 'h-auto appearance-none px-5 py-2.5';
+const secondaryButtonClass =
+  'bg-background-page text-text-secondary hover:bg-background-subtle hover:text-text-secondary focus:bg-background-subtle focus:text-text-secondary active:bg-background-subtle active:text-text-secondary h-auto appearance-none px-5 py-2.5';
 
 type Request = {
   sources: ShareSource[];
@@ -29,7 +34,7 @@ function SourceTile({ source, selected, onSelect, onConfirm }: TileProps): React
       onClick={onSelect}
       onDoubleClick={onConfirm}
       aria-pressed={selected}
-      className={`flex min-w-0 flex-col gap-2 rounded-xl border-2 bg-transparent p-2 text-left transition-colors ${
+      className={`flex min-w-0 appearance-none flex-col gap-2 rounded-xl border-2 bg-transparent p-2 text-left transition-colors ${
         selected ? 'border-brand-80' : 'hover:bg-background-page border-transparent'
       }`}
     >
@@ -127,21 +132,25 @@ function PickerDialog({ request, onClose }: { request: Request; onClose(): void 
           ) : null}
         </div>
         <div className="border-border-default flex justify-end gap-2 border-t px-6 py-4">
-          <button
+          <Button
             type="button"
+            variant="none"
+            size="m"
+            className={secondaryButtonClass}
             onClick={() => finish(null)}
-            className="bg-background-page text-text-secondary hover:bg-background-subtle text-s-base rounded-xl px-5 py-2.5 font-medium"
           >
             Отмена
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="primary"
+            size="m"
+            className={modalButtonClass}
             disabled={!selected}
             onClick={() => finish(selected)}
-            className="bg-brand-80 hover:bg-brand-90 active:bg-brand-100 text-text-on-accent disabled:bg-brand-20 disabled:text-text-disabled text-s-base disabled:hover:bg-brand-20 rounded-xl px-5 py-2.5 font-medium"
           >
             Показать
-          </button>
+          </Button>
         </div>
       </div>
     </div>

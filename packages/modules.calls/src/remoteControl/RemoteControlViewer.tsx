@@ -105,8 +105,11 @@ function block(event: Event): void {
 }
 
 /**
- * Streams pointer, wheel and keyboard activity on `surface` while it is
- * mounted. `sink` is an invisible text field: it is what makes composed input
+ * Streams pointer, wheel and keyboard activity while control is on.
+ * Events are taken from the window, against the live picture: the overlay
+ * itself moves with the layout, leaves the top layer when the video is
+ * fullscreen, and loses pointer capture when the cursor walks off it.
+ * `sink` is an invisible text field: it is what makes composed input
  * (dead keys, an IME, a virtual keyboard) arrive as text.
  */
 function useInputCapture(
@@ -128,40 +131,84 @@ function useInputCapture(
   lossyBusyRef.current = lossyBusy;
   const clipboardRef = useRef(clipboard);
   clipboardRef.current = clipboard;
+  const videoRef = useRef(video);
+  videoRef.current = video;
+  const view = video.ownerDocument.defaultView;
 
   useEffect(() => {
-    const view = surface?.ownerDocument.defaultView;
     if (!surface || !sink || !view) return;
+    const doc = view.document;
     const origin = remoteOrigin();
     const encoder = new InputEncoder((input) => emitRef.current(input), origin);
+    let cachedVideo: HTMLVideoElement | null = null;
+    let cached: Placement | null = null;
 
-    const pointOf = (event: MouseEvent) => {
-      const placement = measureVideo(video);
+    const placementOf = (element: HTMLVideoElement): Placement | null => {
+      const next = measureVideo(element);
+      if (next) {
+        cachedVideo = element;
+        cached = next;
+        return next;
+      }
+      // A layout frame can report 0×0 before the new tile has a frame.
+      return cachedVideo === element ? cached : null;
+    };
+
+    const pointOf = (event: MouseEvent, element: HTMLVideoElement) => {
+      const placement = placementOf(element);
       if (!placement) return null;
       const point = normalizePoint(event.clientX, event.clientY, placement.content);
       return { x: compact(point.x), y: compact(point.y) };
     };
 
+    const overVideo = (event: MouseEvent, element: HTMLVideoElement): boolean => {
+      if (!element.isConnected) return false;
+      const rect = element.getBoundingClientRect();
+      return (
+        event.clientX >= rect.left &&
+        event.clientX <= rect.left + rect.width &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.top + rect.height
+      );
+    };
+
+    // The banner sits in the overlay, over the picture. Its buttons must stay clickable.
+    const isBanner = (event: Event): boolean => {
+      const target = event.target;
+      const layer = surface.parentElement;
+      if (!layer || !(target instanceof Node)) return false;
+      return layer.contains(target) && !surface.contains(target);
+    };
+
+    const focusSink = () => {
+      // Focusing a field outside the fullscreen element would leave fullscreen.
+      const fullscreen = doc.fullscreenElement;
+      if (fullscreen && !fullscreen.contains(sink)) return;
+      sink.focus({ preventScroll: true });
+    };
+
     const onPointerDown = (event: PointerEvent) => {
+      const element = videoRef.current;
+      if (!element || isBanner(event) || !overVideo(event, element)) return;
       block(event);
       void clipboardRef.current.flush();
-      sink.focus({ preventScroll: true });
+      focusSink();
       const button = BUTTONS[event.button];
-      const point = pointOf(event);
+      const point = pointOf(event, element);
       if (!button || !point) return;
-      try {
-        // A drag keeps going when the pointer leaves the picture.
-        surface.setPointerCapture(event.pointerId);
-      } catch {
-        // the pointer is already gone
-      }
       encoder.pointerDown(button, point, modifiersOf(event), event.timeStamp);
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      const point = pointOf(event);
+      const element = videoRef.current;
+      if (!element || isBanner(event)) return;
+      const dragging = encoder.hasPressed();
+      // Outside the picture a free cursor belongs to the conference (Вид, chat).
+      // A held button keeps driving, clamped to the edge of the picture.
+      if (!dragging && !overVideo(event, element)) return;
+      const point = pointOf(event, element);
       if (!point) return;
-      // A second button pressed while the first is held arrives as a move.
+      block(event);
       const button = BUTTONS[event.button];
       if (!button) {
         encoder.pointerMove(point);
@@ -173,19 +220,30 @@ function useInputCapture(
     };
 
     const onPointerUp = (event: PointerEvent) => {
+      if (!encoder.hasPressed()) return;
+      const element = videoRef.current;
       block(event);
       const button = BUTTONS[event.button];
-      const point = pointOf(event);
+      const point = element ? pointOf(event, element) : null;
       if (button && point) encoder.pointerUp(button, point, modifiersOf(event));
       else encoder.releaseAll();
     };
 
-    const releaseAll = () => encoder.releaseAll();
+    const onPointerCancel = () => {
+      if (encoder.hasPressed()) encoder.releaseAll();
+    };
+
+    const onLeaveWindow = (event: PointerEvent) => {
+      if (event.relatedTarget === null) encoder.releaseAll();
+    };
+
     const onVisibility = () => {
-      if (surface.ownerDocument.visibilityState === 'hidden') encoder.releaseAll();
+      if (doc.visibilityState === 'hidden') encoder.releaseAll();
     };
 
     const onWheel = (event: WheelEvent) => {
+      const element = videoRef.current;
+      if (!element || isBanner(event) || !overVideo(event, element)) return;
       block(event);
       const scale = wheelScale(event);
       // Shift has already turned the scroll sideways here; it must not do so again there.
@@ -195,9 +253,24 @@ function useInputCapture(
       });
     };
 
+    const keysActive = (): boolean => {
+      if (doc.activeElement === sink) return true;
+      // The picture itself is the top layer, so the sink cannot take focus.
+      const element = videoRef.current;
+      return doc.fullscreenElement === element;
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!keysActive()) return;
       // Composed text and the keys of a virtual keyboard arrive through the field below.
       if (isComposingKey(event) || event.key === 'Unidentified') return;
+      // The banner is not on screen while the picture itself is fullscreen.
+      // Escape leaves that mode; the sharer still receives the key.
+      if (doc.fullscreenElement === videoRef.current && event.key === 'Escape') {
+        const input = keyboardEventToInput(event, origin);
+        if (input) encoder.key(input);
+        return;
+      }
       block(event);
       const input = keyboardEventToInput(event, origin);
       if (!input) return;
@@ -216,6 +289,10 @@ function useInputCapture(
       encoder.key(input);
     };
 
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (keysActive()) block(event);
+    };
+
     const sendText = (text: string | null) => {
       for (const input of textToInputs(text ?? '')) encoder.key(input);
       sink.value = '';
@@ -228,6 +305,16 @@ function useInputCapture(
       else if (inputType !== 'insertCompositionText') sink.value = '';
     };
 
+    const onClipboard = (event: Event) => {
+      if (event.target === sink || keysActive()) block(event);
+    };
+
+    const swallow = (event: MouseEvent) => {
+      const element = videoRef.current;
+      if (!element || isBanner(event) || !overVideo(event, element)) return;
+      block(event);
+    };
+
     let lastFlush = 0;
     let frame = view.requestAnimationFrame(function flush(time) {
       frame = view.requestAnimationFrame(flush);
@@ -238,49 +325,60 @@ function useInputCapture(
       encoder.flush();
     });
 
-    // The browser must not paste into the page: the shortcut is sent to the sharer.
-    const clipboardEvents = ['paste', 'copy', 'cut', 'drop', 'dragover'];
-    // Tile handlers (pin, fullscreen on double click) must not fire under the layer.
-    const swallowed = ['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup'];
-
-    surface.addEventListener('pointerdown', onPointerDown);
-    surface.addEventListener('pointermove', onPointerMove);
-    surface.addEventListener('pointerup', onPointerUp);
-    surface.addEventListener('pointercancel', releaseAll);
-    surface.addEventListener('lostpointercapture', releaseAll);
-    surface.addEventListener('wheel', onWheel, { passive: false });
-    for (const type of swallowed) surface.addEventListener(type, block);
-    for (const type of clipboardEvents) surface.addEventListener(type, block);
-    sink.addEventListener('keydown', onKeyDown);
-    sink.addEventListener('keyup', block);
+    const capture = { capture: true, passive: false } as const;
+    view.addEventListener('pointerdown', onPointerDown, capture);
+    view.addEventListener('pointermove', onPointerMove, capture);
+    view.addEventListener('pointerup', onPointerUp, capture);
+    view.addEventListener('pointercancel', onPointerCancel, true);
+    view.addEventListener('wheel', onWheel, capture);
+    view.addEventListener('keydown', onKeyDown, true);
+    view.addEventListener('keyup', onKeyUp, true);
+    for (const type of ['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup']) {
+      view.addEventListener(type, swallow, true);
+    }
+    for (const type of ['paste', 'copy', 'cut', 'drop', 'dragover']) {
+      view.addEventListener(type, onClipboard, true);
+    }
+    doc.addEventListener('pointerleave', onLeaveWindow);
     sink.addEventListener('compositionend', onCompositionEnd);
     sink.addEventListener('input', onInput);
-    view.addEventListener('blur', releaseAll);
-    surface.ownerDocument.addEventListener('visibilitychange', onVisibility);
+    view.addEventListener('blur', onPointerCancel);
+    doc.addEventListener('visibilitychange', onVisibility);
 
     return () => {
-      surface.removeEventListener('pointerdown', onPointerDown);
-      surface.removeEventListener('pointermove', onPointerMove);
-      surface.removeEventListener('pointerup', onPointerUp);
-      surface.removeEventListener('pointercancel', releaseAll);
-      surface.removeEventListener('lostpointercapture', releaseAll);
-      surface.removeEventListener('wheel', onWheel);
-      for (const type of swallowed) surface.removeEventListener(type, block);
-      for (const type of clipboardEvents) surface.removeEventListener(type, block);
-      sink.removeEventListener('keydown', onKeyDown);
-      sink.removeEventListener('keyup', block);
+      view.removeEventListener('pointerdown', onPointerDown, capture);
+      view.removeEventListener('pointermove', onPointerMove, capture);
+      view.removeEventListener('pointerup', onPointerUp, capture);
+      view.removeEventListener('pointercancel', onPointerCancel, true);
+      view.removeEventListener('wheel', onWheel, capture);
+      view.removeEventListener('keydown', onKeyDown, true);
+      view.removeEventListener('keyup', onKeyUp, true);
+      for (const type of ['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup']) {
+        view.removeEventListener(type, swallow, true);
+      }
+      for (const type of ['paste', 'copy', 'cut', 'drop', 'dragover']) {
+        view.removeEventListener(type, onClipboard, true);
+      }
+      doc.removeEventListener('pointerleave', onLeaveWindow);
       sink.removeEventListener('compositionend', onCompositionEnd);
       sink.removeEventListener('input', onInput);
-      view.removeEventListener('blur', releaseAll);
-      surface.ownerDocument.removeEventListener('visibilitychange', onVisibility);
+      view.removeEventListener('blur', onPointerCancel);
+      doc.removeEventListener('visibilitychange', onVisibility);
       view.cancelAnimationFrame(frame);
       // Whatever is still held is lifted while the sharer still accepts input.
       encoder.releaseAll();
     };
-  }, [surface, sink, video]);
+    // The picture element is read through a ref: swapping it (Вид, fullscreen)
+    // must not lift the buttons and drop the listeners.
+  }, [surface, sink, view]);
 }
 
-/** A node the layer can be mounted in: the fullscreen element when the picture is inside one. */
+/**
+ * A node the layer can be mounted in: the fullscreen element when the picture
+ * is inside one. The video element itself cannot host the layer — its children
+ * are fallback content and are not painted — so that case stays on `body` and
+ * input is read from the window instead.
+ */
 function useLayerContainer(video: HTMLVideoElement): HTMLElement {
   const doc = video.ownerDocument;
   const [container, setContainer] = useState<HTMLElement>(doc.body);
@@ -344,9 +442,19 @@ function useLayerPlacement(
         layer.style.display = 'none';
         return;
       }
+      // `position: fixed` is relative to a transformed ancestor, not always the
+      // viewport. Measure that origin instead of assuming left/top are viewport.
+      if (layer.style.display === 'none') {
+        layer.style.display = 'block';
+        layer.style.left = '0px';
+        layer.style.top = '0px';
+      }
+      const current = layer.getBoundingClientRect();
+      const styleLeft = Number.parseFloat(layer.style.left) || 0;
+      const styleTop = Number.parseFloat(layer.style.top) || 0;
       layer.style.display = 'block';
-      layer.style.left = `${rect.left}px`;
-      layer.style.top = `${rect.top}px`;
+      layer.style.left = `${rect.left - (current.left - styleLeft)}px`;
+      layer.style.top = `${rect.top - (current.top - styleTop)}px`;
       layer.style.width = `${rect.width}px`;
       layer.style.height = `${rect.height}px`;
       // Not opacity: an invisible button must not be clickable.
@@ -367,9 +475,9 @@ function useLayerPlacement(
 const pillClass =
   'pointer-events-auto flex w-max max-w-full items-center gap-2 rounded-full bg-black/75 py-1 pl-3 text-xs-base text-white shadow-lg backdrop-blur';
 const pillButtonClass =
-  'bg-brand-80 hover:bg-brand-90 active:bg-brand-100 text-text-on-accent flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 font-medium';
+  'bg-brand-80 hover:bg-brand-90 active:bg-brand-100 text-text-on-accent flex shrink-0 appearance-none items-center gap-1.5 rounded-full px-3 py-1 font-medium';
 const pillIconButtonClass =
-  'flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-white/15';
+  'flex size-6 shrink-0 appearance-none items-center justify-center rounded-full hover:bg-white/15';
 
 type LayerProps = {
   video: HTMLVideoElement;
@@ -530,7 +638,7 @@ const ControlLayer = ({
         <div
           ref={setSurface}
           className="ring-brand-80 absolute inset-0 cursor-default ring-2 ring-inset"
-          style={{ pointerEvents: 'auto', touchAction: 'none', userSelect: 'none' }}
+          style={{ pointerEvents: 'none', touchAction: 'none', userSelect: 'none' }}
         >
           <textarea
             ref={setSink}

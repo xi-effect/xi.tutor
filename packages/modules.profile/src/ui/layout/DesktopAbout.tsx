@@ -4,6 +4,7 @@ import { ArrowUpRight } from '@xipkg/icons';
 import { getSovliumDesktop, isElectronShell, type UpdaterState } from 'common.platform';
 import { useTranslation } from 'react-i18next';
 import { SettingsGroup } from './SettingsGroup';
+import { useDesktopUpdateInstall } from './useDesktopUpdateInstall';
 
 const DOWNLOAD_PAGE_URL = 'https://sovlium.ru/desktop';
 const SUPPORT_URL = 'https://support.sovlium.ru';
@@ -20,6 +21,7 @@ export function DesktopAbout() {
   const [meta, setMeta] = useState<AppMeta | null>(null);
   const [update, setUpdate] = useState<UpdaterState | null>(null);
   const [pending, setPending] = useState(false);
+  const updateInstall = useDesktopUpdateInstall();
 
   useEffect(() => {
     if (!electron) return;
@@ -56,6 +58,7 @@ export function DesktopAbout() {
 
   return (
     <div className="flex w-full flex-col gap-6">
+      {updateInstall.dialog}
       <SettingsGroup title={t('about.name')} description={t('about.beta')}>
         <Fact label={t('about.version')} value={meta.version} />
         <Fact label={t('about.build')} value={meta.build} />
@@ -69,17 +72,24 @@ export function DesktopAbout() {
               type="button"
               variant="primary"
               size="s"
-              className="w-fit"
+              className="h-auto w-fit appearance-none"
               disabled={pending}
               data-umami-event="desktop_app"
               data-umami-event-action={updateActionName(update)}
               onClick={() => {
                 const desktop = getSovliumDesktop();
                 if (!desktop) return;
-                setPending(true);
-                void action.run(desktop).finally(() => {
-                  setPending(false);
-                });
+                const run = () => {
+                  setPending(true);
+                  void action.run(desktop).finally(() => {
+                    setPending(false);
+                  });
+                };
+                if (update?.status === 'downloaded' && update.delivery !== 'manual') {
+                  updateInstall.install(run);
+                  return;
+                }
+                run();
               }}
             >
               {action.label}
@@ -162,8 +172,11 @@ function statusLine(
     return t('about.available', { version: update.version });
   }
   if (update.status === 'downloading') {
-    const percent = update.percent === null ? '' : ` — ${update.percent}%`;
-    return `${t('about.downloading')}${percent}`;
+    if (!update.version) return t('about.downloading');
+    return `${t('about.downloading')}. ${t('about.downloadingProgress', {
+      version: update.version,
+      percent: update.percent === null ? '0' : String(update.percent),
+    })}`;
   }
   if (update.status === 'downloaded') {
     return update.version ? t('about.readyVersion', { version: update.version }) : t('about.ready');

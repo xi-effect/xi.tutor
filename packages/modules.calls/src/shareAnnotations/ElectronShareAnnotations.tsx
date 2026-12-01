@@ -156,6 +156,7 @@ html, body {
   box-sizing: border-box;
   position: relative;
   width: max-content;
+  min-width: 480px;
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -165,10 +166,33 @@ html, body {
   background: rgba(22, 26, 34, 0.94);
   color: #f4f6fa;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  -webkit-app-region: drag;
+  -webkit-app-region: no-drag;
 }
 .bar *, .bar *::before, .bar *::after { box-sizing: border-box; }
-.bar button { -webkit-app-region: no-drag; }
+.bar button, .bar button * { -webkit-app-region: no-drag; }
+.drag {
+  -webkit-app-region: drag;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  padding: 0 2px;
+  cursor: grab;
+}
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
 .pulse {
   width: 8px;
   height: 8px;
@@ -559,206 +583,212 @@ function RemoteControlPanel({
     </button>
   );
 
-  // Whoever is in control is always on screen, with the way to stop next to it.
+  const row = (
+    label: string,
+    actions: ReactElement,
+    title?: string,
+    marker?: 'live' | 'waiting',
+  ) => (
+    <div className="inline" role={marker ? 'status' : 'group'} aria-label={TEXT.action}>
+      {marker ? (
+        <div
+          className={marker === 'waiting' ? 'live-dot waiting' : 'live-dot'}
+          aria-hidden="true"
+        />
+      ) : null}
+      <span className="label" title={title ?? label}>
+        {label}
+      </span>
+      {actions}
+    </div>
+  );
+
+  // Whoever is in control stays in this same row, next to pause and take-back.
   if (phase !== 'idle' && controller) {
     const name = remote.nameOf(controller);
     if (phase === 'connecting') {
-      return (
-        <div className="panel strip" role="status">
-          <div className="live-dot waiting" aria-hidden="true" />
-          <div className="panel-grow">{waitingFor(name)}</div>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              trackDesktopRemoteControl({ action: 'cancel', surface: 'toolbar' });
-              remote.revoke();
-            }}
-          >
-            {TEXT.cancel}
-          </button>
-        </div>
+      return row(
+        waitingFor(name),
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            trackDesktopRemoteControl({ action: 'cancel', surface: 'toolbar' });
+            remote.revoke();
+          }}
+        >
+          {TEXT.cancel}
+        </button>,
+        undefined,
+        'waiting',
       );
     }
     if (phase === 'paused') {
-      return (
-        <div className="panel strip" role="status">
-          <div className="live-dot waiting" aria-hidden="true" />
-          <div className="panel-grow">{TEXT.pausedTitle}</div>
-          <div className="panel-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                trackDesktopRemoteControl({ action: 'resume', surface: 'toolbar' });
-                remote.resume();
-              }}
-            >
-              {TEXT.resume}
-            </button>
-            {takeBack}
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div className="panel strip" role="status">
-        <div className="live-dot" aria-hidden="true" />
-        <div className="panel-grow">{quiet ? TEXT.quiet : controlledBy(name)}</div>
-        {stopShortcut ? (
-          <div className="hint" title={stopShortcutHint(stopShortcut)}>
-            {stopShortcut}
-          </div>
-        ) : null}
-        <div className="panel-actions">
+      return row(
+        TEXT.pausedTitle,
+        <>
           <button
             type="button"
             className="btn"
             onClick={() => {
-              trackDesktopRemoteControl({ action: 'pause', surface: 'toolbar' });
-              remote.pause();
+              trackDesktopRemoteControl({ action: 'resume', surface: 'toolbar' });
+              remote.resume();
             }}
           >
-            {TEXT.pause}
+            {TEXT.resume}
           </button>
           {takeBack}
-        </div>
-      </div>
+        </>,
+        undefined,
+        'waiting',
+      );
+    }
+    return row(
+      quiet ? TEXT.quiet : controlledBy(name),
+      <>
+        {stopShortcut ? (
+          <span className="hint" title={stopShortcutHint(stopShortcut)}>
+            {stopShortcut}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            trackDesktopRemoteControl({ action: 'pause', surface: 'toolbar' });
+            remote.pause();
+          }}
+        >
+          {TEXT.pause}
+        </button>
+        {takeBack}
+      </>,
+      undefined,
+      'live',
     );
   }
 
   if (pending) {
-    return (
-      <div className="panel" role="alertdialog" aria-label={TEXT.action}>
-        <div className="panel-title">{asksForControl(remote.nameOf(pending))}</div>
-        <div className="panel-text">{confirmWarning(tutor)}</div>
-        <div className="panel-actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              trackDesktopRemoteControl({ action: 'deny', surface: 'toolbar' });
-              remote.deny();
-            }}
-          >
-            {TEXT.decline}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              trackDesktopRemoteControl({ action: 'allow', surface: 'toolbar' });
-              remote.grant(pending);
-            }}
-          >
-            {TEXT.allow}
-          </button>
-        </div>
-      </div>
+    const name = remote.nameOf(pending);
+    return row(
+      asksForControl(name),
+      <>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            trackDesktopRemoteControl({ action: 'deny', surface: 'toolbar' });
+            remote.deny();
+          }}
+        >
+          {TEXT.decline}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => {
+            trackDesktopRemoteControl({ action: 'allow', surface: 'toolbar' });
+            remote.grant(pending);
+          }}
+        >
+          {TEXT.allow}
+        </button>
+      </>,
+      confirmWarning(tutor),
     );
   }
 
   if (!menuOpen) return null;
 
-  if (checking) {
-    return (
-      <div className="panel">
-        <div className="panel-text">{TEXT.checking}</div>
-      </div>
-    );
-  }
+  const dismiss = (
+    <button type="button" className="btn" onClick={onCloseMenu}>
+      {TEXT.close}
+    </button>
+  );
+
+  if (checking) return row(TEXT.checking, dismiss);
 
   if (blocker) {
     const { title, text } = blockerText(blocker, tutor);
-    return (
-      <div className="panel">
-        <div className="panel-title">{title}</div>
-        <div className="panel-text">{text}</div>
+    return row(
+      title,
+      <>
         {blocker === 'permission' ? (
-          <div className="panel-actions">
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => {
-                trackDesktopRemoteControl({
-                  action: 'settings',
-                  surface: 'toolbar',
-                  blocker: 'permission',
-                });
-                remote.requestAccess();
-              }}
-            >
-              {TEXT.openSettings}
-            </button>
-          </div>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              trackDesktopRemoteControl({
+                action: 'settings',
+                surface: 'toolbar',
+                blocker: 'permission',
+              });
+              remote.requestAccess();
+            }}
+          >
+            {TEXT.openSettings}
+          </button>
         ) : null}
-      </div>
+        {dismiss}
+      </>,
+      text,
     );
   }
 
-  if (people.length === 0) {
-    return (
-      <div className="panel">
-        <div className="panel-title">{TEXT.action}</div>
-        <div className="panel-text">{TEXT.noPeople}</div>
-      </div>
-    );
-  }
+  if (people.length === 0) return row(TEXT.noPeople, dismiss, TEXT.action);
 
-  // In a one-to-one lesson there is nobody to choose from.
   const target =
     people.find((person) => person.identity === selected) ??
     (people.length === 1 ? people[0] : null);
 
   if (target) {
-    return (
-      <div className="panel" role="alertdialog" aria-label={TEXT.action}>
-        <div className="panel-title">{confirmTitle(target.name)}</div>
-        <div className="panel-text">{confirmWarning(tutor)}</div>
-        {getNativeOs() === 'windows' ? <div className="panel-text">{TEXT.windowsNote}</div> : null}
-        <div className="panel-actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={people.length > 1 ? () => setSelected(null) : onCloseMenu}
-          >
-            {people.length > 1 ? TEXT.back : TEXT.cancel}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              trackDesktopRemoteControl({ action: 'grant', surface: 'toolbar' });
-              if (remote.grant(target.identity)) onCloseMenu();
-            }}
-          >
-            {TEXT.action}
-          </button>
-        </div>
-      </div>
+    const warning = [confirmWarning(tutor), getNativeOs() === 'windows' ? TEXT.windowsNote : '']
+      .filter(Boolean)
+      .join(' ');
+    return row(
+      confirmTitle(target.name),
+      <>
+        <button
+          type="button"
+          className="btn"
+          onClick={people.length > 1 ? () => setSelected(null) : onCloseMenu}
+        >
+          {people.length > 1 ? TEXT.back : TEXT.cancel}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => {
+            trackDesktopRemoteControl({ action: 'grant', surface: 'toolbar' });
+            if (remote.grant(target.identity)) onCloseMenu();
+          }}
+        >
+          Передать
+        </button>
+      </>,
+      warning,
     );
   }
 
   return (
-    <div className="panel">
-      <div className="panel-title">{TEXT.chooseTitle}</div>
-      <div className="list">
+    <div className="inline" role="group" aria-label={TEXT.chooseTitle}>
+      <span className="label">{TEXT.chooseTitle}</span>
+      <div className="group" style={{ overflowX: 'auto', maxWidth: 360 }}>
         {people.map((person) => (
-          <div key={person.identity} className="person">
-            <div className="panel-grow">{person.name}</div>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                trackDesktopRemoteControl({ action: 'choose', surface: 'toolbar' });
-                setSelected(person.identity);
-              }}
-            >
-              {TEXT.choose}
-            </button>
-          </div>
+          <button
+            key={person.identity}
+            type="button"
+            className="btn"
+            onClick={() => {
+              trackDesktopRemoteControl({ action: 'choose', surface: 'toolbar' });
+              setSelected(person.identity);
+            }}
+          >
+            {person.name}
+          </button>
         ))}
       </div>
+      {dismiss}
     </div>
   );
 }
@@ -779,8 +809,6 @@ function AnnotationToolbar({
 }: ToolbarProps): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false);
   const stackRef = useRef<HTMLDivElement | null>(null);
-  const barRef = useRef<HTMLDivElement | null>(null);
-  const panelRef = useRef<HTMLDivElement | null>(null);
   const lastSize = useRef({ width: 0, height: 0 });
   const drawEnabled = canDraw && !drawLocked;
   const drawHint = canDraw ? CONTROL_LOCK_HINT : WINDOW_SHARE_HINT;
@@ -791,15 +819,11 @@ function AnnotationToolbar({
 
   useLayoutEffect(() => {
     const stack = stackRef.current;
-    const bar = barRef.current;
     const view = stack?.ownerDocument.defaultView;
-    if (!stack || !bar || !view) return;
+    if (!stack || !view) return;
     let cancelled = false;
     const send = () => {
       if (cancelled) return;
-      const panel = panelRef.current?.firstElementChild as HTMLElement | null;
-      // The panel sits under the bar and matches its width.
-      if (panel) panel.style.width = `${bar.offsetWidth}px`;
       const bounds = stack.getBoundingClientRect();
       const width = Math.ceil(bounds.width);
       const height = Math.ceil(bounds.height);
@@ -821,19 +845,23 @@ function AnnotationToolbar({
   });
 
   const live = remote.snapshot.phase !== 'idle';
-  const controllerName =
-    live && remote.snapshot.controller ? remote.nameOf(remote.snapshot.controller) : null;
+  const remoteRow = remoteAvailable && (live || Boolean(remote.snapshot.pending) || menuOpen);
 
   return (
     <div ref={stackRef} className="stack">
-      <div ref={barRef} className="bar" role="toolbar" aria-label="Демонстрация экрана">
-        <div
-          className="pulse"
-          aria-hidden="true"
-          title={canDraw ? 'Демонстрация экрана' : 'Демонстрация окна'}
-        />
+      <div className="bar" role="toolbar" aria-label="Демонстрация экрана">
+        <div className="drag" title={canDraw ? 'Демонстрация экрана' : 'Демонстрация окна'}>
+          <div className="pulse" aria-hidden="true" />
+        </div>
         <div className="divider" aria-hidden="true" />
-        {drawLocked ? null : (
+        {remoteRow ? (
+          <RemoteControlPanel
+            remote={remote}
+            tutor={tutor}
+            menuOpen={menuOpen}
+            onCloseMenu={() => setMenuOpen(false)}
+          />
+        ) : drawLocked ? null : (
           <>
             <div className="group">
               {TOOLS.map((item) => (
@@ -907,26 +935,16 @@ function AnnotationToolbar({
           </>
         )}
         <div className="group">
-          {remoteAvailable ? (
+          {remoteAvailable && !remoteRow ? (
             <button
               type="button"
-              className={live ? 'icon live' : menuOpen ? 'icon active' : 'icon'}
-              title={
-                controllerName
-                  ? controlledBy(controllerName)
-                  : tutor
-                    ? TEXT.action
-                    : TEXT.actionToTutor
-              }
+              className="icon"
+              title={tutor ? TEXT.action : TEXT.actionToTutor}
               aria-label={tutor ? TEXT.action : TEXT.actionToTutor}
               aria-expanded={menuOpen}
-              // While someone is in control the panel is on screen anyway.
               onClick={() => {
-                if (live) return;
-                if (!menuOpen) {
-                  trackDesktopRemoteControl({ action: 'open', surface: 'toolbar' });
-                }
-                setMenuOpen((open) => !open);
+                trackDesktopRemoteControl({ action: 'open', surface: 'toolbar' });
+                setMenuOpen(true);
               }}
             >
               <Laptop />
@@ -957,16 +975,6 @@ function AnnotationToolbar({
             <Close />
           </button>
         </div>
-      </div>
-      <div ref={panelRef}>
-        {remoteAvailable ? (
-          <RemoteControlPanel
-            remote={remote}
-            tutor={tutor}
-            menuOpen={menuOpen}
-            onCloseMenu={() => setMenuOpen(false)}
-          />
-        ) : null}
       </div>
     </div>
   );

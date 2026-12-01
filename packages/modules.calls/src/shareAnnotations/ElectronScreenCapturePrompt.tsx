@@ -6,11 +6,16 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from '@xipkg/button';
 import {
   isElectronShell,
   registerScreenCapturePrompt,
   requestMediaPermission,
 } from 'common.platform';
+
+const modalButtonClass = 'h-auto appearance-none px-5 py-2.5';
+const secondaryButtonClass =
+  'bg-background-page text-text-secondary hover:bg-background-subtle hover:text-text-secondary focus:bg-background-subtle focus:text-text-secondary active:bg-background-subtle active:text-text-secondary h-auto appearance-none px-5 py-2.5';
 
 const TITLE = 'Разрешите запись экрана';
 const TEXT =
@@ -75,16 +80,20 @@ export function ElectronScreenCapturePrompt(): ReactElement | null {
         <h2 className="text-text-primary text-l-base font-semibold">{TITLE}</h2>
         <p className="text-text-secondary text-s-base">{TEXT}</p>
         <div className="flex justify-end gap-2">
-          <button
+          <Button
             type="button"
-            className="bg-background-page text-text-secondary hover:bg-background-subtle text-s-base rounded-xl px-4 py-2 font-medium"
+            variant="none"
+            size="m"
+            className={secondaryButtonClass}
             onClick={close}
           >
             Закрыть
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="bg-brand-80 hover:bg-brand-90 active:bg-brand-100 text-text-on-accent text-s-base rounded-xl px-4 py-2 font-medium"
+            variant="primary"
+            size="m"
+            className={modalButtonClass}
             onClick={() => {
               void requestMediaPermission('screen').catch((err) => {
                 console.warn('[modules.calls] screen recording settings were not opened', err);
@@ -92,7 +101,7 @@ export function ElectronScreenCapturePrompt(): ReactElement | null {
             }}
           >
             Открыть настройки
-          </button>
+          </Button>
         </div>
       </div>
     </div>,

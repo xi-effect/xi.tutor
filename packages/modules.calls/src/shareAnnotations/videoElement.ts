@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { electronCallOverlayDocument } from 'common.platform';
+import { CALL_OVERLAY_CHANGE_EVENT, electronCallOverlayDocument } from 'common.platform';
 import { containBox, type ContainBox } from './drawAnnotations';
 
 function documentsToSearch(): Document[] {
@@ -13,14 +13,20 @@ function documentsToSearch(): Document[] {
  * A track can be mounted more than once (thumbnail plus the main tile, or the
  * always-on-top call window); the largest visible picture is the one on screen.
  */
+function carriesTrack(video: HTMLVideoElement, mediaStreamTrackId: string): boolean {
+  const stream = video.srcObject;
+  return (
+    stream instanceof MediaStream &&
+    stream.getVideoTracks().some((track) => track.id === mediaStreamTrackId)
+  );
+}
+
 function findVideoElement(mediaStreamTrackId: string): HTMLVideoElement | null {
   let best: HTMLVideoElement | null = null;
   let bestArea = -1;
   for (const root of documentsToSearch()) {
     for (const video of root.querySelectorAll('video')) {
-      const stream = video.srcObject;
-      if (!(stream instanceof MediaStream)) continue;
-      if (!stream.getVideoTracks().some((track) => track.id === mediaStreamTrackId)) continue;
+      if (!carriesTrack(video, mediaStreamTrackId)) continue;
       const area = Math.max(0, video.clientWidth) * Math.max(0, video.clientHeight);
       if (area > bestArea) {
         best = video;
@@ -44,12 +50,37 @@ export function useVideoElement(mediaStreamTrackId: string | undefined): HTMLVid
     const resolve = () => {
       setElement((current) => {
         const next = findVideoElement(mediaStreamTrackId);
-        return next === current ? current : next;
+        if (next) return next === current ? current : next;
+        // A layout switch unmounts the tile a moment before the new one mounts.
+        if (current && carriesTrack(current, mediaStreamTrackId)) return current;
+        return null;
       });
     };
-    resolve();
-    const interval = window.setInterval(resolve, 500);
-    return () => window.clearInterval(interval);
+    const observed = new Set<Document>();
+    const observer = new MutationObserver(resolve);
+    const observe = (root: Document) => {
+      if (observed.has(root)) return;
+      observed.add(root);
+      observer.observe(root.documentElement, { childList: true, subtree: true });
+      root.addEventListener('fullscreenchange', resolve);
+      root.defaultView?.addEventListener('resize', resolve);
+    };
+    const scan = () => {
+      for (const root of documentsToSearch()) observe(root);
+      resolve();
+    };
+    scan();
+    window.addEventListener(CALL_OVERLAY_CHANGE_EVENT, scan);
+    const interval = window.setInterval(scan, 500);
+    return () => {
+      observer.disconnect();
+      for (const root of observed) {
+        root.removeEventListener('fullscreenchange', resolve);
+        root.defaultView?.removeEventListener('resize', resolve);
+      }
+      window.removeEventListener(CALL_OVERLAY_CHANGE_EVENT, scan);
+      window.clearInterval(interval);
+    };
   }, [mediaStreamTrackId]);
 
   return element;
