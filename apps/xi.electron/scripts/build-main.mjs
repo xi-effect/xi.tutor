@@ -29,9 +29,6 @@ const mainOptions = {
   define: {
     'process.env.SOVLIUM_BUILD_SHA': JSON.stringify(shortBuildSha()),
   },
-  banner: {
-    js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
-  },
 };
 
 const preloadOptions = {
