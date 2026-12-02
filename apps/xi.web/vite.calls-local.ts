@@ -4,7 +4,8 @@
  */
 import path from 'node:path';
 import fs from 'node:fs';
-import type { UserConfig } from 'vite';
+import esbuild from 'esbuild';
+import type { Plugin, UserConfig } from 'vite';
 import { searchForWorkspaceRoot } from 'vite';
 
 export type CallsDepsModeT = 'npm' | 'link';
@@ -52,6 +53,47 @@ export const CALLS_RUNTIME_DEPS = [
   'driver.js',
 ] as const;
 
+const IBODR_SOURCE = /[/\\]ibodr[/\\]/;
+const IBODR_SCRIPT = /\.[cm]?tsx?$/;
+const libraryDefineCache = new Map<string, Record<string, string>>();
+
+/** tsup подставляет это при сборке. Без него собранный registerDrawLibraryVersion бросает ошибку. */
+function drawLibraryDefine(file: string): Record<string, string> {
+  let dir = path.dirname(file);
+  const root = path.parse(dir).root;
+
+  while (dir !== root) {
+    const pkgJsonPath = path.join(dir, 'package.json');
+    const cached = libraryDefineCache.get(pkgJsonPath);
+    if (cached) return cached;
+
+    if (fs.existsSync(pkgJsonPath)) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8')) as {
+          name?: string;
+          version?: string;
+        };
+        if (pkg.name?.startsWith('@ibodr/')) {
+          const define = {
+            'globalThis.DRAW_LIBRARY_NAME': JSON.stringify(pkg.name),
+            'globalThis.DRAW_LIBRARY_VERSION': JSON.stringify(pkg.version ?? '0.0.0'),
+            'globalThis.DRAW_LIBRARY_MODULES': JSON.stringify('esm'),
+            'globalThis.DRAW_LIBRARY_IS_BUILD': JSON.stringify(true),
+          };
+          libraryDefineCache.set(pkgJsonPath, define);
+          return define;
+        }
+      } catch {
+        // чужой или битый package.json — ищем выше
+      }
+    }
+
+    dir = path.dirname(dir);
+  }
+
+  return {};
+}
+
 function markerIsLink(filePath: string): boolean {
   try {
     return fs.readFileSync(filePath, 'utf8').trim() === 'link';
@@ -59,6 +101,43 @@ function markerIsLink(filePath: string): boolean {
     return false;
   }
 }
+
+/**
+ * Исходники ibodr написаны с legacy-декораторами (`@bind`, `@computed`).
+ * React Compiler гоняет Babel по всему графу вне node_modules и падает на этом синтаксисе,
+ * а Rolldown оставляет декораторы как есть. esbuild снимает их так же, как сборка пакета.
+ */
+export function localIbodrSourcePlugin(): Plugin {
+  return {
+    name: 'local-ibodr-decorators',
+    enforce: 'pre',
+    async transform(code, id) {
+      const file = id.split('?', 1)[0] ?? id;
+      if (!IBODR_SOURCE.test(file) || !IBODR_SCRIPT.test(file)) return null;
+
+      const result = await esbuild.transform(code, {
+        loader: file.endsWith('tsx') ? 'tsx' : 'ts',
+        format: 'esm',
+        target: 'es2022',
+        jsx: 'automatic',
+        sourcemap: true,
+        sourcefile: file,
+        define: drawLibraryDefine(file),
+      });
+
+      return {
+        code: result.code,
+        map: result.map || null,
+      };
+    },
+  };
+}
+
+export const localIbodrBabelExclude = [
+  /[/\\]node_modules[/\\]/,
+  /^\0rolldown\/runtime\.js$/,
+  IBODR_SOURCE,
+];
 
 /**
  * Подключает исходники соседних репозиториев, не записывая link: в package.json.

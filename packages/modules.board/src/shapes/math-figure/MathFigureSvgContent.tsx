@@ -48,8 +48,16 @@ export function MathFigureSvgContent({
         <path key={`arc-visible-${index}`} d={arcPath(arc)} />
       ))}
 
+      {geometry.visibleCurves.map((points, index) => (
+        <path key={`curve-visible-${index}`} d={polylinePath(points)} />
+      ))}
+
       {geometry.hiddenArcs.map((arc, index) => (
         <path key={`arc-hidden-${index}`} d={arcPath(arc)} strokeDasharray={hiddenDash} />
+      ))}
+
+      {geometry.hiddenCurves.map((points, index) => (
+        <path key={`curve-hidden-${index}`} d={polylinePath(points)} strokeDasharray={hiddenDash} />
       ))}
 
       {edgesToPolylines(geometry.visibleEdges).map((points, index) => (

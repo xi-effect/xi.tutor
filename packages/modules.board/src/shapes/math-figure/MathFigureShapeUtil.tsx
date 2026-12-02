@@ -5,7 +5,7 @@ import {
   MathFigureShape,
   mathFigureShapeProps,
 } from './MathFigureShape';
-import { MATH_FIGURE_MIN_SIZE } from './utils/kinds';
+import { kindLocksSquareBounds, MATH_FIGURE_MIN_SIZE } from './utils/kinds';
 import { MathFigureComponent } from './MathFigureComponent';
 import { buildMathFigureSvgProps } from './utils/buildMathFigureSvgProps';
 import { MathFigureSvgContent } from './MathFigureSvgContent';
@@ -30,8 +30,8 @@ export class MathFigureShapeUtil extends BaseBoxShapeUtil<MathFigureShape> {
     return true;
   }
 
-  override isAspectRatioLocked() {
-    return false;
+  override isAspectRatioLocked(shape: MathFigureShape) {
+    return kindLocksSquareBounds(shape.props.kind);
   }
 
   override onResize(shape: MathFigureShape, info: DrResizeInfo<MathFigureShape>) {

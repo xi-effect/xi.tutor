@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildMathFigureGeometry } from '../buildMathFigureGeometry';
+import {
+  buildMathFigureGeometry,
+  type MathFigureLabel,
+  type MathFigurePoint,
+} from '../buildMathFigureGeometry';
+import { getMathFigureDefaultProps } from '../../MathFigureShape';
 import { MATH_FIGURE_KINDS } from '../kinds';
 import { MATH_FIGURE_VISUAL } from '../visualStyles';
 
@@ -202,6 +207,105 @@ describe('buildMathFigureGeometry', () => {
     expect(geometry.labels.map((label) => label.text)).toEqual(['A', 'B', 'C', 'H']);
   });
 
+  it('рисует куб с квадратной передней гранью и укороченной глубиной', () => {
+    const geometry = buildMathFigureGeometry({
+      w: 280,
+      h: 320,
+      kind: 'regular-cube',
+      showHiddenEdges: true,
+      showLabels: true,
+      showHeight: false,
+    });
+    const length = (index: number) => {
+      const segment = geometry.visibleEdges[index];
+      if (!segment) throw new Error('missing edge');
+      return Math.hypot(segment.to.x - segment.from.x, segment.to.y - segment.from.y);
+    };
+
+    const frontWidth = length(0);
+    const frontHeight = length(1);
+    const depth = length(4);
+    expect(frontWidth).toBeCloseTo(frontHeight, 5);
+    expect(depth).toBeCloseTo(frontWidth / 2, 5);
+    expect(geometry.hiddenEdges).toHaveLength(3);
+    expect(geometry.labels.map((label) => label.text)).toEqual([
+      'A',
+      'B',
+      'C',
+      'D',
+      'A₁',
+      'B₁',
+      'C₁',
+      'D₁',
+    ]);
+  });
+
+  it('рисует шар: пунктир меридиана идёт по дальней стороне и кончается на контуре', () => {
+    const geometry = buildMathFigureGeometry({
+      w: 280,
+      h: 320,
+      kind: 'sphere',
+      showHiddenEdges: true,
+      showLabels: true,
+      showHeight: false,
+    });
+    const outline = geometry.ellipses[0];
+    const visible = geometry.visibleCurves[0];
+    const hidden = geometry.hiddenCurves[0];
+    if (!outline || !visible || !hidden) throw new Error('missing sphere curves');
+    const cosA = Math.sqrt(1 - 0.36 * 0.36);
+    const north = { x: outline.cx, y: outline.cy - outline.rx * cosA };
+    const south = { x: outline.cx, y: outline.cy + outline.rx * cosA };
+    const frontEquator = {
+      x: outline.cx + outline.rx * 0.5,
+      y: outline.cy + outline.rx * Math.sin(Math.PI / 3) * 0.36,
+    };
+    const backEquator = {
+      x: outline.cx - outline.rx * 0.5,
+      y: outline.cy - outline.rx * Math.sin(Math.PI / 3) * 0.36,
+    };
+
+    expect(outline.rx).toBe(outline.ry);
+    expect(geometry.visibleArcs).toHaveLength(1);
+    expect(geometry.hiddenArcs).toHaveLength(1);
+    expect(geometry.visibleArcs[0]?.ry).toBeCloseTo(outline.rx * 0.36, 5);
+    expect(geometry.extraDots).toHaveLength(1);
+    expect(geometry.labels.map((label) => label.text)).toEqual(['O']);
+    expect(distanceToPolyline(north, visible)).toBeLessThan(1);
+    expect(distanceToPolyline(south, hidden)).toBeLessThan(1);
+    expect(distanceToPolyline(frontEquator, visible)).toBeLessThan(2);
+    expect(distanceToPolyline(frontEquator, hidden)).toBeGreaterThan(outline.rx * 0.45);
+    expect(distanceToPolyline(backEquator, hidden)).toBeLessThan(2);
+    expect(distanceToPolyline(backEquator, visible)).toBeGreaterThan(outline.rx * 0.45);
+    for (const point of [
+      visible[0],
+      visible[visible.length - 1],
+      hidden[0],
+      hidden[hidden.length - 1],
+    ]) {
+      if (!point) throw new Error('missing meridian end');
+      const fromCenter = Math.hypot(point.x - outline.cx, point.y - outline.cy);
+      expect(fromCenter).toBeCloseTo(outline.rx, 4);
+    }
+    for (const point of [...visible, ...hidden]) {
+      const fromCenter = Math.hypot(point.x - outline.cx, point.y - outline.cy);
+      expect(fromCenter).toBeLessThanOrEqual(outline.rx + 0.01);
+    }
+
+    const frontOnly = buildMathFigureGeometry({
+      w: 280,
+      h: 280,
+      kind: 'sphere',
+      showHiddenEdges: false,
+      showLabels: false,
+      showHeight: false,
+    });
+    expect(frontOnly.hiddenArcs).toHaveLength(0);
+    expect(frontOnly.hiddenCurves).toHaveLength(0);
+    expect(frontOnly.visibleCurves).toHaveLength(1);
+    expect(frontOnly.labels).toHaveLength(0);
+  });
+
   it('рисует окружность с радиусом и диаметром', () => {
     const geometry = buildMathFigureGeometry({
       w: 240,
@@ -216,6 +320,54 @@ describe('buildMathFigureGeometry', () => {
     expect(geometry.ellipses[0]?.rx).toBe(geometry.ellipses[0]?.ry);
     expect(geometry.visibleEdges).toHaveLength(2);
     expect(geometry.labels.map((label) => label.text)).toEqual(['O', 'A', 'B', 'C']);
+  });
+
+  it('рисует тригонометрический круг без подписей и с ними', () => {
+    const blank = buildMathFigureGeometry({
+      w: 480,
+      h: 480,
+      kind: 'trig-circle',
+      showHiddenEdges: false,
+      showLabels: false,
+      showHeight: false,
+    });
+    expect(blank.ellipses).toHaveLength(1);
+    expect(blank.ellipses[0]?.rx).toBe(blank.ellipses[0]?.ry);
+    expect(blank.labels).toHaveLength(0);
+    expect(blank.extraDots).toHaveLength(1);
+    expect(blank.visibleEdges.length).toBeGreaterThan(10);
+
+    const labeled = buildMathFigureGeometry({
+      w: 480,
+      h: 480,
+      kind: 'trig-circle',
+      showHiddenEdges: false,
+      showLabels: true,
+      showHeight: false,
+    });
+    const texts = labeled.labels.map((label) => label.text);
+    expect(texts).toContain('0');
+    expect(texts).toContain('π/2');
+    expect(texts).toContain('π');
+    expect(texts).toContain('3π/2');
+    expect(texts).toContain('x');
+    expect(texts).toContain('y');
+    expect(texts).toHaveLength(19);
+    expect(labelBoxesOverlap(labeled.labels)).toBe(false);
+    for (const label of labeled.labels) {
+      const box = labelBox(label);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(480);
+      expect(box.bottom).toBeLessThanOrEqual(480);
+    }
+  });
+
+  it('по умолчанию выключает подписи только у тригонометрического круга', () => {
+    expect(getMathFigureDefaultProps('trig-circle').showLabels).toBe(false);
+    expect(getMathFigureDefaultProps('regular-cube').showLabels).toBe(true);
+    expect(getMathFigureDefaultProps('cube').showHiddenEdges).toBe(true);
+    expect(getMathFigureDefaultProps('regular-cube').showHiddenEdges).toBe(true);
   });
 
   it('рисует ионную связь NaCl с переносом электрона', () => {
@@ -330,3 +482,53 @@ describe('buildMathFigureGeometry', () => {
     }
   });
 });
+
+function distanceToPolyline(point: MathFigurePoint, polyline: MathFigurePoint[]) {
+  let best = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < polyline.length - 1; index += 1) {
+    const from = polyline[index];
+    const to = polyline[index + 1];
+    if (!from || !to) continue;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const length2 = dx * dx + dy * dy || 1;
+    const t = Math.min(
+      1,
+      Math.max(0, ((point.x - from.x) * dx + (point.y - from.y) * dy) / length2),
+    );
+    best = Math.min(best, Math.hypot(from.x + dx * t - point.x, from.y + dy * t - point.y));
+  }
+  return best;
+}
+
+function labelBox(label: MathFigureLabel) {
+  const fontSize = MATH_FIGURE_VISUAL.labelFontSize;
+  const width = Math.max(fontSize * 0.6, label.text.length * fontSize * 0.58);
+  const height = fontSize;
+  let left = label.x;
+  if (label.anchor === 'middle') left -= width / 2;
+  if (label.anchor === 'end') left -= width;
+  const right = left + width;
+  let top = label.y - height;
+  if (label.baseline === 'middle') top = label.y - height * 0.65;
+  if (label.baseline === 'hanging') top = label.y;
+  return { left, right, top, bottom: top + height };
+}
+
+function labelBoxesOverlap(labels: MathFigureLabel[]) {
+  const boxes = labels.map(labelBox);
+  for (let i = 0; i < boxes.length; i += 1) {
+    for (let j = i + 1; j < boxes.length; j += 1) {
+      const a = boxes[i];
+      const b = boxes[j];
+      if (!a || !b) continue;
+      const separated =
+        a.right < b.left + 1 ||
+        b.right < a.left + 1 ||
+        a.bottom < b.top + 1 ||
+        b.bottom < a.top + 1;
+      if (!separated) return true;
+    }
+  }
+  return false;
+}

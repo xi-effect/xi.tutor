@@ -109,6 +109,16 @@ export function CubeIcon() {
   );
 }
 
+export function CuboidIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M2 9h14v10H2z" />
+      <path d="M6 5h14v10" />
+      <path d="M2 9l4-4M16 9l4-4M16 19l4-4" />
+    </svg>
+  );
+}
+
 export function PyramidIcon() {
   return (
     <svg {...iconProps}>
@@ -126,6 +136,18 @@ export function CylinderIcon() {
       <path d="M19 6 v12" />
       <path d="M5 18 a7 3 0 0 0 14 0" />
       <path d="M5 18 a7 3 0 0 1 14 0" strokeDasharray="2 2" />
+    </svg>
+  );
+}
+
+export function SphereIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M4 12 a8 2.9 0 0 0 16 0" />
+      <path d="M4 12 a8 2.9 0 0 1 16 0" strokeDasharray="2 2" />
+      <path d="M10.37 4.17 A 8 3.73 78.26 0 1 13.63 19.83" />
+      <path d="M10.37 4.17 A 8 3.73 78.26 0 0 13.63 19.83" strokeDasharray="2 2" />
     </svg>
   );
 }
@@ -194,6 +216,18 @@ export function CircleElementsIcon() {
       <circle cx="12" cy="12" r="8" />
       <path d="M4 12 H20" />
       <path d="M12 12 V4" />
+    </svg>
+  );
+}
+
+export function TrigCircleIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="12" r="6.5" />
+      <path d="M4 12 H20" />
+      <path d="M12 20 V4" />
+      <path d="M16.6 7.6 L18.7 5.5" />
+      <path d="M15.4 9.6 L17.8 8.6" />
     </svg>
   );
 }

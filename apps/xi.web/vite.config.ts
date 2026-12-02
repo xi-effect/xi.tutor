@@ -20,6 +20,8 @@ import {
   CALLS_PACKAGES,
   CALLS_RUNTIME_DEPS,
   callsLocalDevConfig,
+  localIbodrBabelExclude,
+  localIbodrSourcePlugin,
   localLibrarySourceConfig,
   readCallsDepsMode,
 } from './vite.calls-local.ts';
@@ -131,11 +133,17 @@ export default defineConfig(({ mode, command }: ConfigEnv) => {
         autoCodeSplitting: true,
       }),
 
+      localIbodrSourcePlugin(),
+
       react(),
 
       // useForm из @xipkg/form компилятор не считает react-hook-form и мемоизирует watch().
       // В рендере форм нужен useWatch, иначе значения залипают на defaultValues.
-      babel({ presets: [reactCompilerPreset()] }),
+      // Исходники ibodr исключены: там legacy-декораторы, их разбирает localIbodrSourcePlugin.
+      babel({
+        presets: [reactCompilerPreset()],
+        exclude: localIbodrBabelExclude,
+      }),
 
       tailwindcss(),
 

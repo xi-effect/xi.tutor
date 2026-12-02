@@ -29,6 +29,8 @@ function emptyGeometry(): MathFigureGeometry {
     ellipses: [],
     visibleArcs: [],
     hiddenArcs: [],
+    visibleCurves: [],
+    hiddenCurves: [],
     marks: [],
     extraDots: [],
     labels: [],
