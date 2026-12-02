@@ -21,6 +21,7 @@ import { useLocalParticipant, useRoomContext, useTracks } from '@livekit/compone
 import { RoomEvent, Track, type Participant } from 'livekit-client';
 import { ArrowBottom, ArrowUp, Hand } from '@xipkg/icons';
 import { readText, writeText, type RemoteInput, type RemoteMouseButton } from 'common.platform';
+import { registerShortcutContext } from 'modules.shortcuts';
 import { useCurrentUser } from 'common.services';
 import { trackDesktopRemoteControl } from '../desktopAnalytics';
 import { useVideoElement } from '../shareAnnotations/videoElement';
@@ -333,7 +334,14 @@ function useInputCapture(
     view.addEventListener('wheel', onWheel, capture);
     view.addEventListener('keydown', onKeyDown, true);
     view.addEventListener('keyup', onKeyUp, true);
-    for (const type of ['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup']) {
+    for (const type of [
+      'click',
+      'dblclick',
+      'auxclick',
+      'contextmenu',
+      'mousedown',
+      'mouseup',
+    ] as const) {
       view.addEventListener(type, swallow, true);
     }
     for (const type of ['paste', 'copy', 'cut', 'drop', 'dragover']) {
@@ -353,7 +361,14 @@ function useInputCapture(
       view.removeEventListener('wheel', onWheel, capture);
       view.removeEventListener('keydown', onKeyDown, true);
       view.removeEventListener('keyup', onKeyUp, true);
-      for (const type of ['click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup']) {
+      for (const type of [
+        'click',
+        'dblclick',
+        'auxclick',
+        'contextmenu',
+        'mousedown',
+        'mouseup',
+      ] as const) {
         view.removeEventListener(type, swallow, true);
       }
       for (const type of ['paste', 'copy', 'cut', 'drop', 'dragover']) {
@@ -711,6 +726,17 @@ export const RemoteControlViewer = (): ReactElement => {
       }),
   );
   const hosts = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const controlling = Object.values(hosts).some((host) => host.controlling);
+
+  useEffect(() => {
+    if (!controlling) return;
+    return registerShortcutContext({
+      id: 'remote-control-viewer',
+      kind: 'remote-control',
+      instanceId: 'viewer',
+      blocking: true,
+    });
+  }, [controlling]);
 
   useEffect(() => {
     const onData = (

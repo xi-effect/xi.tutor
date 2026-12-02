@@ -20,6 +20,7 @@ import {
   CALLS_PACKAGES,
   CALLS_RUNTIME_DEPS,
   callsLocalDevConfig,
+  localLibrarySourceConfig,
   readCallsDepsMode,
 } from './vite.calls-local.ts';
 import { paddleOcrCjsInteropPlugin } from './vite.paddleocr.ts';
@@ -369,12 +370,17 @@ export default defineConfig(({ mode, command }: ConfigEnv) => {
   };
 
   const callsLocal = useCallsLink ? callsLocalDevConfig(appDir) : null;
+  const librarySource =
+    mode === 'development'
+      ? localLibrarySourceConfig(appDir, { includeCalls: !useCallsLink })
+      : null;
+  const baseConfig = librarySource ? mergeConfig(config, librarySource) : config;
 
   if (!callsLocal) {
-    return config;
+    return baseConfig;
   }
 
-  return mergeConfig(config, {
+  return mergeConfig(baseConfig, {
     ...callsLocal,
 
     optimizeDeps: {

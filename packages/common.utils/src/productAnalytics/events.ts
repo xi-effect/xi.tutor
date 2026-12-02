@@ -182,6 +182,18 @@ export const PRODUCT_ANALYTICS_EVENTS = {
   ACTIVATION_SUPPORT_CONTACTED: 'activation_support_contacted',
   ACTIVATION_TUTORIAL_STARTED: 'activation_tutorial_started',
   ACTIVATION_TUTORIAL_COMPLETED: 'activation_tutorial_completed',
+
+  SHORTCUT_SETTINGS_OPENED: 'shortcut_settings_opened',
+  SHORTCUT_BINDING_CHANGED: 'shortcut_binding_changed',
+  SHORTCUT_BINDING_ADDED: 'shortcut_binding_added',
+  SHORTCUT_BINDING_REMOVED: 'shortcut_binding_removed',
+  SHORTCUT_BINDING_DISABLED: 'shortcut_binding_disabled',
+  SHORTCUT_BINDING_RESET: 'shortcut_binding_reset',
+  SHORTCUT_SETTINGS_RESET: 'shortcut_settings_reset',
+  SHORTCUT_CONFLICT_DETECTED: 'shortcut_conflict_detected',
+  SHORTCUT_CONFLICT_RESOLVED: 'shortcut_conflict_resolved',
+  SHORTCUT_ACTION_TRIGGERED: 'shortcut_action_triggered',
+  SHORTCUT_GLOBAL_REGISTRATION_FAILED: 'shortcut_global_registration_failed',
 } as const;
 
 export type ProductAnalyticsEventName =

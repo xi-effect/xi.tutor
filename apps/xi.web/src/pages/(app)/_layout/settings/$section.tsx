@@ -15,6 +15,7 @@ const SECTION_TITLES: Record<string, string> = {
   effects: 'sovlium | Эффекты',
   tags: 'sovlium | Теги',
   board: 'sovlium | Доска',
+  shortcuts: 'sovlium | Горячие клавиши',
   report: 'sovlium | Отчёт',
   about: 'sovlium | О приложении',
 };

@@ -3,6 +3,7 @@ import { Modal, ModalBody, ModalContent, ModalTitle } from '@xipkg/modal';
 import { ModalCloseIcon, modalContentClass, modalHeaderRowClass, modalTitleClass } from 'common.ui';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@xipkg/utils';
+import { getResolvedShortcuts, ShortcutLabel, useShortcutRevision } from 'modules.shortcuts';
 import { isMac } from '../../../utils';
 
 const PORTAL_Z = 9999;
@@ -11,6 +12,7 @@ interface HotkeyItem {
   keys: string[];
   description: string;
   category: string;
+  actionId?: string;
 }
 
 const modKey = isMac ? '⌘' : 'Ctrl';
@@ -30,22 +32,65 @@ const groupByCategory = (items: HotkeyItem[]) => {
 
 const HotkeysHelpBody = () => {
   const { t } = useTranslation('board');
+  useShortcutRevision();
+  const resolved = getResolvedShortcuts();
 
   const groupedHotkeys = useMemo(() => {
     const hotkeyCategories: HotkeyItem[] = [
       {
         keys: ['V'],
+        actionId: 'board.tool.select',
         description: t('hotkeys.selectTool'),
         category: t('hotkeys.categories.tools'),
       },
-      { keys: ['H'], description: t('hotkeys.handTool'), category: t('hotkeys.categories.tools') },
-      { keys: ['P'], description: t('hotkeys.pen'), category: t('hotkeys.categories.tools') },
-      { keys: ['T'], description: t('hotkeys.text'), category: t('hotkeys.categories.tools') },
-      { keys: ['G'], description: t('hotkeys.shapes'), category: t('hotkeys.categories.tools') },
-      { keys: ['A'], description: t('hotkeys.arrow'), category: t('hotkeys.categories.tools') },
-      { keys: ['E'], description: t('hotkeys.eraser'), category: t('hotkeys.categories.tools') },
-      { keys: ['K'], description: t('hotkeys.laser'), category: t('hotkeys.categories.tools') },
-      { keys: ['F'], description: t('hotkeys.frame'), category: t('hotkeys.categories.tools') },
+      {
+        keys: ['H'],
+        actionId: 'board.tool.hand',
+        description: t('hotkeys.handTool'),
+        category: t('hotkeys.categories.tools'),
+      },
+      {
+        keys: ['P'],
+        actionId: 'board.tool.pen',
+        description: t('hotkeys.pen'),
+        category: t('hotkeys.categories.tools'),
+      },
+      {
+        keys: ['T'],
+        actionId: 'board.tool.text',
+        description: t('hotkeys.text'),
+        category: t('hotkeys.categories.tools'),
+      },
+      {
+        keys: ['G'],
+        actionId: 'board.tool.shapes',
+        description: t('hotkeys.shapes'),
+        category: t('hotkeys.categories.tools'),
+      },
+      {
+        keys: ['A'],
+        actionId: 'board.tool.arrow',
+        description: t('hotkeys.arrow'),
+        category: t('hotkeys.categories.tools'),
+      },
+      {
+        keys: ['E'],
+        actionId: 'board.tool.eraser',
+        description: t('hotkeys.eraser'),
+        category: t('hotkeys.categories.tools'),
+      },
+      {
+        keys: ['K'],
+        actionId: 'board.tool.laser',
+        description: t('hotkeys.laser'),
+        category: t('hotkeys.categories.tools'),
+      },
+      {
+        keys: ['F'],
+        actionId: 'board.tool.frame',
+        description: t('hotkeys.frame'),
+        category: t('hotkeys.categories.tools'),
+      },
       {
         keys: ['Shift'],
         description: t('hotkeys.penStraight'),
@@ -59,21 +104,25 @@ const HotkeysHelpBody = () => {
 
       {
         keys: [modKey, 'A'],
+        actionId: 'board.selection.selectAll',
         description: t('hotkeys.selectAll'),
         category: t('hotkeys.categories.actions'),
       },
       {
         keys: ['Escape'],
+        actionId: 'board.selection.deselect',
         description: t('hotkeys.deselect'),
         category: t('hotkeys.categories.actions'),
       },
       {
         keys: [modKey, 'D'],
+        actionId: 'board.selection.duplicate',
         description: t('hotkeys.duplicate'),
         category: t('hotkeys.categories.actions'),
       },
       {
         keys: ['Backspace'],
+        actionId: 'board.selection.delete',
         description: t('hotkeys.deleteSelected'),
         category: t('hotkeys.categories.actions'),
       },
@@ -94,6 +143,7 @@ const HotkeysHelpBody = () => {
       },
       {
         keys: [modKey, 'Z'],
+        actionId: 'board.history.undo',
         description: t('hotkeys.undo'),
         category: t('hotkeys.categories.actions'),
       },
@@ -104,37 +154,44 @@ const HotkeysHelpBody = () => {
       },
       {
         keys: [modKey, 'Y'],
+        actionId: 'board.history.redo',
         description: t('hotkeys.redo'),
         category: t('hotkeys.categories.actions'),
       },
       {
         keys: [modKey, 'G'],
+        actionId: 'board.selection.group',
         description: t('hotkeys.groupUngroup'),
         category: t('hotkeys.categories.actions'),
       },
       {
         keys: [modKey, 'L'],
+        actionId: 'board.selection.lock',
         description: t('hotkeys.lockUnlock'),
         category: t('hotkeys.categories.actions'),
       },
 
       {
         keys: [modKey, '+'],
+        actionId: 'board.viewport.zoomIn',
         description: t('hotkeys.zoomIn'),
         category: t('hotkeys.categories.zoom'),
       },
       {
         keys: [modKey, '-'],
+        actionId: 'board.viewport.zoomOut',
         description: t('hotkeys.zoomOut'),
         category: t('hotkeys.categories.zoom'),
       },
       {
         keys: [modKey, '0'],
+        actionId: 'board.viewport.zoomReset',
         description: t('hotkeys.zoomReset'),
         category: t('hotkeys.categories.zoom'),
       },
       {
         keys: [modKey, '1'],
+        actionId: 'board.viewport.zoomFit',
         description: t('hotkeys.zoomFit'),
         category: t('hotkeys.categories.zoom'),
       },
@@ -155,16 +212,24 @@ const HotkeysHelpBody = () => {
                 className="bg-background-page flex items-center justify-between rounded-lg p-2"
               >
                 <span className="text-text-primary text-sm">{item.description}</span>
-                <div className="flex gap-1">
-                  {item.keys.map((key, keyIndex) => (
-                    <div key={keyIndex} className="flex items-center gap-1">
-                      {keyIndex > 0 && <span className="text-text-secondary">+</span>}
-                      <kbd className="border-border-default bg-background-surface text-text-primary rounded border px-2 py-1 font-mono text-xs shadow-sm">
-                        {key}
-                      </kbd>
-                    </div>
-                  ))}
-                </div>
+                {item.actionId ? (
+                  <ShortcutLabel
+                    bindings={
+                      resolved.find((entry) => entry.action.id === item.actionId)?.bindings ?? []
+                    }
+                  />
+                ) : (
+                  <div className="flex gap-1">
+                    {item.keys.map((key, keyIndex) => (
+                      <div key={keyIndex} className="flex items-center gap-1">
+                        {keyIndex > 0 && <span className="text-text-secondary">+</span>}
+                        <kbd className="border-border-default bg-background-surface text-text-primary rounded border px-2 py-1 font-mono text-xs shadow-sm">
+                          {key}
+                        </kbd>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>

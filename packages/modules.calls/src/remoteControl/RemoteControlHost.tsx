@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { getNativeOs, isElectronShell, isNativeShell, openUrl } from 'common.platform';
 import { useCurrentUser } from 'common.services';
 import type { DesktopRemoteControlAction } from 'common.utils';
+import { registerShortcutContext } from 'modules.shortcuts';
 import { trackDesktopRemoteControl } from '../desktopAnalytics';
 import { useCallHeaderSlot } from '../callHeaderSlot';
 import { useShareToolbarPresent } from '../shareAnnotations/toolbarPresence';
@@ -39,8 +40,24 @@ import {
 export function RemoteControlHostProvider({ children }: { children: ReactNode }): ReactElement {
   const host = useRemoteControlHostController();
   return (
-    <RemoteControlHostContext.Provider value={host}>{children}</RemoteControlHostContext.Provider>
+    <RemoteControlHostContext.Provider value={host}>
+      <RemoteControlShortcutBlock phase={host.snapshot.phase} />
+      {children}
+    </RemoteControlHostContext.Provider>
   );
+}
+
+function RemoteControlShortcutBlock({ phase }: { phase: string }) {
+  useEffect(() => {
+    if (phase === 'idle') return;
+    return registerShortcutContext({
+      id: 'remote-control-host',
+      kind: 'remote-control',
+      instanceId: 'host',
+      blocking: true,
+    });
+  }, [phase]);
+  return null;
 }
 
 function useIsTutor(): boolean {

@@ -6,6 +6,7 @@ import { Notifications } from '../notifications';
 import { SoundAndVideo } from '../sound-and-video';
 import { Effects } from '../effects';
 import { Board } from '../board';
+import { ShortcutSettings } from 'modules.shortcuts';
 import { TechnicalReport } from '../report';
 import { Schedule } from '../schedule';
 import { Tags } from '../tags';
@@ -26,6 +27,7 @@ const componentMap: ComponentMapT = {
   effects: <Effects />,
   tags: <Tags />,
   board: <Board />,
+  shortcuts: <ShortcutSettings />,
   report: <TechnicalReport />,
   subscription: <SubscriptionSettings />,
   about: <DesktopAbout />,

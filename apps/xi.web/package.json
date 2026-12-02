@@ -29,6 +29,7 @@
     "common.services": "workspace:*",
     "common.env": "workspace:*",
     "common.platform": "workspace:*",
+    "modules.shortcuts": "workspace:*",
     "common.types": "workspace:*",
     "features.table": "workspace:*",
     "features.invites": "workspace:*",

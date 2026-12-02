@@ -1071,6 +1071,32 @@ export type ProductAnalyticsEventMap = {
     action: DesktopAppAction;
     shell?: DesktopAnalyticsShell;
   };
+
+  shortcut_settings_opened: ShortcutAnalyticsProps;
+  shortcut_binding_changed: ShortcutAnalyticsProps;
+  shortcut_binding_added: ShortcutAnalyticsProps;
+  shortcut_binding_removed: ShortcutAnalyticsProps;
+  shortcut_binding_disabled: ShortcutAnalyticsProps;
+  shortcut_binding_reset: ShortcutAnalyticsProps;
+  shortcut_settings_reset: ShortcutAnalyticsProps;
+  shortcut_conflict_detected: ShortcutAnalyticsProps & { conflict_type?: string };
+  shortcut_conflict_resolved: ShortcutAnalyticsProps & { resolution_type?: string };
+  shortcut_action_triggered: ShortcutAnalyticsProps & {
+    context?: string;
+    input_type?: 'keyboard' | 'mouse' | 'mixed';
+    is_custom?: boolean;
+    is_system_global?: boolean;
+    trigger_mode?: 'press' | 'hold';
+  };
+  shortcut_global_registration_failed: ShortcutAnalyticsProps;
+};
+
+type ShortcutAnalyticsProps = {
+  event_version?: number;
+  action_id?: string;
+  category?: string;
+  platform?: string;
+  app_type?: 'web' | 'electron';
 };
 
 /** Совместимость со старым enum причин ошибки звонка. */

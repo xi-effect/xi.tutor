@@ -9,6 +9,7 @@ import {
   Notification,
   Palette,
   SoundOn,
+  Settings,
   Star,
   WhiteBoard,
 } from '@xipkg/icons';
@@ -50,6 +51,8 @@ const SectionIcon = ({ id }: { id: SettingsSectionId }) => {
       return <Flag className={className} />;
     case 'board':
       return <WhiteBoard className={className} />;
+    case 'shortcuts':
+      return <Settings className={className} />;
     case 'report':
       return <File className={className} />;
     case 'about':

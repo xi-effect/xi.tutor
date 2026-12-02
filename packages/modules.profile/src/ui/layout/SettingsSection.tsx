@@ -43,8 +43,8 @@ export const SettingsSection = ({ slug }: SettingsSectionProps) => {
 
   return (
     <div className="bg-background-page h-full min-h-0 w-full overflow-y-auto overscroll-contain">
-      <div className="bg-background-page sticky top-0 z-10">
-        <div className="mx-auto w-full max-w-4xl px-4 pt-4 pb-8 md:px-8 md:pt-6">
+      <div className="bg-background-page sticky top-0 z-20">
+        <div className="mx-auto w-full max-w-4xl px-4 pt-4 md:px-8 md:pt-6">
           <Header
             title={title}
             action={section.id === 'subscription' ? <SubscriptionHeaderCta /> : null}
@@ -60,6 +60,14 @@ export const SettingsSection = ({ slug }: SettingsSectionProps) => {
             }
           />
         </div>
+        {section.id === 'shortcuts' ? (
+          <div
+            id="settings-shortcuts-sticky"
+            className="mx-auto w-full max-w-4xl px-4 pt-4 pb-4 md:px-8"
+          />
+        ) : (
+          <div className="h-8" />
+        )}
       </div>
       <div className="mx-auto w-full max-w-4xl px-4 pb-6 md:px-8">
         <Content activeQuery={section.id} />

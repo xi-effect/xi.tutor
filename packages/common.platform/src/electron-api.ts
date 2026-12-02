@@ -267,6 +267,12 @@ export interface SovliumDesktopAPI {
     /** Open the official desktop download page for a manual update. */
     openRelease(): Promise<boolean>;
   };
+  shortcuts?: {
+    sync(
+      entries: Array<{ actionId: string; accelerator: string }>,
+    ): Promise<{ entries: Array<{ actionId: string; accelerator: string; ok: boolean }> }>;
+    onFired(handler: (actionId: string) => void): () => void;
+  };
   events: {
     subscribe(channel: string, handler: (payload: unknown) => void): () => void;
     onDeepLink(handler: (path: string) => void): () => void;

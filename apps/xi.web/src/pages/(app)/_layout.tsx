@@ -5,6 +5,7 @@ import { Suspense, lazy, useEffect, useRef, useCallback } from 'react';
 
 // Импортируем провайдеры синхронно, так как они нужны везде
 import { CallsShell, CompactView, useCallStore, useUmamiActivityHeartbeat } from 'modules.calls';
+import { ShortcutAppBindings } from '../../components/ShortcutAppBindings';
 import { DemoCabinetOnTraining } from 'pages.main/demoCabinet';
 import { useCurrentUser, useSyncRoleFromSearch, useMarkNotificationAsRead } from 'common.services';
 import { OnboardingStageT } from 'common.api';
@@ -21,6 +22,7 @@ function LayoutComponent() {
     <div data-lesson-capture-root="" className="relative flex min-h-svh flex-col overflow-hidden">
       <Suspense fallback={<LoadingScreen />}>
         <CallsShell>
+          <ShortcutAppBindings />
           <LayoutContent />
         </CallsShell>
       </Suspense>

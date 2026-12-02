@@ -11,6 +11,7 @@ export type SettingsSectionId =
   | 'effects'
   | 'tags'
   | 'board'
+  | 'shortcuts'
   | 'report'
   | 'about';
 
@@ -28,6 +29,7 @@ export type SettingsSection = {
     | 'menu.effects'
     | 'menu.tags'
     | 'menu.board'
+    | 'menu.shortcuts'
     | 'menu.report'
     | 'menu.about';
   tutorOnly?: boolean;
@@ -57,6 +59,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'effects', slug: 'effects', titleKey: 'menu.effects' },
   { id: 'tags', slug: 'tags', titleKey: 'menu.tags', tutorOnly: true },
   { id: 'board', slug: 'board', titleKey: 'menu.board' },
+  { id: 'shortcuts', slug: 'shortcuts', titleKey: 'menu.shortcuts' },
   { id: 'report', slug: 'report', titleKey: 'menu.report' },
   { id: 'about', slug: 'about', titleKey: 'menu.about', desktopOnly: true },
 ];

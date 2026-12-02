@@ -55,6 +55,7 @@ import {
   requestLessonRecordingStop,
   writeLessonRecording,
 } from '../lesson-recording';
+import { syncGlobalShortcuts } from '../shortcuts';
 
 function nativeOs(): 'macos' | 'windows' | 'linux' | 'unknown' {
   if (process.platform === 'darwin') return 'macos';
@@ -372,5 +373,10 @@ export function registerIpc(options: {
 
   handle(IPC.recordingReportPresence, async (event, input) => {
     reportLessonRecordingPresence(event, input, getMainWindow);
+  });
+
+  handle(IPC.shortcutsSync, async (event, input) => {
+    const record = asRecord(input);
+    return syncGlobalShortcuts(event.sender, record.entries);
   });
 }

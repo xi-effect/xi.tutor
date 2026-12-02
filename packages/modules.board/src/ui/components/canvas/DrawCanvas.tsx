@@ -4,8 +4,11 @@ import { boardChromeZClass, boardPanelClass } from '../../boardTheme';
 import { useKeyPress } from 'common.utils';
 import { useTheme } from 'common.theme';
 import { JSX } from 'react/jsx-runtime';
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { Editor, Draw, DrawProps, type DrUiOverrides } from '@ibodr/draw';
+import { useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { Editor, Draw, DrawProps } from '@ibodr/draw';
+import { useShortcutRevision } from 'modules.shortcuts';
+import { createBoardUiOverrides } from '../../../shortcuts/boardUiOverrides';
+import { createDrawShortcutController } from '../../../shortcuts/ownedDrawShortcuts';
 import { useSearch } from '@tanstack/react-router';
 import i18n from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -72,23 +75,6 @@ import { registerEmbedGuard } from '../../../shapes/embed/embedGuard';
 import { rememberBoardInsertPoint } from '../../../utils/boardInsertPoint';
 import { keepRepeatableToolsArmed } from '../../../utils/keepRepeatableToolsArmed';
 
-/** Ctrl/Cmd+Y в шорткатах редактора нет, а Ctrl/Cmd+Shift+Z есть. Добавляем Y в тот же action, чтобы жест откатывался один раз. */
-const boardUiOverrides: DrUiOverrides = {
-  actions(_editor, actions) {
-    let next = actions;
-    const redo = actions.redo;
-    if (redo?.kbd && !redo.kbd.includes('ctrl+y')) {
-      next = { ...next, redo: { ...redo, kbd: `${redo.kbd},cmd+y,ctrl+y` } };
-    }
-    const lock = next['toggle-tool-lock'];
-    if (lock?.kbd) {
-      // Фиксацию инструмента в панели не показываем, поэтому и штатную клавишу Q отключаем.
-      next = { ...next, 'toggle-tool-lock': { ...lock, kbd: '' } };
-    }
-    return next;
-  },
-};
-
 async function waitForBoardUploadToken(
   tokenRef: MutableRefObject<string>,
   timeoutMs = 15_000,
@@ -109,6 +95,16 @@ export const DrawCanvas = ({
   ...props
 }: JSX.IntrinsicAttributes & DrawProps & { token: string }) => {
   const [editor, setEditor] = useState<Editor | null>(null);
+  const shortcutRevision = useShortcutRevision();
+  const boardInstanceId = useId();
+  const shortcutController = useMemo(
+    () => createDrawShortcutController(boardInstanceId),
+    [boardInstanceId],
+  );
+  const boardUiOverrides = useMemo(() => {
+    void shortcutRevision;
+    return createBoardUiOverrides();
+  }, [shortcutRevision]);
   const maxBoardElements = usePlanLimits().maxBoardElements;
 
   const { selectedElementId, selectElement, showDebugInfo } = useDrawStore();
@@ -599,6 +595,9 @@ export const DrawCanvas = ({
               }}
               {...props}
               overrides={boardUiOverrides}
+              {...({
+                shortcutController,
+              } as unknown as DrawProps)}
               textOptions={boardTextOptions}
             >
               <Header />

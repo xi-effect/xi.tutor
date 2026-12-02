@@ -1,0 +1,219 @@
+{
+  "description": "Set up shortcuts for working in sovlium",
+  "enabled": "Use keyboard shortcuts",
+  "enabledOff": "Shortcuts are off",
+  "search": "Search actions and keys",
+  "searchClear": "Clear search",
+  "category": "Category",
+  "unassigned": "Not assigned",
+  "reserved": "This shortcut is reserved by the system",
+  "or": "or",
+  "systemGlobal": "Works outside the app",
+  "systemGlobalHint": "Use this shortcut even when sovlium is minimised or another app is open",
+  "save": {
+    "ready": "Changes are saved to your profile.",
+    "saving": "Saving…",
+    "error": "Could not save. The shortcuts stay on this device and will be sent again when the connection is back."
+  },
+  "filters": {
+    "changed": "Changed only",
+    "unbound": "No shortcut",
+    "button": "Filters",
+    "clear": "Clear filters"
+  },
+  "binding": {
+    "add": "Add shortcut",
+    "change": "Change shortcut",
+    "remove": "Remove shortcut",
+    "disable": "Turn shortcuts off",
+    "reset": "Restore default"
+  },
+  "menu": {
+    "open": "Shortcut actions"
+  },
+  "empty": {
+    "title": "Nothing found",
+    "description": "Try a different search or clear the filters",
+    "clear": "Clear filters"
+  },
+  "scope": {
+    "label": "Apply on",
+    "hint": "A separate shortcut applies only on the selected system. The shared shortcut stays for other devices.",
+    "all": "Same as all devices",
+    "macos": "macOS",
+    "windows": "Windows",
+    "linux": "Linux",
+    "only": {
+      "macos": "macOS only",
+      "windows": "Windows only",
+      "linux": "Linux only"
+    }
+  },
+  "groups": {
+    "tools": "Tools",
+    "objects": "Objects",
+    "clipboard": "Clipboard",
+    "history": "History",
+    "navigation": "Navigation"
+  },
+  "reset": {
+    "category": "Reset",
+    "all": "Reset all settings",
+    "confirmTitle": "Reset keyboard shortcuts?",
+    "confirmDescription": "Every shortcut you assigned will be removed, and the defaults will come back",
+    "categoryTitle": "Reset this category?",
+    "categoryDescription": "Shortcuts in this category will return to their defaults",
+    "confirm": "Reset"
+  },
+  "recorder": {
+    "title": "Press the shortcut",
+    "hint": "Use the keyboard or mouse buttons",
+    "waiting": "Press keys…",
+    "cancel": "Cancel",
+    "confirm": "Save",
+    "blocked": {
+      "empty": "This shortcut cannot be assigned.",
+      "bare-mouse": "The left, right and middle mouse buttons cannot be assigned on their own.",
+      "system": "The browser or the system keeps this shortcut, so it will not work."
+    },
+    "unreliable": {
+      "browser": "The browser may take this shortcut. It will not work everywhere.",
+      "altgraph": "Some layouts type a character this way. The shortcut can get in the way of typing."
+    }
+  },
+  "conflict": {
+    "title": "Shortcut already in use",
+    "description": "This shortcut is assigned to “{{action}}”",
+    "descriptionMany": "This shortcut is assigned to several actions",
+    "chooseAnother": "Choose another",
+    "reassign": "Reassign",
+    "kind": {
+      "exact": "The shortcuts are the same.",
+      "prefix": "One shortcut is part of the other.",
+      "trigger": "The same shortcut is both a press and a hold."
+    }
+  },
+  "categories": {
+    "all": "All",
+    "board": "Board",
+    "call": "Video calls",
+    "annotation": "Screen share",
+    "remoteControl": "Remote control",
+    "app": "General",
+    "tabs": {
+      "all": "All",
+      "board": "Board",
+      "call": "Video calls",
+      "annotation": "Sharing",
+      "remoteControl": "Remote control",
+      "app": "General"
+    }
+  },
+  "source": {
+    "custom": "Changed",
+    "disabled": "Off"
+  },
+  "keys": {
+    "primary": "Ctrl",
+    "control": "Ctrl",
+    "alt": "Alt",
+    "shift": "Shift",
+    "meta": "Win"
+  },
+  "mouse": {
+    "0": "Left button",
+    "1": "Middle button",
+    "2": "Right button",
+    "3": "Side button 4",
+    "4": "Side button 5",
+    "5": "Mouse button 6",
+    "6": "Mouse button 7",
+    "7": "Mouse button 8"
+  },
+  "actions": {
+    "board": {
+      "tool": {
+        "select": "Select",
+        "hand": "Pan the board",
+        "pen": "Pencil",
+        "penHint": "D, B and X still select the board pencil itself, without your saved pen settings.",
+        "text": "Text",
+        "shapes": "Shapes",
+        "arrow": "Arrow",
+        "eraser": "Eraser",
+        "laser": "Laser pointer",
+        "frame": "Frame",
+        "lock": "Lock tool",
+        "line": "Line",
+        "note": "Note",
+        "highlight": "Highlighter"
+      },
+      "history": {
+        "undo": "Undo",
+        "redo": "Redo"
+      },
+      "selection": {
+        "selectAll": "Select all",
+        "deselect": "Deselect",
+        "delete": "Delete selection",
+        "duplicate": "Duplicate",
+        "group": "Group",
+        "ungroup": "Ungroup",
+        "lock": "Lock or unlock"
+      },
+      "clipboard": {
+        "copy": "Copy",
+        "cut": "Cut",
+        "paste": "Paste"
+      },
+      "viewport": {
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "zoomReset": "Reset zoom",
+        "zoomFit": "Show all objects"
+      },
+      "help": {
+        "open": "Keyboard shortcut help"
+      }
+    },
+    "call": {
+      "microphone": {
+        "toggle": "Turn the microphone on or off",
+        "pushToTalk": "Talk while the key is held"
+      },
+      "camera": {
+        "toggle": "Turn the camera on or off",
+        "hint": "Shift+V is not used: text fields paste without formatting on that shortcut."
+      },
+      "hand": {
+        "toggle": "Raise or lower a hand",
+        "hint": "Shift+H is not used: it highlights text on the board."
+      },
+      "screenShare": {
+        "toggle": "Share the screen",
+        "hint": "Shift+S is not used: it strikes through text on the board."
+      },
+      "chat": { "toggle": "Open or close chat" },
+      "layout": { "toggle": "Switch the layout" },
+      "window": { "float": "Floating meeting window" },
+      "fullscreen": { "toggle": "Full screen" },
+      "pushToTalk": {
+        "hint": "If the microphone was off, holding the shortcut turns it on. If it was already on, releasing the shortcut does not turn it off."
+      },
+      "leave": "Leave the meeting"
+    },
+    "annotation": {
+      "pointer": "Cursor on the share",
+      "pen": "Pen on the share",
+      "highlighter": "Highlighter on the share",
+      "eraser": "Eraser on the share"
+    },
+    "remoteControl": {
+      "stop": "Take control back",
+      "stopHint": "Control+Alt+Escape is registered by the app itself and cannot be turned off."
+    },
+    "app": {
+      "shortcuts": "Open shortcut settings"
+    }
+  }
+}

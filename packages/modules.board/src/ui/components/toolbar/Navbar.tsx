@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect } from 'react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@xipkg/tooltip';
 import { track, useEditor, useValue } from '@ibodr/draw';
+import { ShortcutLabel, getResolvedShortcuts, useShortcutRevision } from 'modules.shortcuts';
 import { cn } from '@xipkg/utils';
 import { navBarElements, NavbarElementT } from '../../../utils/navBarElements';
 import { CommentPlaceButton, useCommentsUiStore } from '../../../comments';
@@ -25,6 +26,27 @@ import { AssetUploadControl } from './AssetUploadControl';
 import { runWithoutHistory } from '../../../utils/runWithoutHistory';
 import { EmbedInsertDialog } from '../../../shapes/embed/EmbedInsertDialog';
 import { applyRememberedArrowDash } from '../../../utils/toolDash';
+
+const TOOL_SHORTCUT: Record<string, string> = {
+  select: 'board.tool.select',
+  hand: 'board.tool.hand',
+  pen: 'board.tool.pen',
+  eraser: 'board.tool.eraser',
+  laser: 'board.tool.laser',
+  text: 'board.tool.text',
+  geo: 'board.tool.shapes',
+  arrow: 'board.tool.arrow',
+  frame: 'board.tool.frame',
+};
+
+function ToolShortcut({ action }: { action: string }) {
+  useShortcutRevision();
+  const actionId = TOOL_SHORTCUT[action];
+  if (!actionId) return null;
+  const item = getResolvedShortcuts().find((entry) => entry.action.id === actionId);
+  if (!item || item.source === 'disabled' || item.bindings.length === 0) return null;
+  return <ShortcutLabel bindings={item.bindings} className="mt-1 inline-flex" />;
+}
 
 const toolbarToolByEditorTool: Record<string, string> = {
   select: 'select',
@@ -262,6 +284,7 @@ export const Navbar = track(({ token }: { token: string }) => {
             </TooltipTrigger>
             <TooltipContent>
               <p>{item.title}</p>
+              <ToolShortcut action={item.action} />
               {item.hint ? <p className="mt-1 max-w-56 text-xs opacity-80">{item.hint}</p> : null}
             </TooltipContent>
           </Tooltip>
@@ -284,6 +307,7 @@ export const Navbar = track(({ token }: { token: string }) => {
           </TooltipTrigger>
           <TooltipContent>
             <p>{item.title}</p>
+            <ToolShortcut action={item.action} />
             {item.hint ? <p className="mt-1 max-w-56 text-xs opacity-80">{item.hint}</p> : null}
           </TooltipContent>
         </Tooltip>

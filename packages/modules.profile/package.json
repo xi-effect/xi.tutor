@@ -45,6 +45,7 @@
     "i18next": "24.2.2",
     "modules.calls": "workspace:*",
     "modules.board": "workspace:*",
+    "modules.shortcuts": "workspace:*",
     "react-i18next": "15.4.1",
     "sonner": "^2.0.7"
   },

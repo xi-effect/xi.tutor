@@ -1,74 +1,66 @@
 import { DrShapeId, useEditor } from '@ibodr/draw';
-import { useEffect } from 'react';
+import * as DrawSdk from '@ibodr/draw';
+import { useId } from 'react';
+import { useShortcutScope } from 'modules.shortcuts';
 import { useDrawStore } from '../store';
 import { isEmptyLabelEditOnTypeContext, shouldIgnoreBoardHotkeys } from '../utils';
 import { useYjsContext } from '../providers/YjsProvider';
 import { useDrawStyles } from './useDrawStyles';
 import { applyRememberedArrowDash } from '../utils/toolDash';
 
+const useDrawShortcutController =
+  (
+    DrawSdk as {
+      useDrawShortcutController?: () => { owns(id: string): boolean } | null;
+    }
+  ).useDrawShortcutController ?? (() => null);
+
 export const useHotkeys = () => {
   const editor = useEditor();
+  const instanceId = useId();
   const { selectedElementId, selectElement, setSelectedTool } = useDrawStore();
   const { isReadonly } = useYjsContext();
   const { resetToDefaults, setColor, setThickness, setOpacity, applyStoreStylesForShape } =
     useDrawStyles();
+  const shortcutController = useDrawShortcutController();
 
-  useEffect(() => {
-    if (!editor) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (!editor) return;
-      if (shouldIgnoreBoardHotkeys(editor, event.target)) return;
-
-      const deferToLabelEditOnType = isEmptyLabelEditOnTypeContext(editor);
-      const { code, ctrlKey, shiftKey, metaKey, altKey } = event;
-      const modKey = ctrlKey || metaKey;
-
-      // Cmd/Ctrl+Z и Cmd/Ctrl+Shift+Z уже обрабатывает редактор, когда канвас в фокусе.
-      // Повторный вызов здесь откатывал бы тот же жест второй раз.
-      const editorHandlesHistory = editor.getInstanceState().isFocused;
-
-      if (code === 'KeyZ' && modKey && !altKey) {
-        if (editorHandlesHistory || isReadonly) return;
-        event.preventDefault();
-        if (shiftKey) {
-          if (editor.canRedo()) editor.redo();
-        } else if (editor.canUndo()) {
-          editor.undo();
+  useShortcutScope({
+    kind: 'board',
+    instanceId,
+    focused: () => {
+      if (editor.getInstanceState().isFocused) return true;
+      const active = document.activeElement;
+      return Boolean(active && editor.getContainer().contains(active));
+    },
+    available: (actionId) => {
+      if (shouldIgnoreBoardHotkeys(editor, document.activeElement)) return false;
+      if (actionId.startsWith('board.tool.') && isEmptyLabelEditOnTypeContext(editor)) return false;
+      if (isReadonly && actionId.startsWith('board.history.')) return false;
+      return true;
+    },
+    handlers: {
+      'board.tool.select': () => {
+        try {
+          if (editor.isIn('select')) {
+            const current = editor.root.getCurrent();
+            current?.exit({}, current.id);
+            current?.enter({}, current.id);
+          }
+        } catch {
+          // Повторный вход в выделение не должен мешать смене инструмента.
         }
-        return;
-      }
-
-      // Cmd/Ctrl+Y добавлен в action redo. В фокусе его обрабатывает редактор.
-      if (code === 'KeyY' && modKey && !shiftKey && !altKey) {
-        if (editorHandlesHistory || isReadonly) return;
-        event.preventDefault();
-        if (editor.canRedo()) editor.redo();
-        return;
-      }
-
-      // Основные инструменты
-      if (code === 'KeyV' && !modKey && !shiftKey && !altKey) {
-        if (deferToLabelEditOnType) return;
-        event.preventDefault();
         resetToDefaults();
         editor.setCurrentTool('select');
         setSelectedTool('select');
-        return;
-      }
-
-      if (code === 'KeyH' && !modKey && !shiftKey && !altKey) {
-        if (deferToLabelEditOnType) return;
-        event.preventDefault();
+        return true;
+      },
+      'board.tool.hand': () => {
         resetToDefaults();
         editor.setCurrentTool('hand');
         setSelectedTool('hand');
-        return;
-      }
-
-      if (code === 'KeyP' && !modKey && !shiftKey && !altKey) {
-        if (deferToLabelEditOnType) return;
-        event.preventDefault();
+        return true;
+      },
+      'board.tool.pen': () => {
         const { pencilColor, pencilThickness, pencilOpacity } = useDrawStore.getState();
         applyStoreStylesForShape('pen');
         setColor(pencilColor);
@@ -76,67 +68,82 @@ export const useHotkeys = () => {
         setOpacity(pencilOpacity);
         editor.setCurrentTool('draw');
         setSelectedTool('pen');
-        return;
-      }
-
-      if (code === 'KeyT' && !modKey && !shiftKey && !altKey) {
-        if (deferToLabelEditOnType) return;
-        event.preventDefault();
+        return true;
+      },
+      'board.tool.text': () => {
         resetToDefaults();
         editor.setCurrentTool('text');
         setSelectedTool('text');
-        return;
-      }
-
-      if (code === 'KeyG' && !modKey && !shiftKey && !altKey) {
-        if (deferToLabelEditOnType) return;
-        event.preventDefault();
+        return true;
+      },
+      'board.tool.shapes': () => {
         editor.setCurrentTool('xi-geo');
         setSelectedTool('xi-geo');
         applyStoreStylesForShape('xi-geo');
-
-        return;
-      }
-
-      if (code === 'KeyA' && !modKey && !shiftKey && !altKey) {
-        if (deferToLabelEditOnType) return;
-        event.preventDefault();
+        return true;
+      },
+      'board.tool.arrow': () => {
         resetToDefaults();
         editor.setCurrentTool('arrow');
         applyRememberedArrowDash(editor);
         setSelectedTool('arrow');
-        return;
-      }
-
-      if (code === 'KeyE' && !modKey && !shiftKey && !altKey) {
-        if (deferToLabelEditOnType) return;
-        event.preventDefault();
+        return true;
+      },
+      'board.tool.eraser': () => {
         resetToDefaults();
         editor.setCurrentTool('eraser');
         setSelectedTool('eraser');
-        return;
-      }
-
-      if (code === 'KeyK' && !modKey && !shiftKey && !altKey) {
-        if (deferToLabelEditOnType) return;
-        event.preventDefault();
+        return true;
+      },
+      'board.tool.laser': () => {
         resetToDefaults();
         editor.setCurrentTool('laser');
         setSelectedTool('laser');
-        return;
-      }
-
-      if (code === 'KeyF' && !modKey && !shiftKey && !altKey) {
-        if (deferToLabelEditOnType) return;
-        event.preventDefault();
+        return true;
+      },
+      'board.tool.frame': () => {
         resetToDefaults();
         editor.setCurrentTool('frame');
         setSelectedTool('frame');
-        return;
-      }
-
-      // Удаление
-      if (code === 'Delete' || code === 'Backspace') {
+        return true;
+      },
+      'board.tool.line': () => {
+        resetToDefaults();
+        (editor.setCurrentTool as (toolId: string) => void)('line');
+        setSelectedTool('line' as never);
+        return true;
+      },
+      'board.tool.note': () => {
+        resetToDefaults();
+        (editor.setCurrentTool as (toolId: string) => void)('note');
+        setSelectedTool('note' as never);
+        return true;
+      },
+      'board.tool.highlight': () => {
+        resetToDefaults();
+        (editor.setCurrentTool as (toolId: string) => void)('highlight');
+        setSelectedTool('highlight' as never);
+        return true;
+      },
+      'board.tool.lock': () => {
+        editor.updateInstanceState({
+          isToolLocked: !editor.getInstanceState().isToolLocked,
+        });
+        return true;
+      },
+      'board.history.undo': () => {
+        if (isReadonly) return false;
+        if (editor.getInstanceState().isFocused && !shortcutController?.owns('undo')) return false;
+        if (editor.canUndo()) editor.undo();
+        return true;
+      },
+      'board.history.redo': () => {
+        if (isReadonly) return false;
+        if (editor.getInstanceState().isFocused && !shortcutController?.owns('redo')) return false;
+        if (editor.canRedo()) editor.redo();
+        return true;
+      },
+      'board.selection.delete': () => {
         const selectedShapes = editor.getSelectedShapes();
         if (selectedShapes.length > 0) {
           editor.deleteShapes(selectedShapes);
@@ -145,129 +152,80 @@ export const useHotkeys = () => {
             editor.deleteShapes([selectedElementId as DrShapeId]);
           } catch (error) {
             console.warn('Could not delete shape:', error);
+            return false;
           }
+        } else {
+          return false;
         }
         selectElement(null);
-        return;
-      }
-
-      // Выбор всех
-      if (code === 'KeyA' && modKey && !shiftKey && !altKey) {
-        event.preventDefault();
-        if (editor.menus.hasAnyOpenMenus()) return;
+        return true;
+      },
+      'board.selection.selectAll': () => {
+        if (editor.menus.hasAnyOpenMenus()) return false;
         editor.selectAll();
-        return;
-      }
-
-      // Отмена выбора
-      if (code === 'Escape') {
+        return true;
+      },
+      'board.selection.deselect': () => {
         editor.selectNone();
         selectElement(null);
-        return;
-      }
-
-      // Масштабирование
-      if (code === 'Equal' && modKey && !shiftKey && !altKey) {
-        event.preventDefault();
-        editor.zoomIn();
-        return;
-      }
-
-      if (code === 'Minus' && modKey && !shiftKey && !altKey) {
-        event.preventDefault();
-        editor.zoomOut();
-        return;
-      }
-
-      if (code === 'Digit0' && modKey && !shiftKey && !altKey) {
-        event.preventDefault();
-        editor.resetZoom();
-        return;
-      }
-
-      if (code === 'Digit1' && modKey && !shiftKey && !altKey) {
-        event.preventDefault();
-        editor.zoomToFit();
-        return;
-      }
-
-      // Дублирование
-      if (code === 'KeyD' && modKey && !shiftKey && !altKey) {
-        event.preventDefault();
+        return true;
+      },
+      'board.selection.duplicate': () => {
         const selectedShapes = editor.getSelectedShapes();
-        if (selectedShapes.length > 0) {
-          editor.duplicateShapes(selectedShapes);
-        }
-        return;
-      }
-
-      // Группировка / разгруппировка
-      if (code === 'KeyG' && modKey && !altKey) {
-        event.preventDefault();
-        if (editor.menus.hasAnyOpenMenus()) return;
-
+        if (selectedShapes.length === 0) return false;
+        editor.duplicateShapes(selectedShapes);
+        return true;
+      },
+      'board.selection.group': () => {
+        if (editor.menus.hasAnyOpenMenus()) return false;
         const selectedShapes = editor.getSelectedShapes();
-        if (selectedShapes.length === 0) return;
-
-        const ids = selectedShapes.map((s) => s.id as DrShapeId);
-
-        if (shiftKey) {
-          const hasGroup = selectedShapes.some((shape) => shape.type === 'group');
-          if (hasGroup) {
-            event.preventDefault();
-            try {
-              editor.ungroupShapes(ids);
-            } catch (err) {
-              console.warn('Could not ungroup shapes:', err);
-            }
-          }
-          return;
+        if (selectedShapes.length < 2) return false;
+        try {
+          editor.groupShapes(selectedShapes.map((shape) => shape.id as DrShapeId));
+        } catch (error) {
+          console.warn('Could not group shapes:', error);
+          return false;
         }
-
-        if (selectedShapes.length > 1) {
-          event.preventDefault();
-          try {
-            editor.groupShapes(ids);
-          } catch (err) {
-            console.warn('Could not group shapes:', err);
-          }
+        return true;
+      },
+      'board.selection.ungroup': () => {
+        if (editor.menus.hasAnyOpenMenus()) return false;
+        const selectedShapes = editor.getSelectedShapes();
+        if (!selectedShapes.some((shape) => shape.type === 'group')) return false;
+        try {
+          editor.ungroupShapes(selectedShapes.map((shape) => shape.id as DrShapeId));
+        } catch (error) {
+          console.warn('Could not ungroup shapes:', error);
+          return false;
         }
-        return;
-      }
-
-      // Блокировка / разблокировка
-      if (code === 'KeyL' && modKey && !shiftKey && !altKey) {
-        event.preventDefault();
+        return true;
+      },
+      'board.selection.lock': () => {
         const selectedIds = editor.getSelectedShapeIds();
-        if (selectedIds.length > 0) {
-          editor.toggleLock(selectedIds);
-        }
-        return;
-      }
-
-      // Справка по горячим клавишам
-      if (code === 'F1') {
-        event.preventDefault();
-        const customEvent = new CustomEvent('openHotkeysHelp');
-        window.dispatchEvent(customEvent);
-        return;
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [
-    editor,
-    selectedElementId,
-    selectElement,
-    setSelectedTool,
-    isReadonly,
-    resetToDefaults,
-    setColor,
-    setThickness,
-    setOpacity,
-    applyStoreStylesForShape,
-  ]);
+        if (selectedIds.length === 0) return false;
+        editor.toggleLock(selectedIds);
+        return true;
+      },
+      'board.viewport.zoomIn': () => {
+        editor.zoomIn();
+        return true;
+      },
+      'board.viewport.zoomOut': () => {
+        editor.zoomOut();
+        return true;
+      },
+      'board.viewport.zoomReset': () => {
+        editor.resetZoom();
+        return true;
+      },
+      'board.viewport.zoomFit': () => {
+        editor.zoomToFit();
+        return true;
+      },
+      'board.help.open': () => {
+        window.dispatchEvent(new CustomEvent('openHotkeysHelp'));
+        return true;
+      },
+    },
+  });
 };

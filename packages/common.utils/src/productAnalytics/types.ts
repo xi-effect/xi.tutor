@@ -180,7 +180,7 @@ export type DesktopRemoteControlBlocker =
   | 'display-unreachable';
 
 export type DesktopCallWindowAction = 'open' | 'close';
-export type DesktopCallWindowSource = 'header' | 'compact' | 'minimize';
+export type DesktopCallWindowSource = 'header' | 'compact' | 'minimize' | 'shortcut';
 
 export type DesktopScreenShareAction = 'confirm' | 'cancel' | 'stop';
 export type DesktopScreenShareKind = 'screen' | 'window';

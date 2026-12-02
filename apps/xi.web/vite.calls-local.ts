@@ -52,6 +52,63 @@ export const CALLS_RUNTIME_DEPS = [
   'driver.js',
 ] as const;
 
+function markerIsLink(filePath: string): boolean {
+  try {
+    return fs.readFileSync(filePath, 'utf8').trim() === 'link';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Подключает исходники соседних репозиториев, не записывая link: в package.json.
+ * Маркеры лежат в .gitignore: packages/modules.calls/.local-source и
+ * packages/modules.board/.local-draw. В файле должно быть слово link.
+ */
+export const localLibrarySourceConfig = (
+  appDir: string,
+  options: { includeCalls: boolean },
+): UserConfig | null => {
+  const aliases: { find: RegExp; replacement: string }[] = [];
+  const allow: string[] = [];
+  const exclude: string[] = [];
+
+  if (options.includeCalls) {
+    const callsRoot = path.resolve(appDir, '../../../xi.calls');
+    const marker = path.resolve(appDir, '../../packages/modules.calls/.local-source');
+    if (markerIsLink(marker) && fs.existsSync(path.join(callsRoot, 'packages/calls/index.ts'))) {
+      allow.push(callsRoot);
+      for (const pkg of [...CALLS_PACKAGES].sort((left, right) => right.length - left.length)) {
+        const folder =
+          pkg === '@xipkg/calls' ? 'calls' : pkg.replace('@xipkg/', '').replace('calls-', 'calls.');
+        aliases.push({
+          find: new RegExp(`^${pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
+          replacement: path.join(callsRoot, 'packages', folder, 'index.ts'),
+        });
+        exclude.push(pkg);
+      }
+    }
+  }
+
+  const drawEntry = path.resolve(appDir, '../../../ibodr/packages/draw/src/index.ts');
+  const drawMarker = path.resolve(appDir, '../../packages/modules.board/.local-draw');
+  if (markerIsLink(drawMarker) && fs.existsSync(drawEntry)) {
+    allow.push(path.resolve(appDir, '../../../ibodr'));
+    aliases.push({ find: /^@ibodr\/draw$/, replacement: drawEntry });
+    exclude.push('@ibodr/draw');
+  }
+
+  if (aliases.length === 0) return null;
+
+  return {
+    resolve: { alias: aliases },
+    optimizeDeps: { exclude },
+    server: {
+      fs: { allow },
+    },
+  };
+};
+
 /** @param appDir — __dirname из apps/xi.web (где лежит vite.config.ts) */
 export const callsLocalDevConfig = (appDir: string): UserConfig => {
   // apps/xi.web → xi.tutor → xi.effect → xi.calls

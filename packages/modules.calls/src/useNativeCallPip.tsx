@@ -31,6 +31,27 @@ function dispatch(name: string): void {
   window.dispatchEvent(new Event(name));
 }
 
+/** То же действие, что кнопка «Поверх окон»: отдельное окно, а не слот конференции. */
+export function toggleFloatingCallWindow(): boolean {
+  const token = useCallStore.getState().token;
+  if (!token || !isDesktopNative()) return false;
+
+  const floating = isElectronShell() ? isElectronCallOverlayOpen() : isPipDomActive();
+  if (isElectronShell() && floating) {
+    trackDesktopCallWindow({ action: 'close', source: 'shortcut' });
+    closeElectronCallOverlay();
+    return true;
+  }
+  if (floating) {
+    trackDesktopCallWindow({ action: 'close', source: 'shortcut' });
+    closeNativePip();
+    return true;
+  }
+  trackDesktopCallWindow({ action: 'open', source: 'shortcut' });
+  dispatch(PIP_REQUEST);
+  return true;
+}
+
 function closeNativePip(): void {
   dispatch(PIP_CLOSE);
   const pip = (

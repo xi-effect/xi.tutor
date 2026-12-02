@@ -251,6 +251,15 @@ const api: SovliumDesktopAPI = {
     install: () => ipcRenderer.invoke(IPC.updaterInstall),
     openRelease: () => ipcRenderer.invoke(IPC.updaterOpenRelease),
   },
+  shortcuts: {
+    sync: (entries) => ipcRenderer.invoke(IPC.shortcutsSync, { entries }),
+    onFired: (handler) =>
+      subscribe(EVENTS.shortcutFired, (payload) => {
+        if (typeof payload === 'string' && /^[a-z][a-zA-Z0-9.]{0,80}$/.test(payload)) {
+          handler(payload);
+        }
+      }),
+  },
   events: {
     subscribe,
     onDeepLink: (handler) => subscribe(EVENTS.deepLink, (payload) => handler(String(payload))),

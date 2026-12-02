@@ -23,8 +23,8 @@
   "dependencies": {
     "@hocuspocus/provider": "4.7.0",
     "@hookform/resolvers": "^5.2.2",
-    "@ibodr/draw": "^0.2.23",
-    "@ibodr/schema": "^0.2.23",
+    "@ibodr/draw": "^0.3.0",
+    "@ibodr/schema": "^0.3.0",
     "@paddleocr/paddleocr-js": "^0.4.2",
     "@radix-ui/react-context-menu": "^2.2.6",
     "@radix-ui/react-popover": "^1.1.6",
@@ -71,6 +71,7 @@
     "features.materials.card": "workspace:*",
     "features.materials.edit": "workspace:*",
     "modules.embed": "workspace:*",
+    "modules.shortcuts": "workspace:*",
     "file-type": "^19.0.0",
     "i18next": "24.2.2",
     "jszip": "^3.10.1",
