@@ -1,4 +1,5 @@
 import { canonicalBinding, detectPlatform, isModifierCode } from './binding';
+import { storeCameraWheelMode, type CameraWheelMode } from './cameraDefaults';
 import { shortcutActions } from './catalog';
 import { planShortcut } from './engine';
 import { resolveAllShortcuts } from './resolve';
@@ -72,6 +73,11 @@ export function setSaveStatus(status: SaveStatus): void {
 
 export function replaceShortcutSettings(next: ShortcutSettingsDocument): void {
   settings = next;
+  emit();
+}
+
+export function setCameraWheelMode(mode: CameraWheelMode): void {
+  if (!storeCameraWheelMode(mode)) return;
   emit();
 }
 
@@ -292,15 +298,16 @@ function endReleasedHolds(chord: Chord): void {
   }
 }
 
+function sameInput(input: ShortcutInput, item: ShortcutInput): boolean {
+  if (input.type !== item.type) return false;
+  if (input.type === 'keyboard' && item.type === 'keyboard') return input.code === item.code;
+  if (input.type === 'mouse' && item.type === 'mouse') return input.button === item.button;
+  return input.type === 'wheel' && item.type === 'wheel' && input.axis === item.axis;
+}
+
 function holdMatches(hold: HoldState, chord: Chord): boolean {
   const needed = hold.binding.inputs.every((input) =>
-    chord.inputs.some(
-      (item) =>
-        item.type === input.type &&
-        (item.type === 'keyboard' && input.type === 'keyboard'
-          ? item.code === input.code
-          : item.type === 'mouse' && input.type === 'mouse' && item.button === input.button),
-    ),
+    chord.inputs.some((item) => sameInput(input, item)),
   );
   if (!needed) return false;
   return chordHasModifiers(hold.binding, chord);
@@ -376,6 +383,18 @@ function onMouseUp(event: MouseEvent): void {
   consumedButtons.delete(event.button);
 }
 
+function onWheel(event: WheelEvent): void {
+  if (!capture) return;
+  const axis = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? 'horizontal' : 'vertical';
+  const chord = currentChord(event);
+  chord.inputs = [
+    ...chord.inputs.filter((input) => input.type !== 'wheel'),
+    { type: 'wheel', axis },
+  ];
+  capture(event, chord);
+  consume(event);
+}
+
 function onAuxClick(event: MouseEvent): void {
   if (!consumedButtons.has(event.button)) return;
   consume(event);
@@ -402,6 +421,7 @@ export function installShortcutInput(): () => void {
   window.addEventListener('mousedown', onMouseDown, true);
   window.addEventListener('mouseup', onMouseUp, true);
   window.addEventListener('auxclick', onAuxClick, true);
+  window.addEventListener('wheel', onWheel, { capture: true, passive: false });
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onVisibility);
   return () => {
@@ -412,6 +432,7 @@ export function installShortcutInput(): () => void {
     window.removeEventListener('mousedown', onMouseDown, true);
     window.removeEventListener('mouseup', onMouseUp, true);
     window.removeEventListener('auxclick', onAuxClick, true);
+    window.removeEventListener('wheel', onWheel, true);
     window.removeEventListener('blur', onBlur);
     document.removeEventListener('visibilitychange', onVisibility);
     releaseHolds();
@@ -465,5 +486,6 @@ export function resetShortcutRuntime(): void {
   settings = defaultShortcutSettings();
   saveStatus = 'idle';
   capture = null;
+  storeCameraWheelMode('zoom');
   emit();
 }

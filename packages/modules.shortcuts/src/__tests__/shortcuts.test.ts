@@ -7,10 +7,12 @@ import {
   mouseBinding,
   setPlatformForTests,
   toElectronAccelerator,
+  wheelBinding,
 } from '../binding';
 import { checkBinding, contextsCanOverlap, findConflicts } from '../conflict';
 import { shortcutActions } from '../catalog';
 import { planShortcut } from '../engine';
+import { setCameraWheelMode } from '../runtime';
 import { resolveAllShortcuts, resolveShortcut } from '../resolve';
 import { defaultShortcutSettings, mergeShortcutSettings, parseShortcutSettings } from '../settings';
 import type { ResolvedShortcut, ShortcutAction, ShortcutBinding, ShortcutModifier } from '../types';
@@ -654,5 +656,84 @@ describe('согласованность реестра', () => {
     };
     expect(resolveShortcut(select, settings, 'linux').bindings).toEqual([keys('KeyB')]);
     expect(resolveShortcut(select, settings, 'macos').bindings).toEqual([keys('KeyB')]);
+  });
+});
+
+describe('колесо камеры', () => {
+  it('сохраняет переназначенное сочетание при смене режима колеса', () => {
+    setPlatformForTests('windows');
+    const zoom = shortcutActions.find((item) => item.id === 'board.viewport.wheelZoom');
+    const pan = shortcutActions.find((item) => item.id === 'board.viewport.wheelPan');
+    expect(zoom && pan).toBeTruthy();
+    if (!zoom || !pan) return;
+    const settings = {
+      ...defaultShortcutSettings(),
+      overrides: [
+        {
+          actionId: zoom.id,
+          platform: 'all' as const,
+          bindings: [wheelBinding('vertical', ['Alt'])],
+          changedAt: 5,
+        },
+      ],
+    };
+    setCameraWheelMode('zoom');
+    expect(resolveShortcut(zoom, settings, 'windows').bindings).toEqual([
+      wheelBinding('vertical', ['Alt']),
+    ]);
+    expect(resolveShortcut(pan, settings, 'windows').bindings).toEqual([
+      wheelBinding('vertical', ['Primary']),
+    ]);
+    setCameraWheelMode('pan');
+    expect(resolveShortcut(zoom, settings, 'windows').bindings).toEqual([
+      wheelBinding('vertical', ['Alt']),
+    ]);
+    expect(resolveShortcut(pan, settings, 'windows').bindings).toEqual([]);
+  });
+
+  it('читает колесо из сохранённых настроек и не считает среднюю кнопку запрещённой', () => {
+    const parsed = parseShortcutSettings({
+      schemaVersion: 1,
+      enabled: true,
+      updatedAt: 1,
+      overrides: [
+        {
+          actionId: 'board.viewport.wheelPanX',
+          platform: 'all',
+          bindings: [{ modifiers: [], inputs: [{ type: 'wheel', axis: 'horizontal' }] }],
+          changedAt: 1,
+        },
+      ],
+    });
+    expect(parsed.overrides[0]?.bindings[0]).toEqual(wheelBinding('horizontal'));
+    expect(checkBinding(mouseBinding(1), 'windows').restriction).toBeNull();
+    expect(checkBinding(mouseBinding(0), 'windows').restriction).toBe('blocked');
+  });
+
+  it('не выполняет непрерывное колесо как дискретную команду', () => {
+    const zoom = shortcutActions.find((item) => item.id === 'board.viewport.wheelZoom');
+    expect(zoom?.passive).toBe(true);
+    if (!zoom) return;
+    const plan = planShortcut({
+      chord: {
+        control: true,
+        shift: false,
+        alt: false,
+        meta: false,
+        inputs: [{ type: 'wheel', axis: 'vertical' }],
+      },
+      repeat: false,
+      composing: false,
+      altGraph: false,
+      editable: false,
+      modal: false,
+      platform: 'windows',
+      enabled: true,
+      resolved: [resolved(zoom, zoom.defaultBindings)],
+      contexts: [{ id: 'board', kind: 'board', instanceId: 'board', blocking: false }],
+      handlers: [{ actionId: zoom.id, instanceId: 'board' }],
+      systemOwned: new Set(),
+    });
+    expect(plan.type).toBe('ignore');
   });
 });

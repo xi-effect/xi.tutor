@@ -1,4 +1,5 @@
 import { canonicalBinding } from './binding';
+import { dynamicCameraBindings } from './cameraDefaults';
 import { contextsCanOverlap, findConflicts } from './conflict';
 import { shortcutActions } from './catalog';
 import type {
@@ -28,7 +29,7 @@ export function resolveShortcut(
   if (!chosen) {
     return {
       action,
-      bindings: action.defaultBindings,
+      bindings: defaultBindingsFor(action),
       source: 'default',
       systemGlobal: false,
     };
@@ -71,6 +72,14 @@ export function resolveAllShortcuts(
     });
     return { ...item, bindings };
   });
+}
+
+function defaultBindingsFor(action: ShortcutAction): ShortcutBinding[] {
+  const dynamic = dynamicCameraBindings();
+  if (Object.prototype.hasOwnProperty.call(dynamic, action.id)) {
+    return dynamic[action.id] ?? [];
+  }
+  return action.defaultBindings;
 }
 
 export function conflictsForBinding(input: {

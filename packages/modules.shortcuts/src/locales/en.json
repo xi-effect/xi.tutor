@@ -54,7 +54,8 @@
     "objects": "Objects",
     "clipboard": "Clipboard",
     "history": "History",
-    "navigation": "Navigation"
+    "navigation": "Navigation",
+    "camera": "Camera"
   },
   "reset": {
     "category": "Reset",
@@ -67,13 +68,13 @@
   },
   "recorder": {
     "title": "Press the shortcut",
-    "hint": "Use the keyboard or mouse buttons",
+    "hint": "Use the keyboard, mouse buttons, or the wheel",
     "waiting": "Press keys…",
     "cancel": "Cancel",
     "confirm": "Save",
     "blocked": {
       "empty": "This shortcut cannot be assigned.",
-      "bare-mouse": "The left, right and middle mouse buttons cannot be assigned on their own.",
+      "bare-mouse": "The left and right mouse buttons cannot be assigned on their own.",
       "system": "The browser or the system keeps this shortcut, so it will not work."
     },
     "unreliable": {
@@ -119,6 +120,10 @@
     "alt": "Alt",
     "shift": "Shift",
     "meta": "Win"
+  },
+  "wheel": {
+    "vertical": "Wheel",
+    "horizontal": "Horizontal wheel"
   },
   "mouse": {
     "0": "Left button",
@@ -170,7 +175,15 @@
         "zoomIn": "Zoom in",
         "zoomOut": "Zoom out",
         "zoomReset": "Reset zoom",
-        "zoomFit": "Show all objects"
+        "zoomFit": "Show all objects",
+        "wheelZoom": "Zoom with the wheel",
+        "wheelZoomHint": "A continuous gesture. The plain wheel is chosen in the board settings.",
+        "wheelPan": "Pan with the wheel",
+        "wheelPanHint": "A continuous gesture. The plain wheel is chosen in the board settings.",
+        "wheelPanX": "Pan sideways with the wheel",
+        "wheelPanXHint": "A continuous gesture. Moves the board left and right.",
+        "pan": "Pan with the mouse",
+        "panHint": "Hold the button and move the pointer. Space still switches to the hand temporarily."
       },
       "help": {
         "open": "Keyboard shortcut help"

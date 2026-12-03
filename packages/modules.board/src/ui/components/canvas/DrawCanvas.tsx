@@ -7,6 +7,7 @@ import { JSX } from 'react/jsx-runtime';
 import { useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Editor, Draw, DrawProps } from '@ibodr/draw';
 import { useShortcutRevision } from 'modules.shortcuts';
+import { BoardCameraBridge } from '../../../camera/BoardCameraBridge';
 import { createBoardUiOverrides } from '../../../shortcuts/boardUiOverrides';
 import { createDrawShortcutController } from '../../../shortcuts/ownedDrawShortcuts';
 import { useSearch } from '@tanstack/react-router';
@@ -600,6 +601,7 @@ export const DrawCanvas = ({
               } as unknown as DrawProps)}
               textOptions={boardTextOptions}
             >
+              <BoardCameraBridge />
               <Header />
               {!isReadonly && <Navbar token={token} />}
               <div

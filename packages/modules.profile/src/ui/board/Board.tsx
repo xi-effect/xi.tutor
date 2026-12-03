@@ -20,6 +20,7 @@ import {
 } from 'modules.board/preferences';
 import { useTranslation } from 'react-i18next';
 import { SettingsGroup, settingsRowTitleClass } from '../layout/SettingsGroup';
+import { CameraControls } from './CameraControls';
 
 export const Board = () => {
   const { t } = useTranslation('profile');
@@ -35,6 +36,10 @@ export const Board = () => {
 
   return (
     <>
+      <SettingsGroup title={t('board.camera')} description={t('board.cameraHint')}>
+        <CameraControls />
+      </SettingsGroup>
+
       <SettingsGroup title={t('board.pencil')}>
         <div className="flex w-full flex-row items-center justify-between gap-4">
           <div className="flex min-w-0 flex-row gap-4">

@@ -32,7 +32,10 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "zoomReset": "Reset zoom",
-    "zoomFit": "Zoom to fit"
+    "zoomFit": "Zoom to fit",
+    "wheelZoom": "Zoom with the wheel",
+    "wheelPan": "Pan with the wheel",
+    "pan": "Pan with the mouse"
   },
   "menu": {
     "back": "Back"

@@ -11,6 +11,7 @@ export {
   registerShortcutHandler,
   replaceShortcutSettings,
   runSystemShortcut,
+  setCameraWheelMode,
   setSystemOwnedChords,
   subscribeShortcuts,
   updateShortcutSettings,
@@ -22,6 +23,7 @@ export {
   toElectronAccelerator,
   binding,
   mouseBinding,
+  wheelBinding,
 } from './src/binding';
 export { conflictsForBinding, resolveAllShortcuts, resolveShortcut } from './src/resolve';
 export { checkBinding, findConflicts } from './src/conflict';

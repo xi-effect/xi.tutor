@@ -9,6 +9,7 @@
     "./collab-session": "./src/demo/collabSession.ts",
     "./locales": "./src/locales/index.ts",
     "./preferences": "./src/store/useBoardPreferencesStore.ts",
+    "./camera": "./src/camera/index.ts",
     "./activities": "./src/activities/document.ts",
     "./problems": "./src/utils/boardProblem.ts"
   },
@@ -23,8 +24,8 @@
   "dependencies": {
     "@hocuspocus/provider": "4.7.0",
     "@hookform/resolvers": "^5.2.2",
-    "@ibodr/draw": "^0.3.0",
-    "@ibodr/schema": "^0.3.0",
+    "@ibodr/draw": "^0.3.1",
+    "@ibodr/schema": "^0.3.1",
     "@paddleocr/paddleocr-js": "^0.4.2",
     "@radix-ui/react-context-menu": "^2.2.6",
     "@radix-ui/react-popover": "^1.1.6",

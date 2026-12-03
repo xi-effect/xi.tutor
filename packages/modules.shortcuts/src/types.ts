@@ -8,7 +8,10 @@ export type ShortcutModifier = 'Primary' | 'Control' | 'Shift' | 'Alt' | 'Meta';
 
 export type ShortcutPlatform = 'all' | 'macos' | 'windows' | 'linux';
 
-export type ShortcutInput = { type: 'keyboard'; code: string } | { type: 'mouse'; button: number };
+export type ShortcutInput =
+  | { type: 'keyboard'; code: string }
+  | { type: 'mouse'; button: number }
+  | { type: 'wheel'; axis: 'vertical' | 'horizontal' };
 
 export interface ShortcutBinding {
   modifiers: ShortcutModifier[];
@@ -44,7 +47,7 @@ export type ContextKind =
   | 'modal'
   | 'shortcut-capture';
 
-export type TriggerMode = 'press' | 'hold';
+export type TriggerMode = 'press' | 'hold' | 'wheel';
 
 export type ShortcutExecution = 'engine' | 'host';
 

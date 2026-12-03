@@ -41,13 +41,14 @@ import { useShortcutSettings } from '../react/hooks';
 import type { ResolvedShortcut, ShortcutBinding, ShortcutConflict } from '../types';
 
 const CATEGORY_ORDER = ['board', 'call', 'annotation', 'remoteControl', 'app'];
-const BOARD_GROUPS = ['tools', 'objects', 'clipboard', 'history', 'navigation'] as const;
+const BOARD_GROUPS = ['tools', 'objects', 'clipboard', 'history', 'camera', 'navigation'] as const;
 
 function boardGroup(actionId: string): (typeof BOARD_GROUPS)[number] {
   if (actionId.startsWith('board.tool.')) return 'tools';
   if (actionId.startsWith('board.selection.')) return 'objects';
   if (actionId.startsWith('board.clipboard.')) return 'clipboard';
   if (actionId.startsWith('board.history.')) return 'history';
+  if (actionId.startsWith('board.viewport.')) return 'camera';
   return 'navigation';
 }
 

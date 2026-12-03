@@ -1,4 +1,5 @@
 import { QueryProvider } from 'common.config';
+import { CameraPreferencesProvider } from 'modules.board/camera';
 import { ShortcutsProvider } from 'modules.shortcuts';
 import { StrictMode } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -10,7 +11,9 @@ export const AppProviders = () => {
       <ErrorBoundary>
         <QueryProvider>
           <ShortcutsProvider>
-            <RouterWithAuth />
+            <CameraPreferencesProvider>
+              <RouterWithAuth />
+            </CameraPreferencesProvider>
           </ShortcutsProvider>
         </QueryProvider>
       </ErrorBoundary>

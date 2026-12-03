@@ -195,6 +195,24 @@ const HotkeysHelpBody = () => {
         description: t('hotkeys.zoomFit'),
         category: t('hotkeys.categories.zoom'),
       },
+      {
+        keys: [],
+        actionId: 'board.viewport.wheelZoom',
+        description: t('hotkeys.wheelZoom'),
+        category: t('hotkeys.categories.zoom'),
+      },
+      {
+        keys: [],
+        actionId: 'board.viewport.wheelPan',
+        description: t('hotkeys.wheelPan'),
+        category: t('hotkeys.categories.zoom'),
+      },
+      {
+        keys: [],
+        actionId: 'board.viewport.pan',
+        description: t('hotkeys.pan'),
+        category: t('hotkeys.categories.zoom'),
+      },
     ];
 
     return groupByCategory(hotkeyCategories);
@@ -206,32 +224,39 @@ const HotkeysHelpBody = () => {
         <div key={category}>
           <h3 className="text-text-primary mb-3 text-lg font-semibold">{category}</h3>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {items.map((item, index) => (
-              <div
-                key={index}
-                className="bg-background-page flex items-center justify-between rounded-lg p-2"
-              >
-                <span className="text-text-primary text-sm">{item.description}</span>
-                {item.actionId ? (
-                  <ShortcutLabel
-                    bindings={
-                      resolved.find((entry) => entry.action.id === item.actionId)?.bindings ?? []
-                    }
-                  />
-                ) : (
-                  <div className="flex gap-1">
-                    {item.keys.map((key, keyIndex) => (
-                      <div key={keyIndex} className="flex items-center gap-1">
-                        {keyIndex > 0 && <span className="text-text-secondary">+</span>}
-                        <kbd className="border-border-default bg-background-surface text-text-primary rounded border px-2 py-1 font-mono text-xs shadow-sm">
-                          {key}
-                        </kbd>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
+            {items
+              .filter((item) => {
+                if (!item.actionId || item.keys.length > 0) return true;
+                const bindings =
+                  resolved.find((entry) => entry.action.id === item.actionId)?.bindings ?? [];
+                return bindings.length > 0;
+              })
+              .map((item, index) => (
+                <div
+                  key={index}
+                  className="bg-background-page flex items-center justify-between rounded-lg p-2"
+                >
+                  <span className="text-text-primary text-sm">{item.description}</span>
+                  {item.actionId ? (
+                    <ShortcutLabel
+                      bindings={
+                        resolved.find((entry) => entry.action.id === item.actionId)?.bindings ?? []
+                      }
+                    />
+                  ) : (
+                    <div className="flex gap-1">
+                      {item.keys.map((key, keyIndex) => (
+                        <div key={keyIndex} className="flex items-center gap-1">
+                          {keyIndex > 0 && <span className="text-text-secondary">+</span>}
+                          <kbd className="border-border-default bg-background-surface text-text-primary rounded border px-2 py-1 font-mono text-xs shadow-sm">
+                            {key}
+                          </kbd>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
           </div>
         </div>
       ))}

@@ -1,4 +1,4 @@
-import { binding, mouseBinding } from './binding';
+import { binding, mouseBinding, wheelBinding } from './binding';
 import type { ShortcutAction, ShortcutModifier } from './types';
 
 const key = (code: string, ...modifiers: ShortcutModifier[]) => binding([code], modifiers);
@@ -188,6 +188,40 @@ export const shortcutActions: ShortcutAction[] = [
     [key('Digit1', 'Primary'), key('Digit1', 'Shift')],
     { host: { library: 'board', kind: 'action', id: 'zoom-to-fit' } },
   ),
+  board('board.viewport.wheelZoom', 'actions.board.viewport.wheelZoom', [], {
+    passive: true,
+    executedBy: 'host',
+    triggerMode: 'wheel',
+    descriptionKey: 'actions.board.viewport.wheelZoomHint',
+  }),
+  board(
+    'board.viewport.wheelPan',
+    'actions.board.viewport.wheelPan',
+    [wheelBinding('vertical', ['Primary'])],
+    {
+      passive: true,
+      executedBy: 'host',
+      triggerMode: 'wheel',
+      descriptionKey: 'actions.board.viewport.wheelPanHint',
+    },
+  ),
+  board(
+    'board.viewport.wheelPanX',
+    'actions.board.viewport.wheelPanX',
+    [wheelBinding('vertical', ['Shift']), wheelBinding('horizontal')],
+    {
+      passive: true,
+      executedBy: 'host',
+      triggerMode: 'wheel',
+      descriptionKey: 'actions.board.viewport.wheelPanXHint',
+    },
+  ),
+  board('board.viewport.pan', 'actions.board.viewport.pan', [mouseBinding(1)], {
+    passive: true,
+    executedBy: 'host',
+    triggerMode: 'hold',
+    descriptionKey: 'actions.board.viewport.panHint',
+  }),
   board('board.help.open', 'actions.board.help.open', [key('F1')]),
 
   call(
