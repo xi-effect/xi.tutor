@@ -46,13 +46,17 @@ export const DrawingToolbar = ({
   return (
     <div
       data-editor-ignore
-      className="bg-background-surface border-border-default absolute top-0 -right-10 z-10 flex flex-col items-center gap-1 rounded-lg border p-1 py-2 shadow-md"
+      className={
+        'bg-background-surface border-border-default absolute top-0 -right-10 z-20 flex flex-col items-center gap-1 rounded-t-xl border p-1 py-2 shadow-md'
+      }
     >
       <div className="pointer-events-auto relative" ref={opacityRef}>
         <Button
           variant="none"
           size="s"
           className="rounded px-1"
+          onPointerDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => setIsOpacityOpen((prev) => !prev)}
         >
           <span
