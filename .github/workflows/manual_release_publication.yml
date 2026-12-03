@@ -1,0 +1,155 @@
+name: Manual Release Publication (Production)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag
+        required: true
+        type: string
+      app_name:
+        description: App Name
+        required: true
+        type: choice
+        options:
+          - desktop
+        default: desktop
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: xi-production
+
+    env:
+      source_path: ./${{ inputs.app_name }}-release/
+      destination_path: ~/xieffect-core/releases/${{ inputs.app_name }}
+      manifest_filenames: >-
+        latest.yml
+        latest-mac.yml
+        downloads.json
+
+    steps:
+      - name: Download release assets
+        uses: robinraju/release-downloader@v1
+        with:
+          repository: ${{ github.repository }}
+          tag: ${{ inputs.tag }}
+          fileName: "*"
+          out-file-path: ${{ env.source_path}}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build manifest flags
+        id: build_manifest_flags
+        shell: bash
+        run: |-
+          exclude_flags=""
+          include_flags=""
+
+          for filename in $manifest_filenames; do
+            exclude_flags+="--exclude=$filename "
+            include_flags+="--include=$filename "
+          done
+
+          echo "exclude_flags=$exclude_flags"
+          echo "exclude_flags=$exclude_flags" >> "$GITHUB_OUTPUT"
+
+          echo "include_flags=$include_flags"
+          echo "include_flags=$include_flags" >> "$GITHUB_OUTPUT"
+
+      - name: Generate downloads.json
+        shell: bash
+        env:
+          downloads_json_path: ${{ env.source_path }}downloads.json
+        run: |-
+          tag=${{ inputs.tag }}
+          echo "tag=${tag}"
+
+          version="${tag#electron-v}"
+          echo "version=${version}"
+
+          windows_x64=$(basename $(ls "${source_path}"/*.exe))
+          mac_arm64=$(basename $(ls "${source_path}"/*arm64*.dmg))
+          mac_x64=$(basename $(ls "${source_path}"/*x64*.dmg))
+
+          jq -n \
+            --arg version "$version" \
+            --arg windows_x64 "$windows_x64" \
+            --arg mac_arm64 "$mac_arm64" \
+            --arg mac_x64 "$mac_x64" \
+            '{
+              version: $version,
+              windows_x64: $windows_x64,
+              mac_arm64: $mac_arm64,
+              mac_x64: $mac_x64
+            }' \
+            >$downloads_json_path
+
+          cat $downloads_json_path
+
+      - name: Push package files
+        uses: burnett01/rsync-deployments@9.0.4
+        with:
+          switches: >-
+            --verbose
+            --human-readable
+            --compress
+            --dirs
+            ${{ steps.build_manifest_flags.outputs.exclude_flags }}
+          path: ${{ env.source_path}}
+          remote_path: ${{ env.destination_path }}
+          remote_host: ${{ secrets.SSH_HOST }}
+          remote_port: ${{ secrets.SSH_PORT }}
+          remote_user: ${{ secrets.SSH_USER }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
+          remote_key_pass: ${{ secrets.SSH_KEY_PASSWORD }}
+
+      - name: Push manifest files
+        uses: burnett01/rsync-deployments@9.0.4
+        with:
+          switches: >-
+            --verbose
+            --human-readable
+            --compress
+            --dirs
+            ${{ steps.build_manifest_flags.outputs.include_flags }}
+            --exclude='*'
+          path: ${{ env.source_path}}
+          remote_path: ${{ env.destination_path }}
+          remote_host: ${{ secrets.SSH_HOST }}
+          remote_port: ${{ secrets.SSH_PORT }}
+          remote_user: ${{ secrets.SSH_USER }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
+          remote_key_pass: ${{ secrets.SSH_KEY_PASSWORD }}
+
+      - name: Cleanup old releases
+        uses: burnett01/rsync-deployments@9.0.4
+        with:
+          switches: >-
+            --verbose
+            --human-readable
+            --delete
+            --dirs
+            --existing
+            --ignore-existing
+          path: ${{ env.source_path}}
+          remote_path: ${{ env.destination_path }}
+          remote_host: ${{ secrets.SSH_HOST }}
+          remote_port: ${{ secrets.SSH_PORT }}
+          remote_user: ${{ secrets.SSH_USER }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
+          remote_key_pass: ${{ secrets.SSH_KEY_PASSWORD }}
+
+      - name: Report success to discord
+        uses: tsickert/discord-webhook@v7.0.0
+        with:
+          webhook-url: ${{ secrets.DISCORD_WEBHOOK }}
+          content: |-
+            :white_check_mark: Release `${{ inputs.tag }}` for `${{ inputs.app_name }}` in xi.tutor was successfully deployed
+
+      - name: Report failure to discord
+        if: ${{ failure() }}
+        uses: tsickert/discord-webhook@v7.0.0
+        with:
+          webhook-url: ${{ secrets.DISCORD_WEBHOOK }}
+          content: |-
+            :x: Failed to deploy release `${{ inputs.tag }}` for `${{ inputs.app_name }}` from xi.tutor to production ([logs](<https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}>))
