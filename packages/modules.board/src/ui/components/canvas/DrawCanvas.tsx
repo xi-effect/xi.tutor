@@ -55,6 +55,7 @@ import {
 } from '../../../utils';
 import { TextEditorToolbarWithContext } from '../../../shapes/text/TextEditorToolbarWithContext';
 import { boardTextOptions } from '../../../shapes/text/boardTextOptions';
+import '../../../shapes/text/fonts/board-typing-fonts.css';
 import { insertAsset } from '../../../utils/uploadAsset';
 import {
   registerBoardElementLimit,

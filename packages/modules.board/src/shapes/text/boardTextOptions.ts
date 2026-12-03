@@ -2,6 +2,7 @@ import { tipTapDefaultExtensions, type DrTextOptions } from '@ibodr/draw';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import { BoardInlineMath } from './boardInlineMath';
+import { BoardTextFont, BoardTypingFont } from './boardTextFont';
 import { BoardTextHighlight } from './boardTextHighlight';
 
 const katexOptions = {
@@ -13,6 +14,8 @@ export const boardTextOptions: DrTextOptions = {
     extensions: [
       ...tipTapDefaultExtensions.filter((extension) => extension.name !== 'highlight'),
       BoardTextHighlight,
+      BoardTextFont,
+      BoardTypingFont,
       Superscript,
       Subscript,
       BoardInlineMath.configure({

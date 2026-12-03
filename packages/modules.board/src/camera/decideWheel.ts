@@ -24,19 +24,99 @@ export function wheelAxis(gesture: CameraWheelGesture): 'vertical' | 'horizontal
 }
 
 /**
- * Трекпад двигает обе оси сразу. Колесо мыши, в том числе дробное на macOS,
- * остаётся на одной оси — иначе масштаб превращается в сдвиг и точка под курсором уезжает.
+ * Прежнее поведение тачпада: пиксельный скролл, в том числе по одной оси.
+ * Щипок macOS приходит как ctrl+колесо и часто с wheelDelta, кратным 120: это не мышь.
+ * Щелчок мыши — построчная дельта, кратный 120 wheelDelta или крупный целый шаг по одной оси.
  */
 export function isLikelyTrackpadWheel(input: {
   deltaMode: number;
   deltaX: number;
   deltaY: number;
+  wheelDeltaY?: number;
+  ctrlKey?: boolean;
 }): boolean {
   if (input.deltaMode !== 0) return false;
+  if (input.ctrlKey) return true;
+  const wheelDeltaY = input.wheelDeltaY;
+  if (typeof wheelDeltaY === 'number' && wheelDeltaY !== 0 && Math.abs(wheelDeltaY) % 120 === 0) {
+    return false;
+  }
   const ax = Math.abs(input.deltaX);
   const ay = Math.abs(input.deltaY);
   if (ax === 0 && ay === 0) return false;
-  return Math.min(ax, ay) >= 0.5;
+  const oneAxis = ax < 0.5 || ay < 0.5;
+  if (
+    oneAxis &&
+    Number.isInteger(input.deltaX) &&
+    Number.isInteger(input.deltaY) &&
+    Math.max(ax, ay) >= 50
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export type WheelDevice = 'trackpad' | 'mouse';
+
+const WHEEL_GESTURE_GAP_MS = 90;
+
+/**
+ * Жест держит устройство, с которого начался.
+ * Хвост щелчка мыши не становится сдвигом, а продолжение свайпа не становится масштабом.
+ * Явный щелчок внутри жеста тачпада переключает жест на мышь.
+ */
+export function wheelDeviceForGesture(input: {
+  deltaMode: number;
+  deltaX: number;
+  deltaY: number;
+  wheelDeltaY?: number;
+  ctrlKey?: boolean;
+  inputMode: 'mouse' | 'trackpad' | null;
+  timeStamp: number;
+  key: string;
+  previous: { device: WheelDevice; key: string; last: number } | null;
+}): WheelDevice {
+  if (input.ctrlKey && input.deltaMode === 0) return 'trackpad';
+  if (input.inputMode === 'mouse') return 'mouse';
+  if (input.inputMode === 'trackpad') return 'trackpad';
+  const trackpad = isLikelyTrackpadWheel(input);
+  const previous = input.previous;
+  if (
+    previous &&
+    previous.key === input.key &&
+    input.timeStamp - previous.last < WHEEL_GESTURE_GAP_MS
+  ) {
+    return previous.device;
+  }
+  return trackpad ? 'trackpad' : 'mouse';
+}
+
+const PINCH_GAP_MS = 140;
+
+export type PinchGestureState = {
+  last: number;
+  panning: boolean;
+  pinchFrames: number;
+};
+
+/**
+ * Щипок — удержание ctrl. Один ctrl-кадр посреди сдвига двумя пальцами
+ * macOS присылает из-за дрожания, его нельзя превращать в масштаб.
+ */
+export function isTrackpadPinch(input: {
+  ctrlKey: boolean;
+  metaKey: boolean;
+  deltaMode: number;
+  timeStamp: number;
+  previous: PinchGestureState | null;
+}): { pinch: boolean; pinchFrames: number } {
+  const ctrl = input.ctrlKey && !input.metaKey && input.deltaMode === 0;
+  if (!ctrl) return { pinch: false, pinchFrames: 0 };
+  const previous = input.previous;
+  const within = previous !== null && input.timeStamp - previous.last < PINCH_GAP_MS;
+  const pinchFrames = within ? previous.pinchFrames + 1 : 1;
+  const panning = within && previous.panning;
+  return { pinch: !panning || pinchFrames >= 2, pinchFrames };
 }
 
 function bindingMatches(

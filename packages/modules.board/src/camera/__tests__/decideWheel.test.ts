@@ -5,7 +5,13 @@ import {
   setCameraWheelMode,
   wheelBinding,
 } from 'modules.shortcuts';
-import { decideBoardWheel, isLikelyTrackpadWheel, nextCamera } from '../decideWheel';
+import {
+  decideBoardWheel,
+  isLikelyTrackpadWheel,
+  isTrackpadPinch,
+  nextCamera,
+  wheelDeviceForGesture,
+} from '../decideWheel';
 import { parseCameraPreferences } from '../preferences';
 
 const gesture = {
@@ -112,10 +118,101 @@ describe('назначение колеса', () => {
     expect(screen.y / again.z - again.y).toBeCloseTo(pageY);
   });
 
-  it('не принимает щелчок колеса за трекпад', () => {
-    expect(isLikelyTrackpadWheel({ deltaMode: 0, deltaX: 0, deltaY: 4 })).toBe(false);
-    expect(isLikelyTrackpadWheel({ deltaMode: 0, deltaX: 0, deltaY: 1.5 })).toBe(false);
+  it('возвращает тачпаду мелкий скролл и оставляет щелчок мыши мышью', () => {
+    expect(isLikelyTrackpadWheel({ deltaMode: 0, deltaX: 0, deltaY: 4 })).toBe(true);
+    expect(isLikelyTrackpadWheel({ deltaMode: 0, deltaX: 0, deltaY: 1.5 })).toBe(true);
     expect(isLikelyTrackpadWheel({ deltaMode: 0, deltaX: 2, deltaY: 3 })).toBe(true);
+    expect(isLikelyTrackpadWheel({ deltaMode: 0, deltaX: 0, deltaY: 100 })).toBe(false);
+    expect(isLikelyTrackpadWheel({ deltaMode: 0, deltaX: 0, deltaY: 4, wheelDeltaY: -120 })).toBe(
+      false,
+    );
+    expect(
+      isLikelyTrackpadWheel({
+        deltaMode: 0,
+        deltaX: 0,
+        deltaY: 4,
+        wheelDeltaY: -120,
+        ctrlKey: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('держит хвост щелчка мыши масштабом, а свайп тачпада сдвигом', () => {
+    const mouse = wheelDeviceForGesture({
+      deltaMode: 0,
+      deltaX: 0,
+      deltaY: 4,
+      inputMode: null,
+      timeStamp: 50,
+      key: 'false:false:false:false',
+      previous: { device: 'mouse', key: 'false:false:false:false', last: 10 },
+    });
+    const trackpad = wheelDeviceForGesture({
+      deltaMode: 0,
+      deltaX: 0,
+      deltaY: 80.5,
+      inputMode: null,
+      timeStamp: 40,
+      key: 'false:false:false:false',
+      previous: { device: 'trackpad', key: 'false:false:false:false', last: 10 },
+    });
+    expect(mouse).toBe('mouse');
+    expect(trackpad).toBe('trackpad');
+    expect(
+      wheelDeviceForGesture({
+        deltaMode: 0,
+        deltaX: 0,
+        deltaY: 80,
+        inputMode: null,
+        timeStamp: 40,
+        key: 'false:false:false',
+        previous: { device: 'trackpad', key: 'false:false:false', last: 10 },
+      }),
+    ).toBe('trackpad');
+  });
+
+  it('не считает случайный ctrl посреди сдвига щипком', () => {
+    const panning = { last: 10, panning: true, pinchFrames: 0 };
+    expect(
+      isTrackpadPinch({
+        ctrlKey: true,
+        metaKey: false,
+        deltaMode: 0,
+        timeStamp: 30,
+        previous: panning,
+      }).pinch,
+    ).toBe(false);
+    expect(
+      isTrackpadPinch({
+        ctrlKey: true,
+        metaKey: false,
+        deltaMode: 0,
+        timeStamp: 50,
+        previous: { last: 30, panning: true, pinchFrames: 1 },
+      }).pinch,
+    ).toBe(true);
+    expect(
+      isTrackpadPinch({
+        ctrlKey: true,
+        metaKey: false,
+        deltaMode: 0,
+        timeStamp: 10,
+        previous: null,
+      }).pinch,
+    ).toBe(true);
+    expect(
+      wheelDeviceForGesture({
+        deltaMode: 0,
+        deltaX: 0,
+        deltaY: 4,
+        wheelDeltaY: -120,
+        ctrlKey: true,
+        inputMode: null,
+        timeStamp: 20,
+        key: 'true:false:false:false',
+        previous: { device: 'mouse', key: 'false:false:false:false', last: 10 },
+      }),
+    ).toBe('trackpad');
   });
 });
 

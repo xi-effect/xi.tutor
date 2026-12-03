@@ -3,9 +3,12 @@ import { useEditor, type Editor } from '@ibodr/draw';
 import { detectPlatform, getResolvedShortcuts, getShortcutSettings } from 'modules.shortcuts';
 import {
   decideBoardWheel,
-  isLikelyTrackpadWheel,
+  isTrackpadPinch,
   nextCamera,
   panButtonFromResolved,
+  wheelDeviceForGesture,
+  type PinchGestureState,
+  type WheelDevice,
 } from './decideWheel';
 import { normalizeBoardWheel } from './normalizeBoardWheel';
 import { getCameraPreferences, subscribeCameraPreferences } from './runtime';
@@ -80,7 +83,7 @@ function wheelViewportPoint(editor: Editor, event: WheelEvent): { x: number; y: 
  * Иначе редактор на мелких дельтах macOS панорамирует вместо масштаба к курсору.
  */
 function attachWheelFallback(editor: Editor): () => void {
-  let gesture: { key: string; action: 'zoom' | 'pan' | 'pan-x'; until: number } | null = null;
+  let gesture: (PinchGestureState & { key: string; device: WheelDevice }) | null = null;
   const onWheel = (event: WheelEvent) => {
     const canvas = editor.getContainer().querySelector('.dr-canvas');
     if (!canvas || !(event.target instanceof Node) || !canvas.contains(event.target)) return;
@@ -90,23 +93,38 @@ function attachWheelFallback(editor: Editor): () => void {
 
     const prefs = getCameraPreferences();
     const inputMode = readInputMode(editor);
-    const trackpad =
-      inputMode === 'trackpad' ||
-      (inputMode !== 'mouse' &&
-        isLikelyTrackpadWheel({
-          deltaMode: event.deltaMode,
-          deltaX: event.deltaX,
-          deltaY: event.deltaY,
-        }));
-    const gestureKey = `${event.ctrlKey}:${event.metaKey}:${event.altKey}:${event.shiftKey}`;
-    let action: 'zoom' | 'pan' | 'pan-x' | 'none';
-    if (gesture && gesture.key === gestureKey && event.timeStamp < gesture.until) {
-      action = gesture.action;
-    } else {
-      action = trackpad
-        ? event.ctrlKey || event.metaKey
-          ? 'zoom'
-          : 'pan'
+    const wheelEvent = event as WheelEvent & { wheelDeltaY?: number };
+    const gestureKey = `${event.metaKey}:${event.altKey}:${event.shiftKey}`;
+    const device = wheelDeviceForGesture({
+      deltaMode: event.deltaMode,
+      deltaX: event.deltaX,
+      deltaY: event.deltaY,
+      wheelDeltaY: wheelEvent.wheelDeltaY,
+      ctrlKey: event.ctrlKey && !event.metaKey,
+      inputMode,
+      timeStamp: event.timeStamp,
+      key: gestureKey,
+      previous: gesture,
+    });
+    const pinchState = isTrackpadPinch({
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      deltaMode: event.deltaMode,
+      timeStamp: event.timeStamp,
+      previous: gesture,
+    });
+    gesture = {
+      key: gestureKey,
+      device,
+      last: event.timeStamp,
+      panning: !pinchState.pinch && device === 'trackpad',
+      pinchFrames: pinchState.pinchFrames,
+    };
+    // Щипок подтверждается удержанием. Случайный ctrl посреди сдвига остаётся сдвигом.
+    const action = pinchState.pinch
+      ? 'zoom'
+      : device === 'trackpad'
+        ? 'pan'
         : decideBoardWheel({
             mode: prefs.wheelBehavior,
             gesture: {
@@ -121,10 +139,6 @@ function attachWheelFallback(editor: Editor): () => void {
             platform: detectPlatform(),
             enabled: getShortcutSettings().enabled,
           });
-      if (action !== 'none') {
-        gesture = { key: gestureKey, action, until: event.timeStamp + 120 };
-      }
-    }
     if (action === 'none') return;
     const delta = normalizeBoardWheel(event);
     if (delta.x === 0 && delta.y === 0 && Math.abs(delta.z) < 1e-8) return;

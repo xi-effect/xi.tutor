@@ -1,6 +1,7 @@
 import './utils/installStaleChunkReload';
 import ReactDOM from 'react-dom/client';
 import './index.css';
+import './fonts/ui-fonts.css';
 import { i18nInitPromise } from './config/i18n';
 import { initBugsink } from './config/bugsink';
 import { AppProviders } from './providers';
