@@ -68,7 +68,7 @@ jobs:
             f.write(f"message<<EOF\n{message}\nEOF")
 
       - name: Report deployment to discord
-        uses: tsickert/discord-webhook@9.0.4
+        uses: tsickert/discord-webhook@7.0.0
         with:
           webhook-url: ${{ secrets.DISCORD_WEBHOOK }}
           content: ${{ steps.generate_discord_message.outputs.message }}
