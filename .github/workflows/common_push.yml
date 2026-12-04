@@ -51,7 +51,7 @@ jobs:
         run: mkdir -p ${{ env.deployment_path }}
 
       - name: Create directories on remote
-        uses: burnett01/rsync-deployments@7.0.2
+        uses: burnett01/rsync-deployments@9.0.4
         with:
           switches: --verbose --human-readable --recursive --relative --dirs
           path: ./${{ env.deployment_path }}
@@ -63,7 +63,7 @@ jobs:
           remote_key_pass: ${{ secrets.SSH_KEY_PASSWORD }}
 
       - name: Push files to the primary source
-        uses: burnett01/rsync-deployments@7.0.2
+        uses: burnett01/rsync-deployments@9.0.4
         with:
           switches: --verbose --human-readable --compress --recursive --delete
           path: ./out/*
@@ -75,7 +75,7 @@ jobs:
           remote_key_pass: ${{ secrets.SSH_KEY_PASSWORD }}
 
       - name: Push files to the secondary source
-        uses: burnett01/rsync-deployments@7.0.2
+        uses: burnett01/rsync-deployments@9.0.4
         with:
           switches: --verbose --human-readable --compress --recursive --delete
           path: ./out/*
