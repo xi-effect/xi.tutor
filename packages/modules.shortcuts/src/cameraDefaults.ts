@@ -26,9 +26,11 @@ export function dynamicCameraBindings(
   const vertical = (...modifiers: ShortcutBinding['modifiers']) =>
     wheelBinding('vertical', modifiers);
   return {
-    'board.viewport.wheelZoom': mode === 'pan' ? [vertical('Primary')] : [],
-    'board.viewport.wheelPan': mode === 'zoom' ? [vertical('Primary')] : [],
-    'board.viewport.wheelPanX': [vertical('Shift'), wheelBinding('horizontal')],
+    // Ctrl или ⌘ и колесо всегда масштабируют. Голое колесо принадлежит режиму доски.
+    'board.viewport.wheelZoom': [vertical('Primary')],
+    'board.viewport.wheelPan': [],
+    'board.viewport.wheelPanX':
+      mode === 'pan' ? [vertical('Shift'), wheelBinding('horizontal')] : [],
     'board.viewport.pan': [mouseBinding(1)],
   };
 }

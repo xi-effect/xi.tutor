@@ -75,7 +75,8 @@
     "blocked": {
       "empty": "This shortcut cannot be assigned.",
       "bare-mouse": "The left and right mouse buttons cannot be assigned on their own.",
-      "system": "The browser or the system keeps this shortcut, so it will not work."
+      "system": "The browser or the system keeps this shortcut, so it will not work.",
+      "navigation": "This gesture moves the board. It cannot be assigned to another action."
     },
     "unreliable": {
       "browser": "The browser may take this shortcut. It will not work everywhere.",
@@ -177,11 +178,11 @@
         "zoomReset": "Reset zoom",
         "zoomFit": "Show all objects",
         "wheelZoom": "Zoom with the wheel",
-        "wheelZoomHint": "A continuous gesture. The plain wheel is chosen in the board settings.",
+        "wheelZoomHint": "Ctrl or ⌘ and the wheel. The plain wheel zooms in Mouse mode.",
         "wheelPan": "Pan with the wheel",
-        "wheelPanHint": "A continuous gesture. The plain wheel is chosen in the board settings.",
+        "wheelPanHint": "The plain wheel moves the board in Trackpad and scroll mode.",
         "wheelPanX": "Pan sideways with the wheel",
-        "wheelPanXHint": "A continuous gesture. Moves the board left and right.",
+        "wheelPanXHint": "Shift and the wheel in Trackpad and scroll mode, or a horizontal swipe.",
         "pan": "Pan with the mouse",
         "panHint": "Hold the button and move the pointer. Space still switches to the hand temporarily."
       },

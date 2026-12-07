@@ -336,7 +336,14 @@ function consume(event: Event): void {
   event.stopPropagation();
 }
 
+/** Песочница справочника использует свой редактор и не должна занимать сочетания доски и звонка. */
+function eventInNavigationSandbox(event: Event): boolean {
+  const target = event.target;
+  return target instanceof Element && target.closest('[data-board-navigation-sandbox]') !== null;
+}
+
 function onKeyDown(event: KeyboardEvent): void {
+  if (eventInNavigationSandbox(event)) return;
   if (!isModifierCode(event.code)) pressedKeys.add(event.code);
   const chord = currentChord(event);
   if (capture) {
@@ -348,6 +355,7 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 function onKeyUp(event: KeyboardEvent): void {
+  if (eventInNavigationSandbox(event)) return;
   pressedKeys.delete(event.code);
   const chord = currentChord(event);
   if (capture) {
@@ -358,6 +366,7 @@ function onKeyUp(event: KeyboardEvent): void {
 }
 
 function onMouseDown(event: MouseEvent): void {
+  if (eventInNavigationSandbox(event)) return;
   pressedButtons.add(event.button);
   const chord = currentChord(event);
   if (capture) {
@@ -373,6 +382,7 @@ function onMouseDown(event: MouseEvent): void {
 }
 
 function onMouseUp(event: MouseEvent): void {
+  if (eventInNavigationSandbox(event)) return;
   pressedButtons.delete(event.button);
   const chord = currentChord(event);
   if (capture) {
@@ -384,6 +394,7 @@ function onMouseUp(event: MouseEvent): void {
 }
 
 function onWheel(event: WheelEvent): void {
+  if (eventInNavigationSandbox(event)) return;
   if (!capture) return;
   const axis = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? 'horizontal' : 'vertical';
   const chord = currentChord(event);

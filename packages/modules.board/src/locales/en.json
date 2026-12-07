@@ -54,7 +54,9 @@
     "clearBoardConfirmAction": "Clear",
     "boardFill": "Board capacity",
     "hotkeys": "Keyboard shortcuts",
-    "inputMode": "Input mode",
+    "learnMore": "Learn more",
+    "inputMode": "Pen",
+    "pointerDevice": "Board navigation",
     "backgroundType": "Background type",
     "backgroundColor": "Background color",
     "importJson": "Import from JSON",
@@ -90,9 +92,94 @@
     "blue": "Blue"
   },
   "inputMode": {
-    "auto": "Auto (by device)",
-    "pen": "Pen",
-    "mouse": "Mouse"
+    "auto": "Auto",
+    "pen": "Pen only",
+    "mouse": "Mouse and touch"
+  },
+  "pointerDevice": {
+    "auto": "Automatic",
+    "mouse": "Mouse",
+    "trackpad": "Trackpad and scroll",
+    "description": {
+      "auto": "A wheel notch zooms, two fingers pan",
+      "mouse": "The wheel changes zoom",
+      "trackpad": "The wheel pans the board, including on a regular mouse"
+    },
+    "current": "Current: {{device}}",
+    "currentUnknown": "No device detected yet",
+    "detected": {
+      "mouse": "mouse",
+      "trackpad": "trackpad"
+    }
+  },
+  "navigation": {
+    "title": "How to move around the board",
+    "modeLabel": "Navigation mode",
+    "sectionsLabel": "Guide section",
+    "autoHint": "A pinch always zooms. The gesture does not change until it finishes. A smooth wheel can look like a trackpad: if the board moves instead of zooming, choose Mouse.",
+    "penNote": "Touch ignores the wheel mode: two fingers move the camera, a finger draws.",
+    "reset": "Restore defaults",
+    "close": "Close",
+    "sections": {
+      "mouse": "Mouse",
+      "trackpad": "Trackpad",
+      "touch": "Touch and stylus"
+    },
+    "effect": {
+      "zoom": "Zoom",
+      "pan-y": "Pan vertically",
+      "pan-x": "Pan horizontally",
+      "pan-free": "Pan freely",
+      "pan": "Pan",
+      "tool": "The selected tool",
+      "menu": "Context menu",
+      "stylus": "The selected tool",
+      "finger": "Draw with the selected tool",
+      "touch-pan": "Move the camera",
+      "split": "Mouse: {{mouse}}. Trackpad: {{trackpad}}"
+    },
+    "rows": {
+      "mouse-wheel": "Scroll wheel",
+      "mouse-primary": "{{mod}} and the wheel",
+      "mouse-shift": "Shift and the wheel",
+      "mouse-right-drag": "Right button and drag",
+      "mouse-middle-drag": "Middle button and drag",
+      "mouse-space": "Space and the left button",
+      "mouse-menu": "Right button without moving",
+      "mouse-click": "Left button",
+      "trackpad-move": "Two fingers",
+      "trackpad-pinch": "Pinch",
+      "trackpad-shift": "Shift and two fingers",
+      "trackpad-primary": "{{mod}} and two fingers",
+      "touch-move": "Two fingers",
+      "touch-pinch": "Pinch",
+      "touch-finger": "Finger",
+      "touch-stylus": "Stylus"
+    },
+    "sandbox": {
+      "title": "Try it",
+      "hint": "A separate board. Your lesson stays as it is.",
+      "reset": "Reset view",
+      "zoom": "{{percent}}%",
+      "loading": "Loading the board…"
+    }
+  },
+  "settingsHelp": {
+    "close": "Got it",
+    "pointerDevice": {
+      "title": "Mouse or trackpad",
+      "intro": "This setting only changes how the board camera reacts to scrolling and zooming.",
+      "point1": "Auto-detect reads the gesture and shows whether you are currently using a mouse or a trackpad.",
+      "point2": "Mouse zooms the board toward the cursor with the wheel.",
+      "point3": "Trackpad pans the board with two fingers, and a pinch changes zoom."
+    },
+    "inputMode": {
+      "title": "Pen",
+      "intro": "This setting is for stylus and touch input. It does not change mouse wheel or trackpad behavior.",
+      "point1": "Auto turns pen mode on when you start drawing with a stylus directly on the screen.",
+      "point2": "Pen only ignores finger touches and helps reject a resting palm while writing.",
+      "point3": "Mouse and touch turns that protection off, so you can also draw and interact with the board using touch."
+    }
   },
   "categories": {
     "images": "Images",

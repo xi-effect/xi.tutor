@@ -14,6 +14,7 @@ import {
 import {
   Check,
   ColorPicker as ColorPickerIcon,
+  Cursor,
   Eraser,
   Eyeoff,
   Eyeon,
@@ -68,6 +69,10 @@ import {
   boardMenuSurfaceClass,
 } from '../../boardTheme';
 import { useBoardIsMobile } from '../shared/useBoardIsMobile';
+import { PointerDeviceOption } from '../../../camera/PointerDeviceField';
+import { POINTER_DEVICE_OPTIONS, usePointerDevice } from '../../../camera/usePointerDevice';
+import { InputSettingsHelpModal, type InputSettingsHelpTopic } from './InputSettingsHelpModal';
+import { NavigationGuide } from './NavigationGuide';
 import { SettingsMobileDrawer } from './SettingsMobileDrawer';
 import { useBoardChrome } from '../../useBoardChrome';
 
@@ -146,6 +151,11 @@ export const SettingsDropdown = () => {
   const BOARD_ELEMENTS_WARNING_THRESHOLD = getBoardElementsWarningThreshold();
   const { inputMode, setInputMode } = useDrawStore();
   const {
+    preference: pointerDevice,
+    detected,
+    setPreference: setPointerDevice,
+  } = usePointerDevice();
+  const {
     isReadonly,
     forceReadonly,
     saveCanvas,
@@ -163,6 +173,7 @@ export const SettingsDropdown = () => {
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [showImportOption, setShowImportOption] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [helpTopic, setHelpTopic] = useState<InputSettingsHelpTopic | null>(null);
   const [elementsCount, setElementsCount] = useState(0);
   const importInputRef = useRef<HTMLInputElement>(null);
   const shownWarningToastRef = useRef(false);
@@ -313,6 +324,10 @@ export const SettingsDropdown = () => {
             onToggleEraserCategory={toggleCategory}
             onToggleAllEraser={toggleAll}
             allEraserChecked={allChecked}
+            onOpenSettingsHelp={(topic) => {
+              setDropdownOpen(false);
+              setHelpTopic(topic);
+            }}
           />
         </>
       ) : (
@@ -371,6 +386,51 @@ export const SettingsDropdown = () => {
               {editor && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={boardMenuSubTriggerClass}>
+                    <Cursor className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{t('settings.pointerDevice')}</span>
+                    <span className="text-text-secondary max-w-[108px] shrink-0 truncate text-right text-xs">
+                      {t(`pointerDevice.${pointerDevice}`)}
+                    </span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent
+                    className={cn(boardMenuSurfaceClass, boardDropdownZClass, 'w-[320px]')}
+                  >
+                    {POINTER_DEVICE_OPTIONS.map((device) => (
+                      <DropdownMenuItem
+                        key={device}
+                        className={cn(
+                          boardMenuItemClass,
+                          'h-auto! w-full items-center gap-2 px-2 py-1.5',
+                          '[&_svg]:fill-none! [&_svg]:stroke-current',
+                        )}
+                        onClick={() => setPointerDevice(device)}
+                        data-umami-event="board-pointer-device"
+                        data-umami-event-device={device}
+                      >
+                        <PointerDeviceOption
+                          device={device}
+                          selected={pointerDevice === device}
+                          detected={detected}
+                        />
+                      </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className={cn(boardMenuItemClass, 'justify-center py-1.5 text-sm underline')}
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        setHelpTopic('pointerDevice');
+                      }}
+                      data-umami-event="board-navigation-guide"
+                    >
+                      {t('navigation.title')}
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              {editor && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className={boardMenuSubTriggerClass}>
                     <Pen />
                     <span>{t('settings.inputMode')}</span>
                   </DropdownMenuSubTrigger>
@@ -396,6 +456,13 @@ export const SettingsDropdown = () => {
                         <span>{label}</span>
                       </DropdownMenuItem>
                     ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className={cn(boardMenuItemClass, 'justify-center py-1.5 text-sm underline')}
+                      onClick={() => setHelpTopic('inputMode')}
+                    >
+                      {t('settings.learnMore')}
+                    </DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
               )}
@@ -615,6 +682,19 @@ export const SettingsDropdown = () => {
         }}
       />
       <HotkeysHelpModal open={hotkeysOpen} onOpenChange={handleOpenHotkeysHelp} />
+      <NavigationGuide
+        open={helpTopic === 'pointerDevice'}
+        onOpenChange={(open) => {
+          if (!open) setHelpTopic(null);
+        }}
+      />
+      <InputSettingsHelpModal
+        open={helpTopic === 'inputMode'}
+        topic={helpTopic === 'inputMode' ? 'inputMode' : null}
+        onOpenChange={(open) => {
+          if (!open) setHelpTopic(null);
+        }}
+      />
 
       <ConfirmDialog
         open={clearConfirmOpen}

@@ -10,12 +10,26 @@ import type {
   ShortcutSettingsDocument,
 } from './types';
 
+const RESERVED_WHEEL_ACTIONS = new Set([
+  'board.viewport.wheelZoom',
+  'board.viewport.wheelPan',
+  'board.viewport.wheelPanX',
+]);
+
 export function resolveShortcut(
   action: ShortcutAction,
   settings: ShortcutSettingsDocument,
   platform: PlatformId,
 ): ResolvedShortcut {
   void platform;
+  if (RESERVED_WHEEL_ACTIONS.has(action.id)) {
+    return {
+      action,
+      bindings: defaultBindingsFor(action),
+      source: 'default',
+      systemGlobal: false,
+    };
+  }
   const common = settings.overrides.find(
     (item) => item.actionId === action.id && item.platform === 'all',
   );
@@ -56,7 +70,7 @@ export function resolveAllShortcuts(
 ): ResolvedShortcut[] {
   const resolved = actions.map((action) => resolveShortcut(action, settings, platform));
   return resolved.map((item) => {
-    if (item.source !== 'default') return item;
+    if (item.source !== 'default' || RESERVED_WHEEL_ACTIONS.has(item.action.id)) return item;
     const bindings = item.bindings.filter((itemBinding) => {
       const owner = resolved.find(
         (other) =>

@@ -190,6 +190,7 @@ export const shortcutActions: ShortcutAction[] = [
   ),
   board('board.viewport.wheelZoom', 'actions.board.viewport.wheelZoom', [], {
     passive: true,
+    customizable: false,
     executedBy: 'host',
     triggerMode: 'wheel',
     descriptionKey: 'actions.board.viewport.wheelZoomHint',
@@ -200,6 +201,7 @@ export const shortcutActions: ShortcutAction[] = [
     [wheelBinding('vertical', ['Primary'])],
     {
       passive: true,
+      customizable: false,
       executedBy: 'host',
       triggerMode: 'wheel',
       descriptionKey: 'actions.board.viewport.wheelPanHint',
@@ -211,6 +213,7 @@ export const shortcutActions: ShortcutAction[] = [
     [wheelBinding('vertical', ['Shift']), wheelBinding('horizontal')],
     {
       passive: true,
+      customizable: false,
       executedBy: 'host',
       triggerMode: 'wheel',
       descriptionKey: 'actions.board.viewport.wheelPanXHint',

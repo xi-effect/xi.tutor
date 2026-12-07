@@ -170,11 +170,16 @@ export const localLibrarySourceConfig = (
   }
 
   const drawEntry = path.resolve(appDir, '../../../ibodr/packages/draw/src/index.ts');
+  const editorEntry = path.resolve(appDir, '../../../ibodr/packages/editor/src/index.ts');
   const drawMarker = path.resolve(appDir, '../../packages/modules.board/.local-draw');
   if (markerIsLink(drawMarker) && fs.existsSync(drawEntry)) {
     allow.push(path.resolve(appDir, '../../../ibodr'));
     aliases.push({ find: /^@ibodr\/draw$/, replacement: drawEntry });
     exclude.push('@ibodr/draw');
+    if (fs.existsSync(editorEntry)) {
+      aliases.push({ find: /^@ibodr\/editor$/, replacement: editorEntry });
+      exclude.push('@ibodr/editor');
+    }
   }
 
   if (aliases.length === 0) return null;

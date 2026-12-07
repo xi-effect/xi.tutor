@@ -7,7 +7,7 @@ import {
 } from 'common.services';
 import {
   BOARD_CAMERA_STORAGE_KEY,
-  mergeCameraPreferences,
+  chooseCameraPreferences,
   parseCameraPreferences,
   type BoardCameraPreferences,
 } from './preferences';
@@ -83,9 +83,9 @@ function useCameraPersistence(userId: number | null): void {
     void (async () => {
       try {
         const raw = await getCurrentUserStorageItem(BOARD_CAMERA_STORAGE_KEY);
-        if (cancelled || userIdRef.current !== userId) return;
-        const server = raw ? parseCameraPreferences(raw) : parseCameraPreferences(null);
-        apply(mergeCameraPreferences(getCameraPreferences(), server));
+        if (cancelled || userIdRef.current !== userId || cached) return;
+        const server = raw ? parseCameraPreferences(raw) : null;
+        apply(chooseCameraPreferences({ cached: null, server }));
       } catch {
         // Остаётся локальный кэш.
       }
@@ -95,26 +95,12 @@ function useCameraPersistence(userId: number | null): void {
     channel?.addEventListener('message', (event: MessageEvent) => {
       const data = event.data as { userId?: number; document?: unknown } | null;
       if (!data || data.userId !== userId) return;
-      apply(mergeCameraPreferences(getCameraPreferences(), parseCameraPreferences(data.document)));
+      apply(parseCameraPreferences(data.document));
     });
-
-    const onFocus = () => {
-      void getCurrentUserStorageItem(BOARD_CAMERA_STORAGE_KEY)
-        .then((raw) => {
-          if (cancelled || userIdRef.current !== userId || !raw) return;
-          const server = parseCameraPreferences(raw);
-          if (server.updatedAt > getCameraPreferences().updatedAt) {
-            apply(mergeCameraPreferences(getCameraPreferences(), server));
-          }
-        })
-        .catch(() => undefined);
-    };
-    window.addEventListener('focus', onFocus);
 
     return () => {
       cancelled = true;
       channel?.close();
-      window.removeEventListener('focus', onFocus);
     };
   }, [userId]);
 
@@ -146,11 +132,7 @@ async function saveDocument(
   const serialized = JSON.stringify(snapshot);
   if (serialized === writtenRef.current) return;
   try {
-    const raw = await getCurrentUserStorageItem(BOARD_CAMERA_STORAGE_KEY);
-    if (userIdRef.current !== userId) return;
-    const server = raw ? parseCameraPreferences(raw) : parseCameraPreferences(null);
-    const merged = mergeCameraPreferences(snapshot, server);
-    const saved = await putCurrentUserStorageItem(BOARD_CAMERA_STORAGE_KEY, toJson(merged));
+    const saved = await putCurrentUserStorageItem(BOARD_CAMERA_STORAGE_KEY, toJson(snapshot));
     if (userIdRef.current !== userId) return;
     const document = parseCameraPreferences(saved);
     writtenRef.current = JSON.stringify(document);

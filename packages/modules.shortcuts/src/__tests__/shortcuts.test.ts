@@ -660,12 +660,13 @@ describe('согласованность реестра', () => {
 });
 
 describe('колесо камеры', () => {
-  it('сохраняет переназначенное сочетание при смене режима колеса', () => {
+  it('не даёт переназначить жест колеса и блокирует его для других действий', () => {
     setPlatformForTests('windows');
     const zoom = shortcutActions.find((item) => item.id === 'board.viewport.wheelZoom');
     const pan = shortcutActions.find((item) => item.id === 'board.viewport.wheelPan');
     expect(zoom && pan).toBeTruthy();
     if (!zoom || !pan) return;
+    expect(zoom.customizable).toBe(false);
     const settings = {
       ...defaultShortcutSettings(),
       overrides: [
@@ -678,17 +679,27 @@ describe('колесо камеры', () => {
       ],
     };
     setCameraWheelMode('zoom');
-    expect(resolveShortcut(zoom, settings, 'windows').bindings).toEqual([
-      wheelBinding('vertical', ['Alt']),
-    ]);
-    expect(resolveShortcut(pan, settings, 'windows').bindings).toEqual([
-      wheelBinding('vertical', ['Primary']),
-    ]);
+    expect(resolveShortcut(zoom, settings, 'windows')).toMatchObject({
+      source: 'default',
+      bindings: [wheelBinding('vertical', ['Primary'])],
+    });
+    expect(resolveShortcut(pan, settings, 'windows').bindings).toEqual([]);
     setCameraWheelMode('pan');
     expect(resolveShortcut(zoom, settings, 'windows').bindings).toEqual([
-      wheelBinding('vertical', ['Alt']),
+      wheelBinding('vertical', ['Primary']),
     ]);
-    expect(resolveShortcut(pan, settings, 'windows').bindings).toEqual([]);
+    expect(checkBinding(wheelBinding('vertical'), 'windows')).toMatchObject({
+      restriction: 'blocked',
+      reason: 'navigation',
+    });
+    expect(checkBinding(wheelBinding('vertical', ['Primary']), 'macos').restriction).toBe(
+      'blocked',
+    );
+    expect(checkBinding(wheelBinding('vertical', ['Shift']), 'windows').restriction).toBe(
+      'blocked',
+    );
+    expect(checkBinding(wheelBinding('horizontal'), 'windows').restriction).toBe('blocked');
+    expect(checkBinding(wheelBinding('vertical', ['Alt']), 'windows').restriction).toBeNull();
   });
 
   it('читает колесо из сохранённых настроек и не считает среднюю кнопку запрещённой', () => {

@@ -36,7 +36,7 @@ export const Board = () => {
 
   return (
     <>
-      <SettingsGroup title={t('board.camera')} description={t('board.cameraHint')}>
+      <SettingsGroup title={t('board.pointerDevice')} description={t('board.pointerDeviceShared')}>
         <CameraControls />
       </SettingsGroup>
 
