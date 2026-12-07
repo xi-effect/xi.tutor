@@ -23,6 +23,8 @@
   "free_slot_hours_other": "{{count}} hours",
   "free_slot_minutes_one": "{{count}} minute",
   "free_slot_minutes_other": "{{count}} minutes",
+  "lesson_duration_hours": "{{count}} h",
+  "lesson_duration_minutes": "{{count}} m",
   "overlap_warning": "Lessons overlap",
   "overlap_warning_aria": "Lessons overlap from {{start}} to {{end}}",
   "nearest_lesson": "Upcoming lesson",

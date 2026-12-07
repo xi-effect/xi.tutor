@@ -5,13 +5,15 @@ export function GestureSketch({
   figure,
   effect,
   className = 'h-16 w-24',
+  viewBox = '0 0 96 64',
 }: {
   figure: GuideFigure;
   effect: GuideEffect;
   className?: string;
+  viewBox?: string;
 }) {
   return (
-    <svg viewBox="0 0 96 64" className={`${className} shrink-0`} aria-hidden>
+    <svg viewBox={viewBox} className={`${className} shrink-0`} aria-hidden>
       <rect
         x="58"
         y="8"

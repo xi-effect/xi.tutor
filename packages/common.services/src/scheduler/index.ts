@@ -32,6 +32,7 @@ export {
   normalizeEventInstanceDetailsResponse,
   readInstanceStartsAt,
   readInstanceIsCancelled,
+  type NormalizedEventInstanceDetails,
 } from './model/instanceDetailsParsing';
 
 export {
@@ -54,6 +55,7 @@ export {
   rescheduleSoleEventInstance,
   createClassroomEvent,
   updateClassroomEvent,
+  updateRepeatedEventInstanceMetadata,
   deleteClassroomEvent,
   cancelEventInstance,
   uncancelEventInstance,
@@ -75,6 +77,7 @@ export {
   useCreateLastRepetitionMode,
   useCreateClassroomEvent,
   useUpdateClassroomEvent,
+  useUpdateRepeatedEventInstanceMetadata,
   useDeleteClassroomEvent,
   useCancelEventInstance,
   useUncancelEventInstance,
@@ -90,6 +93,7 @@ export {
   type GetRepeatedEventInstanceDetailsParams,
   type CreateClassroomEventParams,
   type UpdateClassroomEventParams,
+  type UpdateRepeatedEventInstanceMetadataParams,
   type DeleteClassroomEventParams,
   type CancelEventInstanceParams,
   type UncancelEventInstanceParams,

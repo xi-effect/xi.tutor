@@ -81,15 +81,15 @@ describe('shouldRetryCurrentUserQuery', () => {
     expect(shouldRetryCurrentUserQuery(0, { code: 'ERR_CANCELED' })).toBe(false);
   });
 
-  it('ретраит сетевые ошибки до лимита', () => {
+  it('ретраит сетевые ошибки один раз', () => {
     expect(shouldRetryCurrentUserQuery(0, { code: 'ERR_NETWORK' })).toBe(true);
-    expect(shouldRetryCurrentUserQuery(1, { code: 'ECONNABORTED' })).toBe(true);
+    expect(shouldRetryCurrentUserQuery(1, { code: 'ECONNABORTED' })).toBe(false);
     expect(shouldRetryCurrentUserQuery(2, { code: 'ERR_NETWORK' })).toBe(false);
   });
 
-  it('ретраит 5xx до лимита', () => {
+  it('ретраит 5xx один раз', () => {
     expect(shouldRetryCurrentUserQuery(0, httpError(500))).toBe(true);
-    expect(shouldRetryCurrentUserQuery(2, httpError(502))).toBe(false);
+    expect(shouldRetryCurrentUserQuery(1, httpError(502))).toBe(false);
   });
 });
 

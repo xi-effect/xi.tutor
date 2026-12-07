@@ -9,9 +9,9 @@ import {
   getCalendarDayQueryRange,
   lessonStartsOnDay,
   ScheduleDateCarousel,
+  useSaveLessonMetadata,
   useStudentSchedule,
   useTutorSchedule,
-  useUpdateClassroomEvent,
 } from 'modules.calendar';
 import type {
   ChangeLessonFormData,
@@ -45,7 +45,7 @@ export const Lessons = () => {
   const { data: user, isLoading: isUserLoading } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
 
-  const updateEvent = useUpdateClassroomEvent();
+  const saveLessonMetadata = useSaveLessonMetadata();
 
   const handleReschedule = useCallback((lesson: ScheduleLessonRow) => {
     setMoveLesson(lesson);
@@ -54,17 +54,17 @@ export const Lessons = () => {
   const handleSaveLesson = useCallback(
     (lesson: ScheduleLessonRow, data: ChangeLessonFormData) => {
       if (lesson.classroomId == null || lesson.schedulerMeta == null) return;
-      const description = data.description?.trim() ?? '';
-      updateEvent.mutate({
-        classroomId: lesson.classroomId,
-        eventId: lesson.schedulerMeta.eventId,
-        body: {
-          name: data.title.trim(),
-          description: description === '' ? null : description,
+      saveLessonMetadata(
+        {
+          classroomId: lesson.classroomId,
+          eventId: lesson.schedulerMeta.eventId,
+          repetitionModeId: lesson.schedulerMeta.repetitionModeId,
+          instanceIndex: lesson.schedulerMeta.instanceIndex,
         },
-      });
+        data,
+      );
     },
-    [updateEvent],
+    [saveLessonMetadata],
   );
 
   const range = useMemo(

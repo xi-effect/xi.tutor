@@ -159,5 +159,5 @@ export function guideRowEffect(
 }
 
 export function primaryModifierLabel(platform: 'macos' | 'windows' | 'linux' | 'unknown'): string {
-  return platform === 'macos' ? '⌘' : 'Ctrl';
+  return platform === 'macos' ? 'Cmd' : 'Ctrl';
 }

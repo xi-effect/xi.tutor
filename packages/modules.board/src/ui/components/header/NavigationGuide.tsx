@@ -1,28 +1,60 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@xipkg/button';
 import { Modal, ModalBody, ModalContent, ModalTitle } from '@xipkg/modal';
+import { SwitcherAnimate } from '@xipkg/switcher-animate';
 import { cn } from '@xipkg/utils';
-import { ModalCloseIcon, modalContentClass, modalHeaderRowClass, modalTitleClass } from 'common.ui';
+import { ModalCloseIcon, modalContentClass, modalTitleClass, switcherTabClass } from 'common.ui';
 import { detectPlatform } from 'modules.shortcuts';
 import { useTranslation } from 'react-i18next';
 import { resetCameraPreferences } from '../../../camera/runtime';
-import {
-  GUIDE_ROWS,
-  GUIDE_SECTIONS,
-  guideRowEffect,
-  primaryModifierLabel,
-  type GuideEffect,
-  type GuideSection,
-} from '../../../camera/navigationGuide';
-import { POINTER_DEVICE_OPTIONS, usePointerDevice } from '../../../camera/usePointerDevice';
+import type { GuideEffect, GuideFigure } from '../../../camera/navigationGuide';
+import { primaryModifierLabel } from '../../../camera/navigationGuide';
+import type { PointerDevicePreference } from '../../../camera/preferences';
+import { usePointerDevice } from '../../../camera/usePointerDevice';
 import { GestureSketch } from './GestureSketch';
 import { navigationGuideMotionCss } from './navigationGuide.css';
 
-const NavigationSandbox = lazy(() =>
-  import('./NavigationSandbox').then((module) => ({ default: module.NavigationSandbox })),
-);
-
 const PORTAL_Z = 9999;
+
+const CHOICES = ['mouse', 'trackpad', 'auto'] as const satisfies readonly PointerDevicePreference[];
+
+type Highlight = {
+  figure: GuideFigure;
+  effect: GuideEffect;
+  viewBox: string;
+  caption: string;
+};
+
+const MOUSE_DRAG: Highlight = {
+  figure: 'drag-right',
+  effect: 'pan',
+  viewBox: '10 4 32 48',
+  caption: 'navigation.highlight.mouseDrag',
+};
+const MOUSE_WHEEL: Highlight = {
+  figure: 'wheel',
+  effect: 'zoom',
+  viewBox: '10 4 32 48',
+  caption: 'navigation.highlight.mouseWheel',
+};
+const TRACKPAD_MOVE: Highlight = {
+  figure: 'two-finger',
+  effect: 'pan-free',
+  viewBox: '2 8 44 40',
+  caption: 'navigation.highlight.trackpadMove',
+};
+const TRACKPAD_PINCH: Highlight = {
+  figure: 'pinch',
+  effect: 'zoom',
+  viewBox: '0 10 48 32',
+  caption: 'navigation.highlight.trackpadPinch',
+};
+
+const HIGHLIGHTS: Record<PointerDevicePreference, readonly Highlight[]> = {
+  mouse: [MOUSE_DRAG, MOUSE_WHEEL],
+  trackpad: [TRACKPAD_MOVE, TRACKPAD_PINCH],
+  auto: [MOUSE_DRAG, MOUSE_WHEEL, TRACKPAD_MOVE, TRACKPAD_PINCH],
+};
 
 export function NavigationGuide({
   open,
@@ -33,7 +65,6 @@ export function NavigationGuide({
 }) {
   const { t } = useTranslation('board');
   const { preference, setPreference } = usePointerDevice();
-  const [section, setSection] = useState<GuideSection>('mouse');
   const containerRef = useState(() => {
     if (typeof document === 'undefined') return null;
     const el = document.createElement('div');
@@ -50,152 +81,84 @@ export function NavigationGuide({
     };
   }, [containerRef]);
 
-  const platform = detectPlatform();
-  const modifier = primaryModifierLabel(platform);
-  const rows = GUIDE_ROWS.filter((row) => row.section === section);
+  const modifier = primaryModifierLabel(detectPlatform());
+  const highlights = HIGHLIGHTS[preference];
+  const choices = CHOICES.map((device) => ({
+    id: device,
+    label: t(`navigation.choice.${device}`),
+  }));
 
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
       <ModalContent
-        className={cn(modalContentClass, 'max-w-2xl')}
+        className={cn(modalContentClass, 'max-w-[560px]')}
         portalProps={{ container: containerRef ?? undefined }}
         aria-describedby={undefined}
       >
         <style>{navigationGuideMotionCss}</style>
-        <div className={cn(modalHeaderRowClass, 'px-6 pt-6')}>
-          <ModalTitle className={modalTitleClass}>{t('navigation.title')}</ModalTitle>
-          <ModalCloseIcon onClick={() => onOpenChange(false)} />
-        </div>
-        <ModalBody className="flex max-h-[min(760px,calc(100dvh-8rem))] flex-col gap-5 overflow-y-auto px-6 pt-2 pb-6">
-          <div>
-            <div
-              role="radiogroup"
-              aria-label={t('navigation.modeLabel')}
-              className="bg-background-page flex rounded-lg p-0.5"
-            >
-              {POINTER_DEVICE_OPTIONS.map((device) => {
-                const selected = preference === device;
-                return (
-                  <button
-                    key={device}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setPreference(device)}
-                    data-umami-event="board-pointer-device"
-                    data-umami-event-device={device}
-                    className={cn(
-                      'flex-1 rounded-md px-2 py-1.5 text-center text-sm',
-                      selected
-                        ? 'bg-background-surface text-text-primary shadow-sm'
-                        : 'text-text-secondary hover:text-text-primary',
-                    )}
-                  >
-                    {t(`pointerDevice.${device}`)}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-text-secondary mt-2 text-xs leading-4">
-              {t(`pointerDevice.description.${preference}`)}
-            </p>
+        <ModalBody className="relative flex max-h-[min(760px,calc(100dvh-4rem))] flex-col items-center overflow-y-auto px-8 pt-8 pb-8">
+          <div className="absolute top-6 right-6">
+            <ModalCloseIcon onClick={() => onOpenChange(false)} />
           </div>
+          <ModalTitle className={cn(modalTitleClass, 'w-full flex-none text-center')}>
+            {t('navigation.title')}
+          </ModalTitle>
 
-          <div>
-            <div
-              role="tablist"
-              aria-label={t('navigation.sectionsLabel')}
-              className="border-border-default flex gap-4 border-b"
-            >
-              {GUIDE_SECTIONS.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  role="tab"
-                  aria-selected={section === item}
-                  onClick={() => setSection(item)}
-                  className={cn(
-                    '-mb-px border-b py-1.5 text-sm',
-                    section === item
-                      ? 'text-text-primary border-current'
-                      : 'text-text-secondary hover:text-text-primary border-transparent',
-                  )}
-                >
-                  {t(`navigation.sections.${item}`)}
-                </button>
-              ))}
-            </div>
+          <SwitcherAnimate
+            layoutId="board-navigation-mode"
+            tabs={choices}
+            activeTab={preference}
+            onChange={(next) => setPreference(next as PointerDevicePreference)}
+            className="bg-background-subtle mt-6 flex h-10 w-full max-w-md flex-row rounded-lg p-1"
+            tabClassName={cn(switcherTabClass, 'w-full text-sm font-medium')}
+            indicatorClassName="w-full rounded-md bg-action-primary-background-default"
+          />
 
-            <ul className="mt-1 flex flex-col">
-              {rows.map((row) => {
-                const result = guideRowEffect(row, preference);
-                const effect: GuideEffect =
-                  result.kind === 'split'
-                    ? section === 'trackpad'
-                      ? result.trackpad
-                      : result.mouse
-                    : result.effect;
-                return (
-                  <li key={row.id} className="board-nav-card flex items-center gap-3 py-1.5">
-                    <GestureSketch figure={row.figure} effect={effect} className="h-10 w-16" />
-                    <span className="text-text-primary min-w-0 flex-1 text-sm leading-5">
-                      {t(`navigation.rows.${row.id}`, { mod: modifier })}
-                    </span>
-                    <span className="text-text-secondary max-w-[46%] text-right text-xs leading-4">
-                      <GuideEffectText result={result} />
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-          {section === 'touch' ? (
-            <p className="text-text-secondary text-xs leading-5">{t('navigation.penNote')}</p>
-          ) : null}
+          <ul
+            className={cn(
+              'mt-10 grid w-full max-w-md grid-cols-2',
+              highlights.length > 2 ? 'gap-x-4 gap-y-8' : 'gap-8',
+            )}
+          >
+            {highlights.map((item) => (
+              <li key={item.caption} className="board-nav-card flex flex-col items-center gap-3">
+                <GestureSketch
+                  figure={item.figure}
+                  effect={item.effect}
+                  viewBox={item.viewBox}
+                  className="h-16 w-16"
+                />
+                <p className="text-text-primary max-w-[12rem] text-center text-sm leading-5">
+                  {t(item.caption)}
+                </p>
+              </li>
+            ))}
+          </ul>
 
-          {open ? (
-            <Suspense
-              fallback={
-                <p className="text-text-secondary text-sm">{t('navigation.sandbox.loading')}</p>
-              }
-            >
-              <NavigationSandbox />
-            </Suspense>
-          ) : null}
+          <p className="text-text-secondary mt-8 max-w-md text-center text-sm leading-5">
+            {t(`navigation.note.${preference}`, { mod: modifier })}
+          </p>
 
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <Button
-              type="button"
-              variant="none"
-              size="s"
-              className="text-text-secondary h-auto px-0 text-sm underline"
-              onClick={() => resetCameraPreferences()}
-              data-umami-event="board-pointer-device"
-              data-umami-event-device="auto"
-            >
-              {t('navigation.reset')}
-            </Button>
-            <Button type="button" variant="none" size="m" onClick={() => onOpenChange(false)}>
-              {t('navigation.close')}
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="m"
+            className="mt-8 min-w-28"
+            onClick={() => onOpenChange(false)}
+          >
+            {t('navigation.done')}
+          </Button>
+          <button
+            type="button"
+            className="text-text-secondary mt-5 bg-transparent! p-0 text-sm underline shadow-none hover:bg-transparent!"
+            onClick={() => resetCameraPreferences()}
+            data-umami-event="board-pointer-device"
+            data-umami-event-device="auto"
+          >
+            {t('navigation.reset')}
+          </button>
         </ModalBody>
       </ModalContent>
     </Modal>
   );
-}
-
-function GuideEffectText({ result }: { result: ReturnType<typeof guideRowEffect> }) {
-  const { t } = useTranslation('board');
-  if (result.kind === 'split') {
-    return (
-      <>
-        {t('navigation.effect.split', {
-          mouse: t(`navigation.effect.${result.mouse}`),
-          trackpad: t(`navigation.effect.${result.trackpad}`),
-        })}
-      </>
-    );
-  }
-  return <>{t(`navigation.effect.${result.effect}`)}</>;
 }

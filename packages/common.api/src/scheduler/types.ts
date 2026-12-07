@@ -54,6 +54,12 @@ export type UpdateClassroomEventRequestDto = {
   description?: string | null;
 };
 
+/** PUT `.../instances/{instance_index}/meta/`. `null` сбрасывает override к значению события. */
+export type RepeatedEventInstanceMetadataPatchDto = {
+  name_override?: string | null;
+  description_override?: string | null;
+};
+
 /** Тело ручки `POST .../events/{event_id}/cancellations/`. */
 export type CancelRepeatingEventAfterTimestampInputDto = {
   /**
@@ -149,16 +155,34 @@ export type DetailedEventInstanceDto =
   | VirtualRepeatedEventInstanceDetailedDto;
 
 // ---------------------------------------------------------------------------
-// GET event-instances/{id}/ — реальная структура ответа
-// Данные времени вложены в persisted_event_instance, имя занятия — в event.name
+// GET event-instances/{id}/ и GET repetition-modes/.../instances/{index}/
+// Имя серии — event.name / event.description.
+// У repeated_persisted своё имя — persisted_event_instance.name_override
+// (null значит «как у события»). В списке расписания name/description уже
+// подменены override, если он задан.
 // ---------------------------------------------------------------------------
 
-/** Слот времени конкретного экземпляра занятия (sole или persisted_repeated) */
+/** Слот времени конкретного экземпляра занятия (sole) */
 export type EventInstancePersistedSlotDto = {
   id: string;
   cancelled_at: string | null;
   starts_at: string;
   ends_at: string;
+};
+
+/**
+ * Persisted-повтор: overrides поверх virtual_event_instance.
+ * starts_at/ends_at остаются для старого ответа, где время лежало прямо в слоте.
+ */
+export type RepeatedPersistedInstanceSlotDto = {
+  id: string;
+  cancelled_at?: string | null;
+  starts_at?: string;
+  ends_at?: string;
+  starts_at_override?: string | null;
+  ends_at_override?: string | null;
+  name_override?: string | null;
+  description_override?: string | null;
 };
 
 export type SoleEventInstanceDetailsResponseDto = {
@@ -170,8 +194,11 @@ export type SoleEventInstanceDetailsResponseDto = {
 export type PersistedRepeatedEventInstanceDetailsResponseDto = {
   kind: 'repeated_persisted';
   event: SchedulerEventDto;
-  persisted_event_instance: EventInstancePersistedSlotDto;
+  persisted_event_instance: RepeatedPersistedInstanceSlotDto;
+  virtual_event_instance?: VirtualEventInstanceSlotDto;
   repetition_mode?: RepetitionModeDto;
+  repetition_mode_id?: string;
+  instance_index?: number;
 };
 
 /** Слот времени виртуального повторяющегося занятия (новый формат бэкенда). */

@@ -1,4 +1,9 @@
-export { useCurrentUser } from './useCurrentUser';
+export {
+  useCurrentUser,
+  setCurrentUserQueryPaused,
+  cancelInFlightCurrentUser,
+  currentUserQueryKey,
+} from './useCurrentUser';
 export {
   isAuthFailureError,
   isTransientAuthCheckError,

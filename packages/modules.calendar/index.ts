@@ -23,16 +23,14 @@ export {
   useIsMobile,
   useCancelLessonModal,
   useChangeLessonModal,
+  useLessonEditMetadata,
   useLessonInfoModal,
+  useSaveLessonMetadata,
   useScheduleViewMode,
   type ScheduleViewMode,
   SCHEDULE_VIEW_MODE_STORAGE_KEY,
 } from './src/hooks';
 export { COLUMN_MIN_WIDTH, KANBAN_SCROLL_INNER_PADDING_END_PX } from './src/hooks/useKanbanColumns';
-export {
-  DayLessonListMetaProvider,
-  useDayLessonListMeta,
-} from './src/ui/contexts/DayLessonListMetaContext';
 export {
   useSetEvents,
   useSetEventsLoading,
@@ -42,6 +40,11 @@ export {
 } from './src/store/eventsStore';
 export type { UseLessonInfoModalOptions } from './src/hooks/useLessonInfoModal';
 export type { UseChangeLessonModalOptions } from './src/hooks/useChangeLessonModal';
+export type { LessonMetadataSaveTarget } from './src/hooks/useSaveLessonMetadata';
+export type {
+  LessonEditMetadata,
+  UseLessonEditMetadataParams,
+} from './src/hooks/useLessonEditMetadata';
 export { calendarEn, calendarRu } from './src/locales';
 export {
   useLessonClassroomPresentation,
@@ -115,6 +118,7 @@ export {
   useCreateLastRepetitionMode,
   useCreateClassroomEvent,
   useUpdateClassroomEvent,
+  useUpdateRepeatedEventInstanceMetadata,
   useDeleteClassroomEvent,
   useCancelEventInstance,
   useUncancelEventInstance,
@@ -137,6 +141,7 @@ export type {
   UseGlobalScheduleParams,
   CreateClassroomEventParams,
   UpdateClassroomEventParams,
+  UpdateRepeatedEventInstanceMetadataParams,
   DeleteClassroomEventParams,
   CancelEventInstanceParams,
   UncancelEventInstanceParams,

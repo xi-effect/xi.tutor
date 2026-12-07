@@ -240,6 +240,7 @@ export {
   type GetEventInstanceDetailsResponseDto,
   type CreateClassroomEventRequestDto,
   type UpdateClassroomEventRequestDto,
+  type RepeatedEventInstanceMetadataPatchDto,
   type SoleEventInstanceDetailedDto,
   type PersistedRepeatedEventInstanceDetailedDto,
   type VirtualRepeatedEventInstanceDetailedDto,

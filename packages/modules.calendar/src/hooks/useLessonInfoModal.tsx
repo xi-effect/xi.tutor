@@ -17,7 +17,7 @@ import { formatLessonDate } from 'features.lesson.info';
 import type { ICalendarEvent } from '../ui/types';
 import { instantToWallClock } from 'common.utils';
 import { useAppTimeZone } from 'common.ui';
-import { resolveSchedulerStartsAt, timeToString } from '../utils';
+import { resolveSchedulerStartsAt, timeToString, toSeriesRepetition } from '../utils';
 import { useCalendarEvents } from '../store/eventsStore';
 import { useLessonClassroomPresentation } from './useLessonClassroomPresentation';
 import { StartLessonButton } from 'features.lesson.start';
@@ -130,25 +130,29 @@ export const useLessonInfoModal = ({
   const repetitionModeId = resolvedEvent?.scheduler?.repetitionModeId ?? '';
   const repeatedInstanceIndex = resolvedEvent?.scheduler?.instanceIndex;
   const isRepeatedVirtual = resolvedEvent?.scheduler?.instanceKind === 'repeated_virtual';
+  const isRepeatedPersisted = resolvedEvent?.scheduler?.instanceKind === 'repeated_persisted';
   const canFetchRepeatedInstanceDetails =
     classroomId != null &&
     repetitionModeId.length > 0 &&
     typeof repeatedInstanceIndex === 'number' &&
     Number.isInteger(repeatedInstanceIndex) &&
     repeatedInstanceIndex >= 0;
+  const fetchRepeatedDetails =
+    canFetchRepeatedInstanceDetails &&
+    (isRepeatedVirtual || (isRepeatedPersisted && eventInstanceId.length === 0));
 
   const tutorRepeatedInstanceDetailsQuery = useTutorRepeatedEventInstanceDetails({
     classroomId: classroomId ?? 0,
     repetitionModeId,
     instanceIndex: typeof repeatedInstanceIndex === 'number' ? repeatedInstanceIndex : -1,
-    enabled: isTutor && isRepeatedVirtual && canFetchRepeatedInstanceDetails,
+    enabled: isTutor && fetchRepeatedDetails,
   });
 
   const studentRepeatedInstanceDetailsQuery = useStudentRepeatedEventInstanceDetails({
     classroomId: classroomId ?? 0,
     repetitionModeId,
     instanceIndex: typeof repeatedInstanceIndex === 'number' ? repeatedInstanceIndex : -1,
-    enabled: !isTutor && isRepeatedVirtual && canFetchRepeatedInstanceDetails,
+    enabled: !isTutor && fetchRepeatedDetails,
   });
 
   const repeatedInstanceDetailsQuery = isTutor
@@ -162,14 +166,46 @@ export const useLessonInfoModal = ({
     repeatedInstanceDetailsQuery.isPending;
 
   const rawInstanceDetails = isTutor
-    ? isRepeatedVirtual
+    ? fetchRepeatedDetails
       ? tutorRepeatedInstanceDetailsQuery.data
       : tutorInstanceDetailsQuery.data
-    : isRepeatedVirtual
+    : fetchRepeatedDetails
       ? studentRepeatedInstanceDetailsQuery.data
       : studentInstanceDetailsQuery.data;
 
+  const editDetailsQuery = fetchRepeatedDetails
+    ? isTutor
+      ? tutorRepeatedInstanceDetailsQuery
+      : studentRepeatedInstanceDetailsQuery
+    : isTutor
+      ? tutorInstanceDetailsQuery
+      : studentInstanceDetailsQuery;
+  const repeatingLesson = isRepeatedVirtual || isRepeatedPersisted;
+  const canLoadRepeatingDetails = fetchRepeatedDetails || canFetchInstanceDetails;
+  const repeatingMetadataLoading =
+    repeatingLesson && canLoadRepeatingDetails && editDetailsQuery.isPending;
+
   const instanceDetails = normalizeEventInstanceDetailsResponse(rawInstanceDetails);
+  const repeatingMetadataError =
+    repeatingLesson &&
+    !repeatingMetadataLoading &&
+    (!canLoadRepeatingDetails ||
+      editDetailsQuery.isError ||
+      (editDetailsQuery.isSuccess && instanceDetails == null));
+  const seriesRepetition = repeatingLesson
+    ? toSeriesRepetition({
+        kind: instanceDetails?.repetitionKind ?? resolvedEvent?.scheduler?.repetitionKind,
+        weeklyBitmaskUtc:
+          instanceDetails?.weeklyBitmaskUtc ?? resolvedEvent?.scheduler?.weeklyBitmask,
+        startsAt: instanceDetails?.repetitionStartsAt ?? resolvedEvent?.scheduler?.startsAt,
+        seriesStartsAt: instanceDetails?.repetitionStartsAt,
+        durationSeconds: instanceDetails?.repetitionDurationSeconds,
+        activePeriodDays: instanceDetails?.repetitionActivePeriodDays,
+        timeZone,
+        fallbackStartTime: resolvedEvent?.start != null ? timeToString(resolvedEvent.start) : null,
+        fallbackEndTime: resolvedEvent?.end != null ? timeToString(resolvedEvent.end) : null,
+      })
+    : null;
 
   const resolvedScheduleAt = useMemo(() => {
     const raw = instanceDetails?.starts_at;
@@ -266,8 +302,23 @@ export const useLessonInfoModal = ({
                     changeLessonPresentation.avatarUserId ??
                     resolvedEvent.lessonInfo?.teacherId ??
                     0,
-                  defaultTitle: resolvedEvent.title,
-                  defaultDescription: resolvedEvent.lessonInfo?.description ?? '',
+                  repeating: repeatingLesson,
+                  metadataLoading: repeatingMetadataLoading,
+                  metadataError: repeatingMetadataError,
+                  onRetryMetadata: () => {
+                    void editDetailsQuery.refetch();
+                  },
+                  defaultTitle: repeatingLesson
+                    ? (instanceDetails?.seriesName ?? '')
+                    : resolvedEvent.title,
+                  defaultDescription: repeatingLesson
+                    ? (instanceDetails?.seriesDescription ?? '')
+                    : (resolvedEvent.lessonInfo?.description ?? ''),
+                  defaultInstanceTitle: instanceDetails?.nameOverride ?? '',
+                  defaultInstanceDescription: instanceDetails?.descriptionOverride ?? '',
+                  seriesRepetition,
+                  instanceStartsAt: resolvedScheduleAt,
+                  instanceEndsAt: resolvedScheduleEndsAt,
                   onSave: (data) => onSaveLesson?.(resolvedEvent, data),
                 }
               : undefined

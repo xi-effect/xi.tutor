@@ -11,6 +11,7 @@ import {
   type EventInstanceTimeSlotInputDto,
   type GetEventInstanceDetailsResponseDto,
   type RepetitionModeInputDto,
+  type RepeatedEventInstanceMetadataPatchDto,
   type UpdateClassroomEventRequestDto,
 } from 'common.api';
 import { getAxiosInstance } from 'common.config';
@@ -54,6 +55,13 @@ export type UpdateClassroomEventParams = {
   classroomId: number;
   eventId: number;
   body: UpdateClassroomEventRequestDto;
+};
+
+export type UpdateRepeatedEventInstanceMetadataParams = {
+  classroomId: number;
+  repetitionModeId: string;
+  instanceIndex: number;
+  body: RepeatedEventInstanceMetadataPatchDto;
 };
 
 export type DeleteClassroomEventParams = {
@@ -496,8 +504,39 @@ export function useUpdateClassroomEvent() {
   return useMutation<CreateClassroomEventResponseDto, Error, UpdateClassroomEventParams>({
     mutationFn: updateClassroomEvent,
     onSuccess: (_data, { classroomId }) => {
-      invalidateClassroomSchedules(queryClient, classroomId);
-      invalidateGlobalSchedules(queryClient);
+      invalidateAfterRescheduleTimeSlot(queryClient, classroomId);
+    },
+    onError: (err) => {
+      handleError(err, 'scheduler');
+    },
+  });
+}
+
+export async function updateRepeatedEventInstanceMetadata({
+  classroomId,
+  repetitionModeId,
+  instanceIndex,
+  body,
+}: UpdateRepeatedEventInstanceMetadataParams): Promise<void> {
+  const axiosInst = await getAxiosInstance();
+  await axiosInst({
+    method: schedulerApiConfig[SchedulerQueryKey.UpdateRepeatedEventInstanceMetadata].method,
+    url: schedulerApiConfig[SchedulerQueryKey.UpdateRepeatedEventInstanceMetadata].getUrl(
+      classroomId.toString(),
+      repetitionModeId,
+      instanceIndex,
+    ),
+    data: body,
+  });
+}
+
+export function useUpdateRepeatedEventInstanceMetadata() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, UpdateRepeatedEventInstanceMetadataParams>({
+    mutationFn: updateRepeatedEventInstanceMetadata,
+    onSuccess: (_data, { classroomId }) => {
+      invalidateAfterRescheduleTimeSlot(queryClient, classroomId);
     },
     onError: (err) => {
       handleError(err, 'scheduler');

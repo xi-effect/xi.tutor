@@ -1,5 +1,5 @@
 import type { GetEventInstanceDetailsResponseDto } from 'common.api';
-import { extractInstanceSlot } from 'common.services';
+import { extractInstanceSlot, normalizeEventInstanceDetailsResponse } from 'common.services';
 import { getDateLocale } from 'common.ui';
 import { instantToWallClock } from 'common.utils';
 import type { ICalendarEvent, ScheduleItem, ScheduleLessonRow } from 'modules.calendar';
@@ -58,10 +58,8 @@ export const mapScheduleItemsToCalendarEvents = (
 ): ICalendarEvent[] => items.map((item) => mapScheduleItemToCalendarEvent(item, timeZone));
 
 /**
- * Событие для модалки из реального ответа GET event-instances/{id}/.
- *
- * API возвращает вложенную структуру:
- *   { event: { name, id, ... }, kind, persisted_event_instance: { id, starts_at, ... } }
+ * Событие для модалки из GET инстанса.
+ * Название карточки — override, если он задан, иначе event.name.
  */
 export const mapInstanceDetailsToCalendarEvent = (
   details: GetEventInstanceDetailsResponseDto,
@@ -69,6 +67,7 @@ export const mapInstanceDetailsToCalendarEvent = (
 ): ICalendarEvent => {
   const event = details.event;
   const slot = extractInstanceSlot(details);
+  const normalized = normalizeEventInstanceDetailsResponse(details);
 
   if (slot == null || event == null) {
     const fallbackStart = new Date();
@@ -85,14 +84,23 @@ export const mapInstanceDetailsToCalendarEvent = (
 
   let repetitionModeId: string | undefined;
   let instanceIndex: number | null = null;
+  let repetitionKind: 'daily' | 'weekly' | null = details.kind === 'sole' ? null : 'weekly';
 
   if (details.kind === 'repeated_virtual') {
     repetitionModeId = details.repetition_mode_id;
     instanceIndex = details.instance_index;
+    if (details.repetition_mode?.kind != null) repetitionKind = details.repetition_mode.kind;
+  }
+
+  if (details.kind === 'repeated_persisted') {
+    repetitionModeId = details.repetition_mode_id ?? details.repetition_mode?.id;
+    instanceIndex = details.instance_index ?? null;
+    if (details.repetition_mode?.kind != null) repetitionKind = details.repetition_mode.kind;
   }
 
   const { startsAt, endsAt, instanceId, cancelledAt } = slot;
-  const title = event.name ?? '';
+  const title = normalized?.name || event.name || '';
+  const description = normalized?.description ?? event.description ?? undefined;
   const effectiveClassroomId = event.classroom_id ?? classroomId;
 
   return {
@@ -105,7 +113,7 @@ export const mapInstanceDetailsToCalendarEvent = (
     lessonInfo: {
       studentName: title,
       lessonType: 'individual',
-      description: event.description ?? undefined,
+      description: description ?? undefined,
       classroomId: effectiveClassroomId ?? undefined,
     },
     scheduler: {
@@ -113,7 +121,7 @@ export const mapInstanceDetailsToCalendarEvent = (
       startsAt,
       eventInstanceId: instanceId,
       instanceKind: details.kind,
-      repetitionKind: details.kind !== 'sole' ? 'weekly' : null,
+      repetitionKind,
       repetitionModeId,
       instanceIndex: instanceIndex ?? undefined,
       cancelledAt,

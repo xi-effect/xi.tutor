@@ -120,6 +120,23 @@
     "penNote": "Touch ignores the wheel mode: two fingers move the camera, a finger draws.",
     "reset": "Restore defaults",
     "close": "Close",
+    "done": "Done",
+    "choice": {
+      "mouse": "Mouse",
+      "trackpad": "Trackpad",
+      "auto": "Automatic"
+    },
+    "highlight": {
+      "mouseDrag": "Right button and drag move the board",
+      "mouseWheel": "The wheel changes zoom",
+      "trackpadMove": "Two fingers move the board",
+      "trackpadPinch": "A pinch changes zoom"
+    },
+    "note": {
+      "mouse": "Shift and the wheel also change zoom. A right-click without moving opens the menu. Touch ignores this mode: two fingers move the camera, a finger draws.",
+      "trackpad": "A regular mouse in this mode moves the board with the wheel. {{mod}} changes zoom, and Shift pans sideways. Touch stays the same: two fingers move the camera, a finger draws.",
+      "auto": "A wheel notch zooms and two fingers pan. The gesture does not change until it finishes. If a smooth wheel moves the board instead of zooming, choose Mouse."
+    },
     "sections": {
       "mouse": "Mouse",
       "trackpad": "Trackpad",

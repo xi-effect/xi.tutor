@@ -198,20 +198,6 @@ export const CancelLessonModal = ({
               </Button>
             </div>
           )}
-          {isRecurring ? (
-            <div className={modalFooterClass}>
-              <Button
-                variant="none"
-                size="m"
-                className={modalCancelButtonClass}
-                onClick={handleClose}
-                disabled={isPending}
-                data-umami-event="lesson-cancel-dismiss"
-              >
-                {t('close')}
-              </Button>
-            </div>
-          ) : null}
         </div>
       </ModalContent>
     </Modal>
