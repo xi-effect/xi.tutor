@@ -57,7 +57,12 @@ export {
 export { invitationsApiConfig, InvitationsQueryKey } from './src/invitations';
 export { paymentTemplatesApiConfig, PaymentTemplatesQueryKey } from './src/paymentTemplates';
 export { materialsApiConfig, MaterialsQueryKey } from './src/materials';
-export { paymentsApiConfig, PaymentsQueryKey } from './src/payments';
+export {
+  paymentsApiConfig,
+  PaymentsQueryKey,
+  type AllTimeRecipientInvoiceStatistics,
+  type RecipientInvoiceStatusStatistics,
+} from './src/payments';
 export {
   INVOICE_FILTER_MAX_COUNTERPARTIES,
   INVOICE_FILTER_MAX_PAYMENT_TYPES,

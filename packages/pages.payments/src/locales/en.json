@@ -65,13 +65,21 @@
     },
     "attention": {
       "title": "Needs attention",
-      "description": "Invoices you need to confirm come first, then those waiting for the student.",
-      "empty": "No open invoices"
+      "paymentMeaning": "Invoices the student has not paid yet.",
+      "confirmationMeaning": "The student marked the invoice as paid. Confirm that you received the money.",
+      "emptyPaymentTitle": "No invoices awaiting payment",
+      "emptyPaymentDescription": "They show up here after you issue an invoice, until the student pays it.",
+      "emptyConfirmationTitle": "No invoices awaiting confirmation",
+      "emptyConfirmationDescription": "They show up here when a student marks an invoice as paid.",
+      "unknownStudent": "Student"
     },
     "empty": {
       "title": "No analytics yet",
       "description": "Create the first invoice — income, outstanding amounts and trends will appear here."
     },
+    "loadErrorTitle": "Couldn't load analytics",
+    "loadErrorDescription": "Try refreshing the data. If the error persists, check your connection and try again later.",
+    "retry": "Retry",
     "monthsShort": {
       "01": "Jan",
       "02": "Feb",

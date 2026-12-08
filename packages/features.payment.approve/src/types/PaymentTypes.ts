@@ -41,4 +41,5 @@ export type PaymentApproveButtonPropsT = Omit<ApprovePaymentPropsT, 'payment'> &
   type?: InvoiceCardTypeT;
   classroomId?: number;
   total?: string;
+  disabled?: boolean;
 };

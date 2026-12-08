@@ -48,7 +48,7 @@ export const AnalyticsKpiCard = ({
           : 'text-text-secondary';
 
   return (
-    <div className="bg-background-surface flex h-full min-h-[132px] w-full min-w-0 flex-col justify-between rounded-2xl p-5 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.08)]">
+    <div className="bg-background-surface flex h-full min-h-[132px] w-full min-w-0 flex-col justify-between rounded-2xl p-5">
       <div className="flex flex-col gap-1">
         <p className="text-s-base text-text-primary font-medium">{title}</p>
         <p className="text-xs-base text-text-secondary">{hint}</p>

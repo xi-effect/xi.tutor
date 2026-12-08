@@ -1,13 +1,14 @@
+import { useMemo } from 'react';
 import { Button } from '@xipkg/button';
+import { Plus } from '@xipkg/icons';
 import { SwitcherAnimate } from '@xipkg/switcher-animate';
+import { cn } from '@xipkg/utils';
 import {
   pageSwitcherIndicatorClass,
   pageSwitcherTabClass,
   pageSwitcherTrackClass,
 } from 'common.ui';
 import { useCurrentUser } from 'common.services';
-import { Plus } from '@xipkg/icons';
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface HeaderProps {
@@ -53,8 +54,8 @@ export const Header = ({
             tabs={tabs}
             activeTab={activeTab}
             onChange={onTabChange}
-            className={pageSwitcherTrackClass}
-            tabClassName={pageSwitcherTabClass}
+            className={cn(pageSwitcherTrackClass, 'max-w-full')}
+            tabClassName={cn(pageSwitcherTabClass, '!px-2 sm:!px-4')}
             indicatorClassName={pageSwitcherIndicatorClass}
           />
         )}

@@ -1,73 +1,104 @@
-import { StatusBadge } from 'features.invoice.card';
-import { formatMoney } from 'features.charts';
-import { getDateLocale } from 'common.ui';
-import { ArrowRight } from '@xipkg/icons';
+import { useState } from 'react';
+import { SwitcherAnimate } from '@xipkg/switcher-animate';
+import { useMediaQuery } from '@xipkg/utils';
+import { useGetTutorPaymentsList } from 'common.services';
+import type { InvoiceSearchFilters } from 'common.api';
+import type { StudentPaymentT } from 'common.types';
 import { useTranslation } from 'react-i18next';
-import type { AnalyticsAttentionItemT } from './types';
+import { AnalyticsInvoicesTable } from './AnalyticsInvoicesTable';
 
-type AnalyticsAttentionProps = {
-  items: AnalyticsAttentionItemT[];
-  onOpenInvoice: (item: AnalyticsAttentionItemT) => void;
+type AnalyticsListTab = 'payment' | 'confirmation';
+
+const LIST_FILTERS: Record<AnalyticsListTab, InvoiceSearchFilters> = {
+  payment: { statuses: ['wf_sender_confirmation'] },
+  confirmation: { statuses: ['wf_receiver_confirmation'] },
 };
 
-const formatCreatedAt = (iso: string, locale: string) =>
-  new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+const asPayments = (data: unknown): StudentPaymentT[] =>
+  Array.isArray(data) ? (data as StudentPaymentT[]) : [];
 
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
+const attentionSwitcherTrackClass =
+  'bg-background-subtle h-auto w-fit shrink-0 justify-start gap-0.5 rounded-lg p-1';
 
-export const AnalyticsAttention = ({ items, onOpenInvoice }: AnalyticsAttentionProps) => {
+const attentionSwitcherTabClass =
+  'h-auto flex-none rounded-md px-2.5 py-1 text-[13px] leading-5 data-[state=inactive]:text-text-secondary data-[state=inactive]:hover:text-text-secondary data-[state=active]:text-text-primary data-[state=active]:hover:text-text-primary';
+
+const attentionSwitcherIndicatorClass =
+  'rounded-md bg-background-surface shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]';
+
+type AnalyticsAttentionProps = {
+  onViewInvoice: (payment: StudentPaymentT) => void;
+};
+
+export const AnalyticsAttention = ({ onViewInvoice }: AnalyticsAttentionProps) => {
   const { t } = useTranslation('payments');
-  const locale = getDateLocale();
+  const isMobile = useMediaQuery('(max-width: 960px)');
+  const [listTab, setListTab] = useState<AnalyticsListTab>('payment');
+  const payment = useGetTutorPaymentsList({ filters: LIST_FILTERS.payment });
+  const confirmation = useGetTutorPaymentsList({ filters: LIST_FILTERS.confirmation });
+  const activeQuery = listTab === 'payment' ? payment : confirmation;
+  const tabs = [
+    { id: 'payment', label: t('analytics.kpi.awaitingPayment') },
+    { id: 'confirmation', label: t('analytics.kpi.awaitingConfirmation') },
+  ];
 
   return (
-    <section className="bg-background-surface flex w-full flex-col gap-4 rounded-2xl p-5 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.08)]">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-l-base text-text-primary font-medium">
-          {t('analytics.attention.title')}
-        </h2>
-        <p className="text-s-base text-text-secondary">{t('analytics.attention.description')}</p>
+    <section
+      className={
+        isMobile
+          ? 'bg-background-surface flex shrink-0 flex-col gap-4 rounded-2xl p-5'
+          : 'bg-background-surface flex min-h-0 flex-1 flex-col gap-4 rounded-2xl p-5'
+      }
+    >
+      <div className="flex shrink-0 flex-col gap-3">
+        <div className="flex min-h-9 flex-wrap items-center gap-3">
+          <h2 className="text-l-base text-text-primary font-medium">
+            {t('analytics.attention.title')}
+          </h2>
+          <SwitcherAnimate
+            tabs={tabs}
+            activeTab={listTab}
+            onChange={(tabId) => {
+              if (tabId === 'payment' || tabId === 'confirmation') {
+                setListTab(tabId);
+              }
+            }}
+            className={attentionSwitcherTrackClass}
+            tabClassName={attentionSwitcherTabClass}
+            indicatorClassName={attentionSwitcherIndicatorClass}
+          />
+        </div>
+        <p className="text-s-base text-text-secondary">
+          {t(
+            listTab === 'payment'
+              ? 'analytics.attention.paymentMeaning'
+              : 'analytics.attention.confirmationMeaning',
+          )}
+        </p>
       </div>
-
-      {items.length === 0 ? (
-        <p className="text-s-base text-text-secondary">{t('analytics.attention.empty')}</p>
-      ) : (
-        <ul className="flex flex-col gap-1">
-          {items.map((item) => (
-            <li key={item.recipientInvoiceId}>
-              <button
-                type="button"
-                onClick={() => onOpenInvoice(item)}
-                className="hover:bg-background-page flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors"
-              >
-                <div className="bg-status-info-background text-icon-brand flex size-10 shrink-0 items-center justify-center rounded-[10px] text-sm font-medium">
-                  {initials(item.studentName)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-s-base text-text-primary truncate font-medium">
-                    {item.studentName}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <StatusBadge status={item.status} withBg />
-                    <p className="text-xs-base text-text-secondary">
-                      {formatCreatedAt(item.createdAt, locale)}
-                    </p>
-                  </div>
-                </div>
-                <p className="text-s-base text-text-primary shrink-0 font-medium tabular-nums">
-                  {formatMoney(item.total, locale)}
-                </p>
-                <ArrowRight className="fill-icon-secondary size-4 shrink-0" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className={isMobile ? 'flex shrink-0 flex-col' : 'flex min-h-0 flex-1 flex-col'}>
+        <AnalyticsInvoicesTable
+          items={asPayments(activeQuery.data)}
+          isLoading={activeQuery.isLoading}
+          isError={activeQuery.isError}
+          isFetching={activeQuery.isFetching}
+          showApprove={listTab === 'confirmation'}
+          emptyTitle={t(
+            listTab === 'payment'
+              ? 'analytics.attention.emptyPaymentTitle'
+              : 'analytics.attention.emptyConfirmationTitle',
+          )}
+          emptyDescription={t(
+            listTab === 'payment'
+              ? 'analytics.attention.emptyPaymentDescription'
+              : 'analytics.attention.emptyConfirmationDescription',
+          )}
+          onRetry={() => {
+            void activeQuery.refetch();
+          }}
+          onViewInvoice={onViewInvoice}
+        />
+      </div>
     </section>
   );
 };

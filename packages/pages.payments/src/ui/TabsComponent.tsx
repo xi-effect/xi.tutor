@@ -105,7 +105,7 @@ export const TabsComponent = React.memo(
             value="analytics"
             className="flex min-h-0 w-full flex-1 flex-col outline-none data-[state=inactive]:hidden"
           >
-            <AnalyticsTab />
+            <AnalyticsTab onViewInvoice={onViewInvoice} />
           </Tabs.Content>
         )}
 
