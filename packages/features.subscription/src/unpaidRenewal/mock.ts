@@ -14,7 +14,7 @@ import type { UnpaidInvoiceView, UnpaidRenewalMockScenario, UnpaidRenewalNotice 
  * Пока сценарий задан, модалка не ходит в API. Чужой payment_id в сценариях
  * с известным счётом открывает состояние «счёт не найден».
  */
-export const UNPAID_RENEWAL_MOCK_SCENARIO: UnpaidRenewalMockScenario | null = 'insufficient_funds';
+export const UNPAID_RENEWAL_MOCK_SCENARIO: UnpaidRenewalMockScenario | null = null;
 
 export const UNPAID_RENEWAL_MOCK_PAYMENT_ID = 'mock-unpaid-renewal';
 

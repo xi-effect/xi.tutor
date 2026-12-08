@@ -32,7 +32,7 @@
   },
   "unpaidRenewal": {
     "title": "Couldn't renew the subscription",
-    "description": "We couldn't charge your card. Top up its balance or change the payment method.",
+    "description": "We couldn't charge your account. Top up its balance or change the payment method.",
     "details": "Details",
     "pay": "Pay",
     "bindCard": "Link a card"

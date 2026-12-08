@@ -188,7 +188,7 @@
   },
   "unpaidInvoice": {
     "title": "Couldn't renew the subscription",
-    "description": "The subscription could not be renewed automatically. There aren't enough funds on your card. Top up the card or change the payment method to keep using the subscription.",
+    "description": "The subscription could not be renewed automatically. There aren't enough funds in your account. Top it up or change the payment method to keep using the subscription.",
     "descriptionMissingCard": "The subscription could not be renewed automatically because no card is linked. Link a card to keep using the subscription.",
     "descriptionGeneric": "The subscription could not be renewed automatically. Change the payment method or try the payment again to keep using the subscription.",
     "paidTitle": "Invoice already paid",
@@ -235,7 +235,7 @@
       "fraud_suspected": "The payment was blocked by fraud protection",
       "general_decline": "The bank declined the payment without a specific reason",
       "identification_required": "Wallet identification or another payment method is required",
-      "insufficient_funds": "There aren't enough funds on the card",
+      "insufficient_funds": "There aren't enough funds in the account",
       "internal_timeout": "The payment service did not respond in time",
       "invalid_card_number": "The card number is invalid",
       "invalid_csc": "The CVV code is invalid",
