@@ -9,7 +9,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router';
 import { SupportModal } from './SupportModal';
 import { SubscriptionReleaseNoteHost } from './announcements/SubscriptionReleaseNoteHost';
 import { PostLessonFeedbackHost } from './feedback/PostLessonFeedbackHost';
-import { SubscriptionHost } from 'features.subscription';
+import { SubscriptionHost, withoutUnpaidInvoiceSearch } from 'features.subscription';
 import { useMenuStore } from '../store';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { MobileBottomBar } from './MobileBottomBar';
@@ -57,7 +57,11 @@ const NavigationLayout = ({ children }: { children: React.ReactNode }) => {
         : undefined;
 
     if (!isSettingsPath(current.pathname)) {
-      rememberSettingsReturn(current.pathname, current.search);
+      const search =
+        current.search && typeof current.search === 'object'
+          ? withoutUnpaidInvoiceSearch(current.search as Record<string, unknown>)
+          : current.search;
+      rememberSettingsReturn(current.pathname, search);
     }
 
     if (typeof profile !== 'string' || profile.length === 0) return;

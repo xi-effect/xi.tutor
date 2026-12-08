@@ -26,6 +26,7 @@ import { observeSubscriptionLifecycle, toSubscriptionBillingPeriod } from 'commo
 import { subscriptionSettingsSearch } from '../settingsLocation';
 import { SubscriptionDebugPanel } from './SubscriptionDebugPanel';
 import { SubscriptionDialogs } from './SubscriptionDialogs';
+import { UnpaidInvoiceModal } from './UnpaidInvoiceModal';
 
 export const SubscriptionHost = () => {
   const navigate = useNavigate();
@@ -112,6 +113,7 @@ export const SubscriptionHost = () => {
   return (
     <>
       <SubscriptionDialogs />
+      <UnpaidInvoiceModal />
       {isSubscriptionDebugEnabled() ? <SubscriptionDebugPanel /> : null}
     </>
   );

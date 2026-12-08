@@ -143,7 +143,7 @@ export const SubscriptionPaymentResult = () => {
             trackSubscriptionPaymentReturned({
               result,
               targetPlan: 'pro',
-              subscriptionDays: payment.subscription_days,
+              subscriptionDays: payment.subscription_days ?? undefined,
             });
           });
           const previousEndsAt =
@@ -170,11 +170,13 @@ export const SubscriptionPaymentResult = () => {
                 );
               }
               markSubscriptionPeriodExtendedLocally();
-              trackConfirmedSubscriptionActivation({
-                paymentId,
-                plan: subscription.subscription.plan_kind,
-                billingPeriod: billingPeriodFromSubscriptionDays(payment.subscription_days),
-              });
+              if (typeof payment.subscription_days === 'number') {
+                trackConfirmedSubscriptionActivation({
+                  paymentId,
+                  plan: subscription.subscription.plan_kind,
+                  billingPeriod: billingPeriodFromSubscriptionDays(payment.subscription_days),
+                });
+              }
               return;
             }
             await wait(ACTIVATION_CHECK_INTERVAL_MS);
@@ -188,7 +190,7 @@ export const SubscriptionPaymentResult = () => {
             trackSubscriptionPaymentReturned({
               result,
               targetPlan: 'pro',
-              subscriptionDays: payment.subscription_days,
+              subscriptionDays: payment.subscription_days ?? undefined,
             });
           });
           if (!cancelled) setPhase('cancelled');

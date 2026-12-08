@@ -156,6 +156,64 @@ export const buildClassroomRepeatedEventInstanceAction: NotificationActionFn = (
   return `/classrooms/${classroomId}?${q.toString()}`;
 };
 
+const AUTOMATIC_PAYMENT_CANCEL_REASONS: Record<string, string> = {
+  '3d_secure_failed': 'не пройдена проверка 3-D Secure',
+  call_issuer: 'банк отклонил оплату',
+  canceled_by_merchant: 'платёж отменён',
+  card_expired: 'истёк срок действия карты',
+  country_forbidden: 'карта этой страны не принимается',
+  deal_expired: 'истёк срок сделки',
+  expired_on_capture: 'истёк срок списания',
+  expired_on_confirmation: 'истёк срок оплаты',
+  fraud_suspected: 'платёж отклонён службой безопасности',
+  general_decline: 'банк отклонил оплату',
+  identification_required: 'нужна идентификация кошелька или другой способ оплаты',
+  insufficient_funds: 'недостаточно средств на счёте',
+  internal_timeout: 'платёжный сервис не ответил вовремя',
+  invalid_card_number: 'неверный номер карты',
+  invalid_csc: 'неверный код CVV',
+  issuer_unavailable: 'банк, выпустивший карту, недоступен',
+  loan_application_expired: 'истёк срок заявки на кредит или рассрочку',
+  loan_declined: 'банк отклонил заявку на кредит или рассрочку',
+  loan_declined_by_payer: 'пользователь отказался от кредита или рассрочки',
+  payment_method_limit_exceeded: 'исчерпан лимит платежей',
+  payment_method_restricted: 'операции этим способом оплаты запрещены',
+  permission_revoked: 'разрешение на автоплатежи отозвано',
+  unsupported_mobile_operator: 'этот мобильный оператор не поддерживается',
+};
+
+const readPaymentId = (payload: NotificationT['payload']): string => {
+  if (payload == null || typeof payload !== 'object' || !('payment_id' in payload)) return '';
+  return String(payload.payment_id).trim();
+};
+
+const readCancellationReason = (payload: NotificationT['payload']): string => {
+  if (payload == null || typeof payload !== 'object' || !('cancellation_reason' in payload)) {
+    return '';
+  }
+  return String(payload.cancellation_reason).trim();
+};
+
+export const automaticPaymentCanceledTitle = (payload: NotificationT['payload']): string => {
+  const reason = readCancellationReason(payload);
+  const phrase = AUTOMATIC_PAYMENT_CANCEL_REASONS[reason] ?? 'платёж отклонён';
+  return `Не удалось продлить подписку на тариф PRO: ${phrase}`;
+};
+
+const buildAutomaticPaymentCanceledAction: NotificationActionFn = (payload) => {
+  const paymentId = readPaymentId(payload);
+  if (!paymentId) {
+    warnIncompleteNotificationPayload(payload.kind, 'missing payment_id');
+    return null;
+  }
+
+  const query = new URLSearchParams({
+    modal: 'cancelled-automatic-payment',
+    payment_id: paymentId,
+  });
+  return `?${query.toString()}`;
+};
+
 const buildClassroomScheduleFocusAction: NotificationActionFn = (payload) => {
   const classroomId = normalizeNotificationClassroomId(payload);
   const focusedAt = readScheduleFocusIsoFromPayload(payload);
@@ -199,12 +257,12 @@ export const notificationConfigs: Record<string, NotificationConfig> = {
     title: 'Занятие началось',
     description: () => 'Присоединяйтесь к видеозвонку',
     action: (payload) => {
-      const classroomId = payload?.classroom_id;
+      const classroomId = normalizeNotificationClassroomId(payload);
       return classroomId ? `/classrooms/${classroomId}?role=student&goto=call` : null;
     },
     invalidationKeys: [ClassroomsQueryKey.GetClassrooms, StudentQueryKey.Classrooms],
     onNotify: (payload) => {
-      const classroomId = payload?.classroom_id;
+      const classroomId = normalizeNotificationClassroomId(payload);
       if (typeof classroomId === 'number') {
         return [[CallsQueryKey.GetParticipantsStudent, classroomId.toString()]];
       }
@@ -280,7 +338,7 @@ export const notificationConfigs: Record<string, NotificationConfig> = {
     title: 'Вас добавили в группу',
     description: () => 'Открыть группу',
     action: (payload) => {
-      const classroomId = payload.classroom_id;
+      const classroomId = normalizeNotificationClassroomId(payload);
       return classroomId ? `/classrooms/${classroomId}?role=student` : null;
     },
     invalidationKeys: [ClassroomsQueryKey.GetClassrooms, StudentQueryKey.Classrooms],
@@ -317,7 +375,7 @@ export const notificationConfigs: Record<string, NotificationConfig> = {
     title: 'У вас появился новый кабинет',
     description: () => 'Открыть кабинет',
     action: (payload) => {
-      const classroomId = payload.classroom_id;
+      const classroomId = normalizeNotificationClassroomId(payload);
       return classroomId ? `/classrooms/${classroomId}?role=tutor` : null;
     },
     invalidationKeys: [
@@ -332,11 +390,18 @@ export const notificationConfigs: Record<string, NotificationConfig> = {
     title: 'В группе новый ученик',
     description: () => 'Открыть группу',
     action: (payload) => {
-      const classroomId = payload.classroom_id;
+      const classroomId = normalizeNotificationClassroomId(payload);
       return classroomId ? `/classrooms/${classroomId}?role=tutor` : null;
     },
     invalidationKeys: [EnrollmentsQueryKey.GetAllStudents],
   },
+  automatic_payment_canceled_v2: {
+    title: automaticPaymentCanceledTitle,
+    description: () => 'Нажмите, чтобы посмотреть счёт',
+    action: buildAutomaticPaymentCanceledAction,
+    invalidationKeys: [],
+  },
+
   // Кастомное уведомление: без перехода на платформу, по клику открывается модалка
   custom_v1: {
     title: (payload) =>

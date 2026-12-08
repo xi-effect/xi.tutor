@@ -11,11 +11,13 @@ import {
   Task,
 } from '@xipkg/icons';
 import { useCurrentUser } from 'common.services';
+import { useUnpaidRenewalNotice } from 'features.subscription';
 import { useCallStore } from 'modules.calls';
 import { useMenuStore } from '../store';
 import { cn } from '@xipkg/utils';
 import { MaintenanceNotice } from './MaintenanceNotice';
 import { SubscriptionExpiryNotice } from './SubscriptionExpiryNotice';
+import { UnpaidRenewalNotice } from './UnpaidRenewalNotice';
 
 const menuRowClassName = cn(
   'flex h-[48px] w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors',
@@ -33,6 +35,7 @@ export const MobileMenuDrawerContent = ({ onClose }: { onClose: () => void }) =>
   const { close } = useMenuStore();
   const { data: user } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
+  const unpaidRenewal = useUnpaidRenewalNotice();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const search = useSearch({ strict: false });
@@ -114,13 +117,23 @@ export const MobileMenuDrawerContent = ({ onClose }: { onClose: () => void }) =>
         })}
       </div>
 
-      <SubscriptionExpiryNotice
-        collapsedFallback={false}
-        onNavigate={() => {
-          close();
-          onClose();
-        }}
-      />
+      {unpaidRenewal ? (
+        <UnpaidRenewalNotice
+          collapsedFallback={false}
+          onNavigate={() => {
+            close();
+            onClose();
+          }}
+        />
+      ) : (
+        <SubscriptionExpiryNotice
+          collapsedFallback={false}
+          onNavigate={() => {
+            close();
+            onClose();
+          }}
+        />
+      )}
       <MaintenanceNotice collapsedFallback={false} />
 
       <div className="flex items-center justify-between gap-3">

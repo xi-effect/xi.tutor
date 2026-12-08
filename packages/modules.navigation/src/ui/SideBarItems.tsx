@@ -13,6 +13,7 @@ import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-
 import { useTranslation } from 'react-i18next';
 import { LayoutLeft } from '@xipkg/icons';
 import { useCurrentUser } from 'common.services';
+import { useUnpaidRenewalNotice } from 'features.subscription';
 import { useCallStore } from 'modules.calls';
 import { useMenuStore } from '../store';
 import { Notifications } from './Header/Notifications';
@@ -24,9 +25,11 @@ import { pickSettingsSearch } from 'modules.profile/sections';
 import { getTopMenuConfig } from './config/sidebarMenuConfig';
 import { MaintenanceNotice } from './MaintenanceNotice';
 import { SubscriptionExpiryNotice } from './SubscriptionExpiryNotice';
+import { UnpaidRenewalNotice } from './UnpaidRenewalNotice';
 
 export const SideBarItems = () => {
   const { t } = useTranslation('navigation');
+  const unpaidRenewal = useUnpaidRenewalNotice();
   const { close, isDesktopOpen } = useMenuStore();
   const isMobile = useMediaQuery('(max-width: 960px)');
 
@@ -187,7 +190,7 @@ export const SideBarItems = () => {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="bg-background-page gap-2">
-        <SubscriptionExpiryNotice />
+        {unpaidRenewal ? <UnpaidRenewalNotice /> : <SubscriptionExpiryNotice />}
         <MaintenanceNotice />
         {user?.id ? (
           <div className="mt-1 overflow-visible pt-2">

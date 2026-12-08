@@ -199,6 +199,31 @@ describe('getSubscriptionPaymentStatus', () => {
     ).toBe('cancelled');
   });
 
+  it('принимает отменённый платёж без ссылки на оплату и суммы', () => {
+    expect(
+      parseSubscriptionPayment({
+        id: 'pay-1',
+        created_at: '2026-12-01T06:15:00.000Z',
+        completed_at: null,
+        provider_payment_id: null,
+        amount_roubles: null,
+        subscription_days: null,
+        confirmation_url: null,
+        cancellation_reason: 'insufficient_funds',
+        kind: 'subscription',
+      }),
+    ).toEqual({
+      id: 'pay-1',
+      provider_payment_id: null,
+      created_at: '2026-12-01T06:15:00.000Z',
+      amount_roubles: null,
+      subscription_days: null,
+      confirmation_url: null,
+      completed_at: null,
+      cancellation_reason: 'insufficient_funds',
+    });
+  });
+
   it('пустые строки статуса считает отсутствующими', () => {
     expect(
       parseSubscriptionPayment({

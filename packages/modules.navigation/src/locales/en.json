@@ -30,6 +30,13 @@
     "description": "Overnight from 22 to 23 October, 22:00–6:00 MSK, sovlium may be unstable.",
     "dismiss": "Hide notice"
   },
+  "unpaidRenewal": {
+    "title": "Couldn't renew the subscription",
+    "description": "We couldn't charge your card. Top up its balance or change the payment method.",
+    "details": "Details",
+    "pay": "Pay",
+    "bindCard": "Link a card"
+  },
   "subscriptionExpiry": {
     "title": "Subscription ending soon",
     "description": "Paid Pro days last until {{date}}. Auto-renewal is off.",

@@ -33,11 +33,11 @@ export type CreateSubscriptionPaymentBody = {
 
 export type SubscriptionPayment = {
   id: string;
-  provider_payment_id: string;
+  provider_payment_id: string | null;
   created_at: string;
-  amount_roubles: number;
-  subscription_days: number;
-  confirmation_url: string;
+  amount_roubles: number | null;
+  subscription_days: number | null;
+  confirmation_url: string | null;
   completed_at: string | null;
   cancellation_reason: string | null;
 };
@@ -51,13 +51,22 @@ const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
 const nullableString = (value: unknown): string | null => {
-  if (value === null) return null;
+  if (value === null || value === undefined) return null;
   if (typeof value !== 'string') {
     throw new Error('Invalid SubscriptionPayment');
   }
 
   const trimmed = value.trim();
   return trimmed.length === 0 ? null : trimmed;
+};
+
+const nullableNumber = (value: unknown): number | null => {
+  if (value === null || value === undefined) return null;
+  if (!isFiniteNumber(value)) {
+    throw new Error('Invalid SubscriptionPayment');
+  }
+
+  return value;
 };
 
 export const getSubscriptionPaymentStatus = (
@@ -143,26 +152,17 @@ export const parseSubscriptionPayment = (data: unknown): SubscriptionPayment => 
     throw new Error('Invalid SubscriptionPayment');
   }
 
-  if (
-    typeof data.id !== 'string' ||
-    data.id.length === 0 ||
-    typeof data.provider_payment_id !== 'string' ||
-    typeof data.created_at !== 'string' ||
-    typeof data.confirmation_url !== 'string' ||
-    data.confirmation_url.length === 0 ||
-    !isFiniteNumber(data.amount_roubles) ||
-    !isFiniteNumber(data.subscription_days)
-  ) {
+  if (typeof data.id !== 'string' || data.id.length === 0 || typeof data.created_at !== 'string') {
     throw new Error('Invalid SubscriptionPayment');
   }
 
   return {
     id: data.id,
-    provider_payment_id: data.provider_payment_id,
+    provider_payment_id: nullableString(data.provider_payment_id),
     created_at: data.created_at,
-    amount_roubles: data.amount_roubles,
-    subscription_days: data.subscription_days,
-    confirmation_url: data.confirmation_url,
+    amount_roubles: nullableNumber(data.amount_roubles),
+    subscription_days: nullableNumber(data.subscription_days),
+    confirmation_url: nullableString(data.confirmation_url),
     completed_at: nullableString(data.completed_at),
     cancellation_reason: nullableString(data.cancellation_reason),
   };

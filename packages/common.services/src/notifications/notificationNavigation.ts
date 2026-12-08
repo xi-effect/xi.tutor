@@ -23,12 +23,27 @@ function splitPathAndSearch(pathWithOptionalQuery: string): {
 
 function isInAppNotificationPath(pathname: string): boolean {
   return (
-    /^\/classrooms\/\d+\/?$/.test(pathname) || pathname === '/payments' || pathname === '/payments/'
+    pathname === '/' ||
+    /^\/classrooms\/\d+\/?$/.test(pathname) ||
+    pathname === '/payments' ||
+    pathname === '/payments/'
   );
 }
 
 export function parseNotificationUrl(url: string): ParsedNotificationUrl | 'external' | null {
   const trimmed = url.trim();
+
+  if (trimmed.startsWith('?')) {
+    const search: Record<string, string> = {};
+    new URLSearchParams(trimmed.slice(1)).forEach((value, key) => {
+      search[key] = value;
+    });
+    return {
+      to: '.',
+      search: Object.keys(search).length > 0 ? search : undefined,
+    };
+  }
+
   let pathname: string;
   let searchPart: string;
 
@@ -71,11 +86,22 @@ export function parseNotificationUrl(url: string): ParsedNotificationUrl | 'exte
     };
   }
 
+  if (pathname === '/') {
+    return {
+      to: '/',
+      search: Object.keys(search).length > 0 ? search : undefined,
+    };
+  }
+
   return null;
 }
 
 export function buildNotificationHref(parsed: ParsedNotificationUrl): string {
-  const path = parsed.params?.classroomId ? `/classrooms/${parsed.params.classroomId}` : parsed.to;
+  const path = parsed.params?.classroomId
+    ? `/classrooms/${parsed.params.classroomId}`
+    : parsed.to === '.'
+      ? ''
+      : parsed.to;
   const query = parsed.search ? new URLSearchParams(parsed.search).toString() : '';
   return query ? `${path}?${query}` : path;
 }
