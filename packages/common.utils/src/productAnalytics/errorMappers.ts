@@ -1,6 +1,7 @@
 import type {
   CallFailureReason,
   EmailConfirmationFailureReason,
+  InviteAcceptFailureReason,
   InviteFailureReason,
   LessonCreateFailureReason,
   PermissionFailureReason,
@@ -51,20 +52,12 @@ export function mapSignupError(error: unknown): SignupFailureReason {
   const status = err.response?.status;
   const detail = getDetailString(error).toLowerCase();
 
-  if (detail.includes('username already')) {
-    return 'username_exists';
-  }
-
   if (
     detail.includes('email already') ||
-    (detail.includes('email') && detail.includes('already'))
+    (detail.includes('email') && detail.includes('already')) ||
+    detail.includes('already in use')
   ) {
     return 'email_exists';
-  }
-
-  // Fallback для старых формулировок backend
-  if (detail.includes('already in use')) {
-    return detail.includes('username') ? 'username_exists' : 'email_exists';
   }
 
   if (status === 429) return 'rate_limited';
@@ -115,7 +108,7 @@ function asFieldError(value: unknown): FieldErrorLike | undefined {
 }
 
 const SIGNUP_FIELD_TO_ANALYTICS: Record<string, SignupValidationFailedField> = {
-  username: 'username',
+  display_name: 'display_name',
   email: 'email',
   password: 'password',
   consent: 'terms',
@@ -141,7 +134,7 @@ export function mapSignupValidationErrors(fieldErrors: Partial<Record<string, un
   const fieldError = field ? asFieldError(fieldErrors[field]) : undefined;
   const errorType = fieldError?.type ?? '';
 
-  if (field === 'username') {
+  if (field === 'display_name') {
     return { failed_fields: uniqueFailedFields, reason: 'required_field', field: 'name' };
   }
 
@@ -183,10 +176,55 @@ export function mapInviteError(error: unknown): InviteFailureReason {
   const status = asErrorLike(error).response?.status;
   const detail = getDetailString(error).toLowerCase();
 
-  if (status === 429 || detail.includes('limit')) return 'limit_reached';
+  if (status === 429 || detail.includes('limit') || detail.includes('quantity exceeded')) {
+    return 'limit_reached';
+  }
   if (status === 400 || status === 422) return 'invalid_data';
   if (status && status >= 500) return 'server_error';
   if (!status) return 'network_error';
+  return 'unknown';
+}
+
+/**
+ * Маппинг ошибок принятия приглашения в стабильные enum без raw backend message.
+ * Контракт classroom-service:
+ * - 404 `Invitation not found`
+ * - 409 `Already joined` — пара tutor↔student уже связана (не факт принятия именно этого invite)
+ * - 409 `Target is the source` — self-invite
+ * Срока действия у приглашений нет.
+ */
+export function mapInviteAcceptError(error: unknown): InviteAcceptFailureReason {
+  const err = asErrorLike(error);
+  const status = err.response?.status;
+  const detail = getDetailString(error).toLowerCase();
+  const message = (err.message ?? '').toLowerCase();
+
+  if (
+    err.code === 'ECONNABORTED' ||
+    err.code === 'ERR_NETWORK' ||
+    err.message === 'Network Error'
+  ) {
+    return 'network_error';
+  }
+  if (!status) return 'network_error';
+  if (status === 401) return 'authentication_required';
+  if (status === 404) return 'invite_not_found';
+  if (status === 409) {
+    if (detail.includes('target is the source') || message.includes('target is the source')) {
+      return 'self_invite';
+    }
+    if (
+      detail.includes('already joined') ||
+      detail.includes('connect') ||
+      detail.includes('enrolled') ||
+      detail.includes('already a student')
+    ) {
+      return 'already_connected';
+    }
+    return 'already_connected';
+  }
+  if (detail.includes('not found')) return 'invite_not_found';
+  if (status >= 500) return 'server_error';
   return 'unknown';
 }
 

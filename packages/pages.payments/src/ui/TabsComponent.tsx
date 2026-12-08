@@ -1,5 +1,5 @@
 import { Tabs } from '@xipkg/tabs';
-import React, { useMemo, useRef, useEffect } from 'react';
+import React, { useMemo, useRef, useEffect, useState } from 'react';
 import { VirtualizedPaymentsTable } from './VirtualizedPaymentsTable';
 import { useScreenSize } from 'common.utils';
 import { createPaymentColumns, useInfiniteQuery } from 'features.table';
@@ -8,6 +8,13 @@ import { TemplatesGrid } from './Templates';
 import { AnalyticsTab } from './Analytics';
 import { useCurrentUser } from 'common.services';
 import { PaymentApprovalFunctionT, RolePaymentT } from 'common.types';
+import { PaymentsFilters } from './filters/PaymentsFilters';
+import {
+  emptyPaymentsFilters,
+  hasPaymentsFilters,
+  toInvoiceSearchFilters,
+  type PaymentsFiltersState,
+} from './filters/paymentsFilterState';
 
 interface TabsComponentProps extends PaymentApprovalFunctionT {
   onViewInvoice: (payment: RolePaymentT<UserRoleT>) => void;
@@ -24,10 +31,16 @@ export const TabsComponent = React.memo(
     const isTutor = user?.default_layout === 'tutor';
     const currentUserRole = isTutor ? 'tutor' : 'student';
     const prevIsTutorRef = useRef(isTutor);
+    const [filters, setFilters] = useState<PaymentsFiltersState>(emptyPaymentsFilters);
+    const invoiceFilters = useMemo(() => toInvoiceSearchFilters(filters), [filters]);
+    const filtersActive = hasPaymentsFilters(filters);
 
     const { items, isLoading, isFetchingNextPage, isError } = useInfiniteQuery(
       parentRef,
       currentUserRole,
+      undefined,
+      true,
+      invoiceFilters,
     );
 
     const defaultColumns = useMemo(
@@ -53,12 +66,26 @@ export const TabsComponent = React.memo(
         onTabChange('invoices');
       }
 
+      if (prevIsTutor !== currentIsTutor) {
+        setFilters((current) =>
+          current.counterpartyIds.length > 0 ? { ...current, counterpartyIds: [] } : current,
+        );
+      }
+
       prevIsTutorRef.current = currentIsTutor;
     }, [isTutor, activeTab, onTabChange]);
 
     return (
-      <Tabs.Root className="w-full" value={activeTab} onValueChange={onTabChange}>
-        <Tabs.Content value="invoices">
+      <Tabs.Root
+        className="flex h-full min-h-0 w-full flex-col"
+        value={activeTab}
+        onValueChange={onTabChange}
+      >
+        <Tabs.Content
+          value="invoices"
+          className="flex min-h-0 flex-1 flex-col gap-4 outline-none data-[state=inactive]:hidden"
+        >
+          <PaymentsFilters isTutor={Boolean(isTutor)} value={filters} onChange={setFilters} />
           <VirtualizedPaymentsTable
             data={items}
             columns={defaultColumns}
@@ -68,17 +95,25 @@ export const TabsComponent = React.memo(
             isError={isError}
             currentUserRole={currentUserRole}
             onViewInvoice={onViewInvoice}
+            filtersActive={filtersActive}
+            onResetFilters={() => setFilters(emptyPaymentsFilters())}
           />
         </Tabs.Content>
 
         {isTutor && (
-          <Tabs.Content className="w-full" value="analytics">
+          <Tabs.Content
+            value="analytics"
+            className="flex min-h-0 w-full flex-1 flex-col outline-none data-[state=inactive]:hidden"
+          >
             <AnalyticsTab />
           </Tabs.Content>
         )}
 
         {isTutor && (
-          <Tabs.Content value="templates">
+          <Tabs.Content
+            value="templates"
+            className="flex min-h-0 flex-1 flex-col outline-none data-[state=inactive]:hidden"
+          >
             <TemplatesGrid />
           </Tabs.Content>
         )}

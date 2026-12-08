@@ -3,6 +3,7 @@ import { Button } from '@xipkg/button';
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -10,16 +11,18 @@ import {
   useForm,
 } from '@xipkg/form';
 import { Input } from '@xipkg/input';
+import { Modal, ModalContent, ModalTitle } from '@xipkg/modal';
+import { useUpdateGroupClassroom, useUpdateIndividualClassroom } from 'common.services';
 import {
-  Modal,
-  ModalBody,
-  ModalCloseButton,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  ModalTitle,
-} from '@xipkg/modal';
-import { useUpdateGroupClassroom } from 'common.services';
+  ModalCloseIcon,
+  modalBodyClass,
+  modalCancelButtonClass,
+  modalConfirmButtonClass,
+  modalContentClass,
+  modalFooterClass,
+  modalHeaderRowClass,
+  modalTitleClass,
+} from 'common.ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { FormData, useFormSchema } from '../model';
@@ -28,14 +31,17 @@ import { type ModalEditClassroomPropsT } from '../types';
 export const ModalEditClassroomName = ({
   open,
   name,
+  kind,
   classroomId,
   onClose,
 }: ModalEditClassroomPropsT) => {
   const { t } = useTranslation('classroomRename');
   const initialValues = { name: name ?? '' };
 
-  // Mutations
-  const { updateGroupClassroom, isUpdating } = useUpdateGroupClassroom();
+  const { updateGroupClassroom, isUpdating: isUpdatingGroup } = useUpdateGroupClassroom();
+  const { updateIndividualClassroom, isUpdating: isUpdatingIndividual } =
+    useUpdateIndividualClassroom();
+  const isUpdating = isUpdatingGroup || isUpdatingIndividual;
 
   const formSchema = useFormSchema();
   const form = useForm<z.input<typeof formSchema>>({
@@ -53,19 +59,32 @@ export const ModalEditClassroomName = ({
   const onSubmit = (formValues: FormData) => {
     if (!classroomId) return;
 
+    const onSuccess = () => {
+      reset(initialValues);
+      onClose();
+    };
+
+    if (kind === 'individual') {
+      updateIndividualClassroom(
+        {
+          classroomId,
+          data: {
+            name_override: formValues.name.trim(),
+          },
+        },
+        { onSuccess },
+      );
+      return;
+    }
+
     updateGroupClassroom(
       {
         classroomId,
         data: {
-          name: formValues.name,
+          name: formValues.name.trim(),
         },
       },
-      {
-        onSuccess: () => {
-          reset(initialValues);
-          onClose();
-        },
-      },
+      { onSuccess },
     );
   };
 
@@ -78,51 +97,44 @@ export const ModalEditClassroomName = ({
 
   return (
     <Modal open={open} onOpenChange={handleOpenChange}>
-      <ModalContent className="max-w-150" aria-describedby={undefined}>
-        <ModalHeader>
-          <ModalCloseButton />
-          <ModalTitle className="text-text-primary max-w-[calc(100%-48px)]">
-            {t('title')}
-          </ModalTitle>
-        </ModalHeader>
-
+      <ModalContent className={modalContentClass} aria-describedby={undefined}>
         <Form {...form}>
-          <form onSubmit={handleSubmit(onSubmit)}>
-            <ModalBody className="px-4 py-2">
-              <FormField
-                control={control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel htmlFor="name">{t('fields.name')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        error={!!errors?.name}
-                        disabled={isUpdating}
-                        autoComplete="off"
-                        type="text"
-                        id="name"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </ModalBody>
+          <form className={modalBodyClass} onSubmit={handleSubmit(onSubmit)}>
+            <div className={modalHeaderRowClass}>
+              <ModalTitle className={modalTitleClass}>{t(`title.${kind}`)}</ModalTitle>
+              <ModalCloseIcon onClick={onClose} disabled={isUpdating} />
+            </div>
 
-            <ModalFooter className="flex flex-row items-center gap-2">
+            <FormField
+              control={control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel htmlFor="name">{t(`fields.name.${kind}`)}</FormLabel>
+                  <FormControl>
+                    <Input
+                      className="mt-1"
+                      error={!!errors?.name}
+                      disabled={isUpdating}
+                      autoComplete="off"
+                      type="text"
+                      id="name"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription className="text-text-secondary pt-1 text-xs">
+                    {t(`hint.${kind}`)}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className={modalFooterClass}>
               <Button
-                className="gap-2"
-                type="submit"
-                data-umami-event="classroom-rename-save"
-                data-umami-event-type={name}
-                disabled={isUpdating}
-              >
-                {t('actions.save')}
-              </Button>
-              <Button
-                variant="ghost"
+                variant="none"
+                size="m"
+                className={modalCancelButtonClass}
                 type="button"
                 data-umami-event="classroom-rename-cancel"
                 disabled={isUpdating}
@@ -130,7 +142,18 @@ export const ModalEditClassroomName = ({
               >
                 {t('actions.cancel')}
               </Button>
-            </ModalFooter>
+              <Button
+                variant="primary"
+                size="m"
+                className={modalConfirmButtonClass}
+                type="submit"
+                data-umami-event="classroom-rename-save"
+                data-umami-event-type={name}
+                disabled={isUpdating}
+              >
+                {t('actions.save')}
+              </Button>
+            </div>
           </form>
         </Form>
       </ModalContent>

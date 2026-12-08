@@ -13,19 +13,28 @@ import {
   getBoardBackgroundTypeLabel,
   normalizeBoardBackgroundType,
 } from '../../../config';
+import { PointerDeviceOption } from '../../../camera/PointerDeviceField';
+import { POINTER_DEVICE_OPTIONS, usePointerDevice } from '../../../camera/usePointerDevice';
 import type { InputMode } from '../../../store/useDrawStore';
 import type { BoardBackgroundState } from '../../../utils/boardBackground';
 import type { BoardBackgroundColorId } from '../../../config';
-
-const BOARD_ELEMENTS_LIMIT = 4000;
+import type { InputSettingsHelpTopic } from './InputSettingsHelpModal';
 
 type SettingsView =
-  'root' | 'inputMode' | 'backgroundType' | 'backgroundColor' | 'lock' | 'unlock' | 'eraser';
+  | 'root'
+  | 'pointerDevice'
+  | 'inputMode'
+  | 'backgroundType'
+  | 'backgroundColor'
+  | 'lock'
+  | 'unlock'
+  | 'eraser';
 
 type SettingsMobileDrawerProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   elementsCount: number;
+  elementsLimit: number;
   progressPercent: number;
   isWarningZone: boolean;
   isLimitReached: boolean;
@@ -37,6 +46,7 @@ type SettingsMobileDrawerProps = {
   onClear: () => void;
   onToggleReadonly: () => void;
   isReadonly: boolean;
+  canToggleReadonly?: boolean;
   isTutor: boolean;
   showImportOption: boolean;
   hasEditor: boolean;
@@ -51,12 +61,14 @@ type SettingsMobileDrawerProps = {
   onToggleEraserCategory: (key: string) => void;
   onToggleAllEraser: () => void;
   allEraserChecked: boolean;
+  onOpenSettingsHelp: (topic: InputSettingsHelpTopic) => void;
 };
 
 export const SettingsMobileDrawer = ({
   open,
   onOpenChange,
   elementsCount,
+  elementsLimit,
   progressPercent,
   isWarningZone,
   isLimitReached,
@@ -68,6 +80,7 @@ export const SettingsMobileDrawer = ({
   onClear,
   onToggleReadonly,
   isReadonly,
+  canToggleReadonly = true,
   isTutor,
   showImportOption,
   hasEditor,
@@ -82,8 +95,14 @@ export const SettingsMobileDrawer = ({
   onToggleEraserCategory,
   onToggleAllEraser,
   allEraserChecked,
+  onOpenSettingsHelp,
 }: SettingsMobileDrawerProps) => {
   const { t } = useTranslation('board');
+  const {
+    preference: pointerDevice,
+    detected,
+    setPreference: setPointerDevice,
+  } = usePointerDevice();
   const [view, setView] = useState<SettingsView>('root');
 
   useEffect(() => {
@@ -92,6 +111,7 @@ export const SettingsMobileDrawer = ({
 
   const titleByView: Record<SettingsView, string> = {
     root: t('settings.menuTitle'),
+    pointerDevice: t('settings.pointerDevice'),
     inputMode: t('settings.inputMode'),
     backgroundType: t('settings.backgroundType'),
     backgroundColor: t('settings.backgroundColor'),
@@ -121,7 +141,7 @@ export const SettingsMobileDrawer = ({
                   isLimitReached && 'text-text-danger',
                 )}
               >
-                {elementsCount} / {BOARD_ELEMENTS_LIMIT}
+                {elementsCount} / {elementsLimit}
               </span>
             </div>
             <div className="bg-background-subtle h-2 w-full overflow-hidden rounded-full">
@@ -145,6 +165,13 @@ export const SettingsMobileDrawer = ({
           <button type="button" className={boardDrawerRowClass} onClick={onToggleComments}>
             <span>{commentsVisible ? t('settings.hideComments') : t('settings.showComments')}</span>
           </button>
+          {hasEditor && (
+            <SubRow
+              label={t('settings.pointerDevice')}
+              value={t(`pointerDevice.${pointerDevice}`)}
+              onClick={() => setView('pointerDevice')}
+            />
+          )}
           {hasEditor && (
             <SubRow label={t('settings.inputMode')} onClick={() => setView('inputMode')} />
           )}
@@ -191,10 +218,8 @@ export const SettingsMobileDrawer = ({
           {isTutor && !isReadonly && (
             <SubRow label={t('settings.unlockElements')} onClick={() => setView('unlock')} />
           )}
-          {isTutor && !isReadonly && (
-            <SubRow label={t('settings.eraser')} onClick={() => setView('eraser')} />
-          )}
-          {isTutor && (
+          {!isReadonly && <SubRow label={t('settings.eraser')} onClick={() => setView('eraser')} />}
+          {isTutor && canToggleReadonly && (
             <button
               type="button"
               className={boardDrawerRowClass}
@@ -206,6 +231,37 @@ export const SettingsMobileDrawer = ({
               <span>{isReadonly ? t('settings.resumeBoard') : t('settings.pauseBoard')}</span>
             </button>
           )}
+        </div>
+      )}
+
+      {view === 'pointerDevice' && (
+        <div className="flex flex-col">
+          {POINTER_DEVICE_OPTIONS.map((device) => (
+            <button
+              key={device}
+              type="button"
+              className={cn(boardDrawerRowClass, 'h-auto justify-start gap-3')}
+              onClick={() => {
+                setPointerDevice(device);
+                setView('root');
+              }}
+            >
+              <PointerDeviceOption
+                device={device}
+                selected={pointerDevice === device}
+                detected={detected}
+                iconClassName="text-icon-primary size-6"
+              />
+            </button>
+          ))}
+          <button
+            type="button"
+            className="text-text-link py-3 text-center text-sm underline"
+            onClick={() => onOpenSettingsHelp('pointerDevice')}
+            data-umami-event="board-navigation-guide"
+          >
+            {t('navigation.title')}
+          </button>
         </div>
       )}
 
@@ -222,6 +278,13 @@ export const SettingsMobileDrawer = ({
               }}
             />
           ))}
+          <button
+            type="button"
+            className="text-text-link py-1 text-center text-sm underline"
+            onClick={() => onOpenSettingsHelp('inputMode')}
+          >
+            {t('settings.learnMore')}
+          </button>
         </div>
       )}
 

@@ -2,6 +2,12 @@ import type { TFunction } from 'i18next';
 import * as z from 'zod';
 import { durationBetweenMinutes, MAX_LESSON_DURATION_MINUTES } from '../utils';
 
+const startOfCalendarDay = (date: Date): number => {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+
 export const createFormSchema = (t: TFunction) => {
   const timeValidation = z.string().refine((time) => {
     if (time === '') return true;
@@ -11,7 +17,7 @@ export const createFormSchema = (t: TFunction) => {
 
   return z
     .object({
-      title: z.string().min(1, t('validation.titleRequired')),
+      title: z.string().trim().min(1, t('validation.titleRequired')),
       description: z.string().max(4000).optional().default(''),
       studentId: z.string().min(1, t('validation.studentRequired')),
       startTime: timeValidation,
@@ -19,6 +25,8 @@ export const createFormSchema = (t: TFunction) => {
       startDate: z.date({ error: t('validation.dateRequired') }),
       repeatMode: z.enum(['none', 'weekly', 'custom']).default('none'),
       repeatDays: z.array(z.number().min(0).max(6)).default([]), // 0 = Пн, 1 = Вт, ... 6 = Вс
+      repeatEnds: z.enum(['never', 'date']).default('never'),
+      repeatUntil: z.date().nullable().default(null),
     })
     .superRefine((data, ctx) => {
       if (data.startTime === '') {
@@ -57,6 +65,18 @@ export const createFormSchema = (t: TFunction) => {
           code: z.ZodIssueCode.custom,
           message: t('validation.repeatDaysRequired'),
           path: ['repeatDays'],
+        });
+      }
+
+      if (
+        data.repeatMode !== 'none' &&
+        data.repeatUntil != null &&
+        startOfCalendarDay(data.repeatUntil) < startOfCalendarDay(data.startDate)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: t('validation.repeatUntilBeforeStart'),
+          path: ['repeatUntil'],
         });
       }
     });

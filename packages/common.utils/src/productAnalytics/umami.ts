@@ -1,6 +1,8 @@
 import { getActivationFlowId } from './activationFlowId';
+import { getCampaignEventProps } from './campaignAttribution';
 import type { ProductAnalyticsEventMap, TrackableEventName } from './eventMap';
-import { FORBIDDEN_ANALYTICS_FIELDS } from './forbiddenFields';
+import { ANALYTICS_ALLOWED_FREE_TEXT_FIELDS, FORBIDDEN_ANALYTICS_FIELDS } from './forbiddenFields';
+import { prepareFeedbackComment } from './feedbackComment';
 import type { UmamiEventPayload } from './types';
 
 const EVENT_VERSION = 1;
@@ -23,8 +25,17 @@ function isProductAnalyticsEnabled(): boolean {
   }
 }
 
+function isForbiddenField(eventName: string | undefined, key: string): boolean {
+  if (!FORBIDDEN_ANALYTICS_FIELDS.has(key)) return false;
+  if (!eventName) return true;
+  if (ANALYTICS_ALLOWED_FREE_TEXT_FIELDS[eventName]?.has(key)) return false;
+  // Роль выбирается после signup identify. user_id нужен, чтобы не терять attribution.
+  return !(eventName === 'onboarding_role_selected' && key === 'user_id');
+}
+
 function sanitizeUmamiPayload(
   payload?: UmamiEventPayload,
+  eventName?: string,
 ): Record<string, string | number | boolean> | undefined {
   if (!payload) return undefined;
 
@@ -32,9 +43,20 @@ function sanitizeUmamiPayload(
 
   for (const [key, value] of Object.entries(payload)) {
     if (value === null || value === undefined) continue;
-    if (FORBIDDEN_ANALYTICS_FIELDS.has(key)) continue;
+    if (isForbiddenField(eventName, key)) continue;
 
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      if (
+        key === 'comment' &&
+        typeof value === 'string' &&
+        eventName &&
+        ANALYTICS_ALLOWED_FREE_TEXT_FIELDS[eventName]?.has('comment')
+      ) {
+        const comment = prepareFeedbackComment(value);
+        if (comment) result[key] = comment;
+        continue;
+      }
+
       result[key] = value;
       continue;
     }
@@ -56,14 +78,19 @@ function sanitizeUmamiPayload(
 
 function withCommonProperties(
   payload?: UmamiEventPayload,
+  eventName?: string,
 ): Record<string, string | number | boolean> | undefined {
   const activationFlowId = getActivationFlowId();
 
-  return sanitizeUmamiPayload({
-    event_version: EVENT_VERSION,
-    ...(activationFlowId ? { activation_flow_id: activationFlowId } : {}),
-    ...payload,
-  });
+  return sanitizeUmamiPayload(
+    {
+      event_version: EVENT_VERSION,
+      ...(activationFlowId ? { activation_flow_id: activationFlowId } : {}),
+      ...getCampaignEventProps(),
+      ...payload,
+    },
+    eventName,
+  );
 }
 
 /**
@@ -88,7 +115,7 @@ export function trackProductEvent(eventName: string, payload?: UmamiEventPayload
   if (!umami || typeof umami.track !== 'function') return;
 
   try {
-    umami.track(eventName, withCommonProperties(payload));
+    umami.track(eventName, withCommonProperties(payload, eventName));
   } catch {
     // Аналитика не должна ломать пользовательский сценарий.
   }

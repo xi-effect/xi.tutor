@@ -1,12 +1,22 @@
 import * as React from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getAxiosInstance } from 'common.config';
-import { userApiConfig, UserQueryKey } from 'common.api';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LoadingScreen } from 'common.ui';
-import { useSignup, useSignout, useNetworkAuthIntegration } from 'common.services';
+import {
+  useSignup,
+  useSignout,
+  useNetworkAuthIntegration,
+  useCurrentUser,
+  isAuthFailureError,
+  resolveAuthState,
+  useSessionRestoreNetworkToast,
+  setCurrentUserQueryPaused,
+  cancelInFlightCurrentUser,
+} from 'common.services';
 import {
   PRODUCT_ANALYTICS_EVENTS,
+  completeActivationFlow,
   getProductAnalyticsRole,
+  setActivationAnalyticsUser,
   trackOnce,
   trackProductEvent,
   trackUmamiSession,
@@ -21,43 +31,45 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const hasEverBeenUnauthenticated = React.useRef(false);
   const { handleAuthError } = useNetworkAuthIntegration();
 
+  const {
+    data: user,
+    isSuccess,
+    error,
+    failureReason,
+    isFetching,
+    failureCount,
+    refetch,
+  } = useCurrentUser(isAuthenticated === false);
+
   if (!queryClient) {
     throw new Error('No QueryClient set, use QueryClientProvider to set one');
   }
 
-  const {
-    data: user,
+  const authError = error ?? failureReason;
+
+  const resolvedAuth = resolveAuthState({
+    isAuthenticated,
     isSuccess,
-    isError,
-    error,
-    refetch,
-  } = useQuery({
-    queryKey: [UserQueryKey.Home],
-    queryFn: async () => {
-      const axiosInst = await getAxiosInstance();
-      const res = await axiosInst.get(userApiConfig[UserQueryKey.Home].getUrl());
-      return res.data;
-    },
-    retry: false,
+    user,
+    isFetching,
+    error: authError,
   });
 
-  // Только 401 считаем «пользователь не залогинен» для блокировки session_init identify (signin/signup делают свой).
-  // Сетевая/5xx не должны навсегда блокировать identify при следующей успешной загрузке.
-  const isUnauthorized =
-    isError &&
-    error &&
-    typeof error === 'object' &&
-    'response' in error &&
-    (error as { response?: { status?: number } }).response?.status === 401;
+  useSessionRestoreNetworkToast({
+    isSessionUnresolved: resolvedAuth === null,
+    failureCount,
+    error: authError,
+  });
 
   React.useEffect(() => {
-    if (isUnauthorized) {
+    if (resolvedAuth !== false) return;
+    if (isAuthFailureError(authError)) {
       hasEverBeenUnauthenticated.current = true;
+      // 401 уже ответил: дальше home не нужен, пока человек сам не войдёт.
+      setCurrentUserQueryPaused(true);
     }
-    if (isError) {
-      setIsAuthenticated(false);
-    }
-  }, [isError, isUnauthorized]);
+    setIsAuthenticated(false);
+  }, [resolvedAuth, authError]);
 
   React.useEffect(() => {
     if (!isSuccess || !user || hasTrackedSessionInit) return;
@@ -78,32 +90,31 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, [isSuccess, user, hasTrackedSessionInit]);
 
-  const login = async () => {
+  const loadCurrentUser = async () => {
+    // Снимаем паузу и обрываем проверку, ушедшую ещё без куки.
+    // Иначе refetch дожидается старого 401 или стартует рядом со вторым home.
+    setCurrentUserQueryPaused(false);
     setIsAuthenticated(true);
-    await refetch();
+    cancelInFlightCurrentUser(queryClient);
+    const result = await refetch();
+    return result.data;
   };
+
+  const login = () => loadCurrentUser();
 
   const { signout: signoutService } = useSignout();
 
-  const logoutMutation = useMutation({
-    mutationFn: async () => {
-      return await signoutService.mutateAsync();
-    },
+  const logout = async () => {
+    hasEverBeenUnauthenticated.current = true;
+    setActivationAnalyticsUser(null);
+    setCurrentUserQueryPaused(true);
+    cancelInFlightCurrentUser(queryClient);
+    setIsAuthenticated(false);
 
-    onSuccess: () => {
-      setIsAuthenticated(false);
-      queryClient.clear();
-    },
-
-    onError: (error) => {
+    void signoutService.mutateAsync().catch((error) => {
       console.error('Ошибка при выходе из системы:', error);
       handleAuthError(error);
-      throw error;
-    },
-  });
-
-  const logout = () => {
-    logoutMutation.mutate();
+    });
   };
 
   const { signup: signupService } = useSignup();
@@ -111,14 +122,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const singupMutation = useMutation({
     mutationFn: async (userData: SignupData) => {
       const result = await signupService(userData);
-      setIsAuthenticated(true);
-      const refetched = await refetch();
+      const signedUpUser = await loadCurrentUser();
       // Идентифицируем до того, как форма сделает navigate — чтобы properties записались в текущую сессию
-      if (refetched.data) {
-        await trackUmamiSession(refetched.data, 'signup');
+      if (signedUpUser) {
+        // Привязка до identify, чтобы signup-события этой попытки не уехали на чужой flow.
+        completeActivationFlow(signedUpUser.id);
+        await trackUmamiSession(signedUpUser, 'signup');
 
         // Один раз на пользователя (клиентский once + localStorage; backend-флага пока нет)
-        const storageKey = `auth_first_authenticated_session:${refetched.data.id}`;
+        const storageKey = `auth_first_authenticated_session:${signedUpUser.id}`;
         let alreadySent = false;
         try {
           alreadySent = localStorage.getItem(storageKey) === '1';
@@ -127,10 +139,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
 
         if (!alreadySent) {
-          const role = getProductAnalyticsRole(refetched.data.default_layout);
+          const role = getProductAnalyticsRole(signedUpUser.default_layout);
+          const userRole = role === 'tutor' || role === 'student' ? role : 'unknown';
           trackOnce(storageKey, () => {
             trackProductEvent(PRODUCT_ANALYTICS_EVENTS.AUTH_FIRST_AUTHENTICATED_SESSION, {
-              user_role: role === 'student' ? 'student' : 'tutor',
+              user_role: userRole,
               source: 'signup',
             });
           });
@@ -152,12 +165,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const signup = singupMutation;
 
-  if (isAuthenticated === null) {
+  if (resolvedAuth === null) {
     return <LoadingScreen />;
   }
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, login, logout, signup }}>
+    <AuthContext.Provider value={{ isAuthenticated: resolvedAuth, login, logout, signup }}>
       {children}
     </AuthContext.Provider>
   );

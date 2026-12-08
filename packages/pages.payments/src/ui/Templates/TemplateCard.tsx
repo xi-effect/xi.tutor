@@ -1,18 +1,23 @@
 import { useState } from 'react';
 import { Button } from '@xipkg/button';
-import { MoreVert, Payments } from '@xipkg/icons';
+import { Edit, MoreVert, Payments, Trash } from '@xipkg/icons';
 import { TemplateT } from 'common.types';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@xipkg/dropdown';
 import {
   ConfirmDialog,
   cardMenuButtonClass,
+  cardMenuDeleteItemClass,
   cardMenuIconClass,
+  cardMenuItemClass,
   cardMenuPositionClass,
+  cardMenuSeparatorClass,
+  cardMenuSurfaceClass,
   getDateLocale,
 } from 'common.ui';
 import { useTranslation } from 'react-i18next';
@@ -53,7 +58,7 @@ export const TemplateCard = ({
     <>
       <div
         onClick={handleEditTemplate}
-        className="group bg-background-surface relative flex h-40 w-full cursor-pointer flex-col justify-between rounded-2xl p-5 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.08)] transition-shadow duration-200 ease-linear hover:shadow-[0px_4px_12px_0px_rgba(0,0,0,0.1)]"
+        className="group bg-background-surface relative flex h-40 w-full cursor-pointer flex-col justify-between rounded-2xl p-5"
         data-umami-event="payment-template-card-open"
       >
         <div className="flex w-full items-start">
@@ -79,19 +84,21 @@ export const TemplateCard = ({
             <DropdownMenuContent
               side="bottom"
               align="end"
-              className="border-border-default bg-background-surface border p-1"
+              className={cardMenuSurfaceClass}
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
+              onCloseAutoFocus={(event) => event.preventDefault()}
             >
-              <DropdownMenuItem
-                className="text-text-primary hover:text-text-primary focus:text-text-primary"
-                onClick={handleEditTemplate}
-              >
+              <DropdownMenuItem className={cardMenuItemClass} onClick={handleEditTemplate}>
+                <Edit />
                 {t('templateCard.edit')}
               </DropdownMenuItem>
+              <DropdownMenuSeparator className={cardMenuSeparatorClass} />
               <DropdownMenuItem
-                className="text-text-primary hover:text-text-primary focus:text-text-primary"
+                error
+                className={cardMenuDeleteItemClass}
                 onClick={handleDeleteClick}
               >
+                <Trash />
                 {t('templateCard.delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>

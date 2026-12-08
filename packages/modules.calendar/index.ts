@@ -5,7 +5,9 @@ export {
   CalendarWeekNav,
   ScheduleDateCarousel,
   DayLessonRow,
+  DayLessonFeed,
   DayLessonsPanel,
+  ScheduleFreeSlot,
   NearestLessonCard,
   ScheduleKanban,
   ScheduleMobileView,
@@ -21,16 +23,14 @@ export {
   useIsMobile,
   useCancelLessonModal,
   useChangeLessonModal,
+  useLessonEditMetadata,
   useLessonInfoModal,
+  useSaveLessonMetadata,
   useScheduleViewMode,
   type ScheduleViewMode,
   SCHEDULE_VIEW_MODE_STORAGE_KEY,
 } from './src/hooks';
 export { COLUMN_MIN_WIDTH, KANBAN_SCROLL_INNER_PADDING_END_PX } from './src/hooks/useKanbanColumns';
-export {
-  DayLessonListMetaProvider,
-  useDayLessonListMeta,
-} from './src/ui/contexts/DayLessonListMetaContext';
 export {
   useSetEvents,
   useSetEventsLoading,
@@ -40,6 +40,11 @@ export {
 } from './src/store/eventsStore';
 export type { UseLessonInfoModalOptions } from './src/hooks/useLessonInfoModal';
 export type { UseChangeLessonModalOptions } from './src/hooks/useChangeLessonModal';
+export type { LessonMetadataSaveTarget } from './src/hooks/useSaveLessonMetadata';
+export type {
+  LessonEditMetadata,
+  UseLessonEditMetadataParams,
+} from './src/hooks/useLessonEditMetadata';
 export { calendarEn, calendarRu } from './src/locales';
 export {
   useLessonClassroomPresentation,
@@ -47,7 +52,7 @@ export {
 } from './src/hooks/useLessonClassroomPresentation';
 export { getScheduleLessonEndAt } from './src/utils/getScheduleLessonEndAt';
 export { getScheduleLessonStartAt } from './src/utils/getScheduleLessonStartAt';
-export { getCalendarDayQueryRange } from './src/utils/getCalendarDayQueryRange';
+export { getCalendarDayQueryRange, lessonStartsOnDay } from './src/utils/getCalendarDayQueryRange';
 export { mapScheduleItemToLessonRow } from './src/utils/mapScheduleItemToLessonRow';
 export { getScheduleItemRowKey } from './src/utils/getScheduleItemRowKey';
 export {
@@ -57,8 +62,19 @@ export {
   weekdaysToBitmask,
 } from './src/utils/bitmaskTimezone';
 export { toLocalISOString } from './src/utils/dateTimezone';
+export {
+  FULL_WEEK_BITMASK,
+  getActivePeriodDays,
+  getRepeatUntil,
+  buildRepetitionModeInput,
+} from './src/utils/repetitionModePayload';
 export { resolveSchedulerStartsAt } from './src/utils/resolveSchedulerStartsAt';
 export { findNearestLessonIndex } from './src/utils/findNearestLessonIndex';
+export {
+  interleaveWithFreeTimeGaps,
+  interleaveLessonRowsWithFreeTimeGaps,
+} from './src/utils/interleaveWithFreeTimeGaps';
+export type { TimedFeedItem } from './src/utils/interleaveWithFreeTimeGaps';
 export { useScheduleLessonRowsForDay } from './src/hooks/useScheduleLessonRowsForDay';
 export {
   mapScheduleItemToCalendarEvent,
@@ -102,6 +118,7 @@ export {
   useCreateLastRepetitionMode,
   useCreateClassroomEvent,
   useUpdateClassroomEvent,
+  useUpdateRepeatedEventInstanceMetadata,
   useDeleteClassroomEvent,
   useCancelEventInstance,
   useUncancelEventInstance,
@@ -124,6 +141,7 @@ export type {
   UseGlobalScheduleParams,
   CreateClassroomEventParams,
   UpdateClassroomEventParams,
+  UpdateRepeatedEventInstanceMetadataParams,
   DeleteClassroomEventParams,
   CancelEventInstanceParams,
   UncancelEventInstanceParams,

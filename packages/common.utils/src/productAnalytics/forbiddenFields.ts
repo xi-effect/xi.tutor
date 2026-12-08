@@ -1,3 +1,8 @@
+/** Свободный текст разрешён только в явно указанных событиях. */
+export const ANALYTICS_ALLOWED_FREE_TEXT_FIELDS: Record<string, ReadonlySet<string>> = {
+  feedback_submitted: new Set(['comment']),
+};
+
 /** Поля, которые нельзя передавать в Umami. */
 export const FORBIDDEN_ANALYTICS_FIELDS = new Set([
   'email',
@@ -21,6 +26,11 @@ export const FORBIDDEN_ANALYTICS_FIELDS = new Set([
   'stack_trace',
   'description',
   'comment',
+  'raw_text',
+  'query',
+  'search',
+  'search_query',
+  'statement',
   'title',
   'name',
   'classroom_name',
@@ -28,4 +38,19 @@ export const FORBIDDEN_ANALYTICS_FIELDS = new Set([
   'board_content',
   'chat_content',
   'user_id',
+  'tutor_id',
+  'classroom_id',
+  'student_id',
+  'filename',
+  'file_name',
+  'size_bytes',
+  'file_size',
+  'exact_size',
+  'promo_code',
+  'promocode',
+  'confirmation_url',
+  'provider_payment_id',
+  'payment_token',
+  'card_number',
+  'cancellation_reason',
 ]);

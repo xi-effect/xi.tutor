@@ -1,6 +1,19 @@
-import { useInfiniteQuery as useTanStackInfiniteQuery } from '@tanstack/react-query';
-import { UserRoleT, classroomPaymentsApiConfig, paymentsApiConfig } from 'common.api';
-import { getAxiosInstance } from 'common.config';
+import {
+  useInfiniteQuery as useTanStackInfiniteQuery,
+  type InfiniteData,
+} from '@tanstack/react-query';
+import {
+  INVOICES_SEARCH_DEFAULT_LIMIT,
+  UserRoleT,
+  buildInvoiceSearchRequest,
+  classroomPaymentsApiConfig,
+  getNextRecipientInvoicesCursor,
+  paymentsApiConfig,
+  serializeInvoiceFilters,
+  type InvoiceSearchFilters,
+  type RecipientInvoiceCursor,
+} from 'common.api';
+import { getAxiosInstance, QUERY_FRESHNESS_MS } from 'common.config';
 import { getRolePaymentsQueryKey } from 'common.services';
 import { RolePaymentT } from 'features.table';
 import React, { RefObject } from 'react';
@@ -9,12 +22,22 @@ export const useInfiniteQuery = (
   parentRef: RefObject<HTMLDivElement | null>,
   role: UserRoleT,
   classroomId?: string,
+  enabled = true,
+  filters?: InvoiceSearchFilters,
 ) => {
   const queryKey = getRolePaymentsQueryKey(role);
+  const filterKey = serializeInvoiceFilters(role, filters);
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error } =
-    useTanStackInfiniteQuery<RolePaymentT<UserRoleT>[], unknown>({
-      queryKey: [queryKey, role, classroomId || 'all'],
+    useTanStackInfiniteQuery<
+      RolePaymentT<UserRoleT>[],
+      Error,
+      InfiniteData<RolePaymentT<UserRoleT>[], RecipientInvoiceCursor | undefined>,
+      readonly unknown[],
+      RecipientInvoiceCursor | undefined
+    >({
+      queryKey: [queryKey, role, classroomId || 'all', filterKey],
+      enabled,
       queryFn: async ({ pageParam }) => {
         const axiosInst = await getAxiosInstance();
         const url = classroomId
@@ -27,27 +50,21 @@ export const useInfiniteQuery = (
           headers: {
             'Content-Type': 'application/json',
           },
-          data: {
-            cursor: pageParam ?? null,
-            limit: 15,
-          },
+          data: buildInvoiceSearchRequest(
+            role,
+            pageParam ?? null,
+            INVOICES_SEARCH_DEFAULT_LIMIT,
+            filters,
+          ),
         });
 
         return response.data;
       },
-      initialPageParam: undefined as string | undefined,
-      getNextPageParam: (lastPage) => {
-        if (!lastPage || lastPage.length === 0) {
-          return undefined;
-        }
-        const lastItem = lastPage[lastPage.length - 1];
-        return {
-          created_at: lastItem.created_at,
-          recipient_invoice_id: lastItem.id,
-        };
-      },
-      staleTime: 5 * 60 * 1000, // 5 минут
-      gcTime: 10 * 60 * 1000, // 10 минут
+      initialPageParam: undefined,
+      getNextPageParam: (lastPage) =>
+        getNextRecipientInvoicesCursor(lastPage, INVOICES_SEARCH_DEFAULT_LIMIT),
+      staleTime: QUERY_FRESHNESS_MS,
+      gcTime: QUERY_FRESHNESS_MS,
     });
 
   // Обработчик скролла для автоматической загрузки следующей страницы
@@ -59,7 +76,7 @@ export const useInfiniteQuery = (
       const { scrollTop, scrollHeight, clientHeight } = el;
       const distanceToBottom = scrollHeight - scrollTop - clientHeight;
 
-      if (distanceToBottom < 100 && !isFetchingNextPage) {
+      if (distanceToBottom < 100 && hasNextPage && !isFetchingNextPage) {
         fetchNextPage();
       }
     };

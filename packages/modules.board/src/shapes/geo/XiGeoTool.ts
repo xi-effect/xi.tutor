@@ -10,6 +10,8 @@ import {
   VecLike,
 } from '@ibodr/draw';
 import { BorderColorStyle } from '../shapeStyles';
+import { draggedBox, REGULAR_HEXAGON_ASPECT } from './draggedBox';
+import { getGeoDrawIntent } from './geoDrawIntent';
 
 /** Порог «клик без протягивания» — ниже считаем, что пользователь не задавал размер. */
 const CLICK_DRAG_THRESHOLD = 4;
@@ -18,9 +20,11 @@ const CLICK_DRAG_THRESHOLD = 4;
 const MIN_DRAG_SIZE = 1;
 
 const DEFAULT_CLICK_SIZE = { w: 100, h: 100 };
+const LOCK_ASPECT_META_KEY = 'lockAspect';
 
 export class XiGeoTool extends StateNode {
   static override id = 'xi-geo';
+  static override isLockable = true;
 
   private currentShapeId: DrShapeId | null = null;
   private startPoint: VecLike | null = null;
@@ -44,6 +48,7 @@ export class XiGeoTool extends StateNode {
       type: 'xi-geo',
       x: this.startPoint.x,
       y: this.startPoint.y,
+      meta: getGeoDrawIntent().lockAspect ? { [LOCK_ASPECT_META_KEY]: true } : {},
       props: {
         w: 0,
         h: 0,
@@ -60,20 +65,16 @@ export class XiGeoTool extends StateNode {
     if (!this.currentShapeId || !this.startPoint) return;
 
     const currentPoint = this.editor.inputs.getCurrentPagePoint();
-    const width = Math.abs(currentPoint.x - this.startPoint.x);
-    const height = Math.abs(currentPoint.y - this.startPoint.y);
-
-    const x = Math.min(currentPoint.x, this.startPoint.x);
-    const y = Math.min(currentPoint.y, this.startPoint.y);
+    const box = draggedBox(this.startPoint, currentPoint, this.lockedAspectRatio() ?? false);
 
     this.editor.updateShape({
       id: this.currentShapeId,
       type: 'xi-geo',
-      x,
-      y,
+      x: box.x,
+      y: box.y,
       props: {
-        w: width,
-        h: height,
+        w: box.w,
+        h: box.h,
       },
     });
   }
@@ -84,8 +85,9 @@ export class XiGeoTool extends StateNode {
     const currentPoint = this.editor.inputs.getCurrentPagePoint();
     const dragW = Math.abs(currentPoint.x - this.startPoint.x);
     const dragH = Math.abs(currentPoint.y - this.startPoint.y);
+    const shapeId = this.currentShapeId;
 
-    const shape = this.editor.getShape(this.currentShapeId);
+    const shape = this.editor.getShape(shapeId);
     if (!shape || !this.editor.isShapeOfType(shape, 'xi-geo')) {
       this.currentShapeId = null;
       this.startPoint = null;
@@ -94,35 +96,65 @@ export class XiGeoTool extends StateNode {
 
     const def = getGeoTypeDefinition(shape.props.geo);
     const defaultSize = def?.defaultSize ?? DEFAULT_CLICK_SIZE;
-
     const isClick = dragW < CLICK_DRAG_THRESHOLD && dragH < CLICK_DRAG_THRESHOLD;
+    const ratio = this.lockedAspectRatio();
 
-    const w = isClick ? defaultSize.w : Math.max(MIN_DRAG_SIZE, dragW);
-    const h = isClick ? defaultSize.h : Math.max(MIN_DRAG_SIZE, dragH);
+    const box = isClick
+      ? this.clickedBox(defaultSize, ratio)
+      : draggedBox(this.startPoint, currentPoint, ratio ?? false);
 
-    const x = isClick ? this.startPoint.x - w / 2 : Math.min(currentPoint.x, this.startPoint.x);
-    const y = isClick ? this.startPoint.y - h / 2 : Math.min(currentPoint.y, this.startPoint.y);
+    const w = isClick ? box.w : Math.max(MIN_DRAG_SIZE, box.w);
+    const h = isClick ? box.h : Math.max(MIN_DRAG_SIZE, box.h);
 
     this.editor.updateShape({
-      id: this.currentShapeId,
+      id: shapeId,
       type: 'xi-geo',
-      x,
-      y,
+      x: box.x,
+      y: box.y,
       props: { w, h },
     });
 
-    this.editor.setCurrentTool('select');
-    this.editor.setSelectedShapes([this.currentShapeId]);
-
     this.currentShapeId = null;
     this.startPoint = null;
+    this.editor.setSelectedShapes([shapeId]);
+    this.editor.setCurrentTool('select');
   }
 
   override onCancel() {
+    const hasPendingGesture = Boolean(this.currentShapeId);
     if (this.currentShapeId) {
       this.editor.deleteShape(this.currentShapeId);
     }
     this.currentShapeId = null;
     this.startPoint = null;
+    if (!hasPendingGesture) this.editor.setCurrentTool('select');
+  }
+
+  /**
+   * null — свободные пропорции, 1 — квадрат и окружность,
+   * для шестиугольника с Shift — отношение правильной фигуры.
+   */
+  private lockedAspectRatio(): number | null {
+    if (!getGeoDrawIntent().lockAspect && !this.editor.inputs.getShiftKey()) return null;
+
+    const shape = this.currentShapeId ? this.editor.getShape(this.currentShapeId) : null;
+    const geo =
+      shape && this.editor.isShapeOfType(shape, 'xi-geo')
+        ? shape.props.geo
+        : this.editor.getStyleForNextShape(GeoShapeGeoStyle);
+
+    return geo === 'hexagon' ? REGULAR_HEXAGON_ASPECT : 1;
+  }
+
+  private clickedBox(defaultSize: { w: number; h: number }, ratio: number | null) {
+    const w = ratio == null ? defaultSize.w : Math.max(defaultSize.w, defaultSize.h) * ratio;
+    const h = ratio == null ? defaultSize.h : Math.max(defaultSize.w, defaultSize.h);
+
+    return {
+      w,
+      h,
+      x: this.startPoint!.x - w / 2,
+      y: this.startPoint!.y - h / 2,
+    };
   }
 }

@@ -1,15 +1,21 @@
 import { useCallback } from 'react';
-import { track, useEditor } from '@ibodr/draw';
+import { track, useEditor, useValue } from '@ibodr/draw';
 import { Button } from '@xipkg/button';
 import { Trash, Copy, Locked, Unlocked } from '@xipkg/icons';
+import { boardSelectionToolbarButtonClass, boardSelectionToolbarIconClass } from '../../boardTheme';
 import { MoreActionsMenu } from './MoreActionsMenu';
 import { ColorPicker } from './ColorPicker';
 import { useYjsContext } from '../../../providers/YjsProvider';
 import { isMac } from '../../../utils';
 import { BorderPicker } from '../../../shapes/geo';
 import { CoordinateAxesSettingsPicker } from '../../../shapes/coordinate-axes';
+import { MathFigureSettingsPicker } from '../../../shapes/math-figure';
 import { TextEditorToolbar } from '../../../shapes/text';
+import { FlipCardImageButton } from '../../../shapes/flipCard';
+import { VisualizeSelectionButton } from './VisualizeMenu';
 import { useTranslation } from 'react-i18next';
+import { LineStylePicker } from '../popups/Arrows/LineStylePicker';
+import { applyArrowLineStyle, isLineStyleId, isPlainArrowLine } from '../popups/Arrows/lineStyle';
 
 const modKey = isMac ? '⌘' : 'Ctrl';
 const shapesWithRichTextSet = new Set(['note', 'text', 'arrow', 'xi-geo']);
@@ -19,20 +25,51 @@ export const SelectionMenu = track(function SelectionMenu() {
   const editor = useEditor();
   const { isReadonly } = useYjsContext();
 
-  const selectedShapes = editor.getSelectedShapes();
+  const selectedShapes = useValue('selection-menu-shapes', () => editor.getSelectedShapes(), [
+    editor,
+  ]);
   const isLocked = selectedShapes.every((shape) => shape.isLocked);
   const isFrame = selectedShapes.length === 1 && selectedShapes[0].type === 'frame';
-  const isGeo = selectedShapes.some((shape) => shape.type === 'xi-geo');
+  const isGeo = selectedShapes.some(
+    (shape) => shape.type === 'xi-geo' || shape.type === 'xi-polygon',
+  );
   const isRichText = selectedShapes.some((shape) => shapesWithRichTextSet.has(shape.type));
   const isCoordinateAxes =
     selectedShapes.length === 1 && selectedShapes[0].type === 'coordinate-axes';
+  const isFlipCard = selectedShapes.length === 1 && selectedShapes[0].type === 'flip-card';
+  const isMathFigure = selectedShapes.length === 1 && selectedShapes[0].type === 'math-figure';
+  const isArrowSelection =
+    selectedShapes.length > 0 && selectedShapes.every((shape) => shape.type === 'arrow');
+  const arrowShapes = isArrowSelection ? selectedShapes : [];
+  const arrowDashValues = arrowShapes.map((shape) => String(shape.props.dash));
+  const sharedArrowDash =
+    arrowDashValues.length > 0 && arrowDashValues.every((dash) => dash === arrowDashValues[0])
+      ? arrowDashValues[0]
+      : null;
+  const allowDoubleLine =
+    arrowShapes.length > 0 &&
+    arrowShapes.every((shape) =>
+      isPlainArrowLine(
+        shape.props as { arrowheadStart: string; arrowheadEnd: string; dash: string },
+      ),
+    );
 
   // --- Данные / вычисления (без ранних return) ---
-  const selectedIds = editor.getSelectedShapeIds();
-  const isSelect = editor.isIn('select');
-  const isBrushing = editor.isIn('select.brushing');
-  const isEditingShape = editor.isIn('select.editing_shape');
-  const screenBounds = editor.getSelectionRotatedScreenBounds();
+  const selectedIds = useValue('selection-menu-ids', () => editor.getSelectedShapeIds(), [editor]);
+  const isSelect = useValue('selection-menu-select', () => editor.isIn('select'), [editor]);
+  const isBrushing = useValue('selection-menu-brushing', () => editor.isIn('select.brushing'), [
+    editor,
+  ]);
+  const isEditingShape = useValue(
+    'selection-menu-editing',
+    () => editor.isIn('select.editing_shape'),
+    [editor],
+  );
+  const screenBounds = useValue(
+    'selection-menu-bounds',
+    () => editor.getSelectionRotatedScreenBounds(),
+    [editor],
+  );
 
   // --- Обработчики (хуки всегда вызываются) ---
   const handleDuplicate = useCallback(() => {
@@ -64,7 +101,7 @@ export const SelectionMenu = track(function SelectionMenu() {
 
   return (
     <div
-      className="border-border-default bg-background-surface pointer-events-auto absolute z-30 flex gap-2 rounded-xl border p-1 shadow-md"
+      className="border-border-default bg-background-surface pointer-events-auto absolute z-30 flex items-center gap-0.5 rounded-xl border p-1 shadow-md"
       style={{
         left: centerX,
         top: topY,
@@ -81,13 +118,13 @@ export const SelectionMenu = track(function SelectionMenu() {
           <Button
             variant="none"
             size="s"
-            className="hover:bg-status-info-background p-1"
+            className={boardSelectionToolbarButtonClass}
             onClick={() => {
               editor.toggleLock(selectedIds);
             }}
             title={t('toolbar.unlock', { modKey })}
           >
-            <Unlocked />
+            <Unlocked className={boardSelectionToolbarIconClass} />
           </Button>
           <MoreActionsMenu />
         </>
@@ -96,36 +133,48 @@ export const SelectionMenu = track(function SelectionMenu() {
           <Button
             variant="none"
             size="s"
-            className="hover:bg-status-info-background p-1"
+            className={boardSelectionToolbarButtonClass}
             onClick={handleDuplicate}
             title={t('toolbar.duplicate')}
           >
-            <Copy />
+            <Copy className={boardSelectionToolbarIconClass} />
           </Button>
           <Button
             variant="none"
             size="s"
-            className="hover:bg-status-info-background p-1"
+            className={boardSelectionToolbarButtonClass}
             onClick={handleDelete}
             title={t('toolbar.delete')}
           >
-            <Trash />
+            <Trash className={boardSelectionToolbarIconClass} />
           </Button>
           <Button
             variant="none"
             size="s"
-            className="hover:bg-status-info-background p-1"
+            className={boardSelectionToolbarButtonClass}
             onClick={() => {
               editor.toggleLock(selectedIds);
             }}
             title={t('toolbar.lock', { modKey })}
           >
-            <Locked />
+            <Locked className={boardSelectionToolbarIconClass} />
           </Button>
+          {isArrowSelection && (
+            <LineStylePicker
+              value={sharedArrowDash && isLineStyleId(sharedArrowDash) ? sharedArrowDash : null}
+              allowDouble={allowDoubleLine}
+              allowWavy={allowDoubleLine}
+              onChange={(style) => applyArrowLineStyle(editor, style)}
+            />
+          )}
           {isGeo && <BorderPicker />}
           {isCoordinateAxes && <CoordinateAxesSettingsPicker />}
+          {isMathFigure && <MathFigureSettingsPicker />}
           <ColorPicker />
           {isRichText && <TextEditorToolbar editor={editor} />}
+          {isRichText && <VisualizeSelectionButton />}
+          {isFlipCard && <FlipCardImageButton />}
+
           <MoreActionsMenu />
         </>
       )}

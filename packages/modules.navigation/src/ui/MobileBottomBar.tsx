@@ -1,4 +1,4 @@
-import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@xipkg/button';
 import { ConfirmDialog, Logo, LinkTanstack } from 'common.ui';
@@ -8,12 +8,9 @@ import { useMenuStore } from '../store';
 import { Notifications } from './Header/Notifications';
 import { MobileUserMenu } from './Header/MobileUserMenu';
 import { MOBILE_BOTTOM_BAR_HEIGHT } from './constants';
-import { useEffect, useState, lazy, Suspense } from 'react';
+import { useState } from 'react';
 import { Burger } from '@xipkg/icons';
-
-const UserSettings = lazy(() =>
-  import('modules.profile').then((module) => ({ default: module.UserSettings })),
-);
+import { useSettingsSearch } from './useSettingsSearch';
 
 export { MOBILE_BOTTOM_BAR_HEIGHT };
 
@@ -21,33 +18,21 @@ export const MobileBottomBar = () => {
   const { data: user } = useCurrentUser();
   const { t } = useTranslation('navigation');
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const search = useSearch({ strict: false });
+  const settingsSearch = useSettingsSearch();
   const { logout } = useAuth();
   const { open: openMenu } = useMenuStore();
-
-  const [open, setOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
-  useEffect(() => {
-    const profileParam = search.profile;
-    const hasProfileParam = !!profileParam;
-    if (hasProfileParam !== open) {
-      setOpen(hasProfileParam);
-    }
-  }, [search.profile, open]);
-
   const handleOpenProfile = () => {
-    navigate({
-      to: pathname,
-      search: { profile: 'personalInfo' },
+    void navigate({
+      to: '/settings',
+      search: settingsSearch,
     });
-    setOpen(true);
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate({ to: '/signin' });
+  const handleLogout = async () => {
+    await logout();
+    await navigate({ to: '/signin', replace: true });
   };
 
   return (
@@ -55,13 +40,15 @@ export const MobileBottomBar = () => {
       <nav className="bg-background-surface fixed right-0 bottom-0 left-0 z-30 flex h-[64px] items-center px-4">
         <div className="flex w-full items-center gap-0">
           <div className="flex shrink-0 items-center gap-1">
-            <MobileUserMenu
-              userId={user?.id ?? 0}
-              onOpenProfile={handleOpenProfile}
-              onLogout={() => setLogoutConfirmOpen(true)}
-              profileText={t('profile')}
-              logoutText={t('logout')}
-            />
+            {user?.id ? (
+              <MobileUserMenu
+                userId={user.id}
+                onOpenProfile={handleOpenProfile}
+                onLogout={() => setLogoutConfirmOpen(true)}
+                profileText={t('profile')}
+                logoutText={t('logout')}
+              />
+            ) : null}
             <Notifications />
           </div>
 
@@ -89,10 +76,6 @@ export const MobileBottomBar = () => {
           </div>
         </div>
       </nav>
-
-      <Suspense fallback={null}>
-        <UserSettings open={open} setOpen={setOpen} />
-      </Suspense>
 
       <ConfirmDialog
         open={logoutConfirmOpen}

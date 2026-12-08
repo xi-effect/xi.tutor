@@ -14,6 +14,7 @@ import {
 import {
   Check,
   ColorPicker as ColorPickerIcon,
+  Cursor,
   Eraser,
   Eyeoff,
   Eyeon,
@@ -34,6 +35,13 @@ import { useBoardBackgroundState } from '../../../hooks/useBoardBackground';
 import { useEffect, useRef, useState } from 'react';
 import { useCurrentUser } from 'common.services';
 import { toast } from 'sonner';
+import {
+  SUBSCRIPTION_BILLING_ENABLED,
+  BOARD_ELEMENTS_PERFORMANCE_NOTICE,
+  getBoardElementsLimit,
+  getBoardElementsWarningThreshold,
+  useSubscriptionStore,
+} from 'common.subscription';
 import { useEditor } from '@ibodr/draw';
 import { useCommentsUiStore } from '../../../comments';
 import { useDrawStore, useEraserSettingsStore } from '../../../store';
@@ -49,6 +57,7 @@ import {
   normalizeBoardBackgroundType,
 } from '../../../config';
 import { areAllEraserCategoriesEnabled } from '../../../utils/areAllEraserCategoriesEnabled';
+import { showBoardElementsLimitToast } from '../../../utils/boardElementLimit';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from 'common.ui';
 import {
@@ -60,7 +69,12 @@ import {
   boardMenuSurfaceClass,
 } from '../../boardTheme';
 import { useBoardIsMobile } from '../shared/useBoardIsMobile';
+import { PointerDeviceOption } from '../../../camera/PointerDeviceField';
+import { POINTER_DEVICE_OPTIONS, usePointerDevice } from '../../../camera/usePointerDevice';
+import { InputSettingsHelpModal, type InputSettingsHelpTopic } from './InputSettingsHelpModal';
+import { NavigationGuide } from './NavigationGuide';
 import { SettingsMobileDrawer } from './SettingsMobileDrawer';
+import { useBoardChrome } from '../../useBoardChrome';
 
 type ActionPropsT = {
   onClick: () => void;
@@ -127,16 +141,23 @@ const ClearBoardAction = ({ onClick }: ActionPropsT) => {
   );
 };
 
-const BOARD_ELEMENTS_LIMIT = 4000;
-const BOARD_ELEMENTS_WARNING_THRESHOLD = 3000;
-
 export const SettingsDropdown = () => {
   const { t } = useTranslation('board');
+  const chrome = useBoardChrome();
   const isMobile = useBoardIsMobile();
   const editor = useEditor();
+  const boardAtLimit = useSubscriptionStore((s) => s.mock.boardAtLimit);
+  const BOARD_ELEMENTS_LIMIT = getBoardElementsLimit();
+  const BOARD_ELEMENTS_WARNING_THRESHOLD = getBoardElementsWarningThreshold();
   const { inputMode, setInputMode } = useDrawStore();
   const {
+    preference: pointerDevice,
+    detected,
+    setPreference: setPointerDevice,
+  } = usePointerDevice();
+  const {
     isReadonly,
+    forceReadonly,
     saveCanvas,
     clearBoard,
     lockShapes,
@@ -152,14 +173,18 @@ export const SettingsDropdown = () => {
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [showImportOption, setShowImportOption] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [helpTopic, setHelpTopic] = useState<InputSettingsHelpTopic | null>(null);
   const [elementsCount, setElementsCount] = useState(0);
   const importInputRef = useRef<HTMLInputElement>(null);
   const shownWarningToastRef = useRef(false);
   const shownLimitToastRef = useRef(false);
+  const shownPerformanceToastRef = useRef(false);
 
-  const progressPercent = Math.min((elementsCount / BOARD_ELEMENTS_LIMIT) * 100, 100);
-  const isWarningZone = elementsCount >= BOARD_ELEMENTS_WARNING_THRESHOLD;
-  const isLimitReached = elementsCount >= BOARD_ELEMENTS_LIMIT;
+  const effectiveCount =
+    SUBSCRIPTION_BILLING_ENABLED && boardAtLimit ? BOARD_ELEMENTS_LIMIT : elementsCount;
+  const progressPercent = Math.min((effectiveCount / BOARD_ELEMENTS_LIMIT) * 100, 100);
+  const isWarningZone = effectiveCount >= BOARD_ELEMENTS_WARNING_THRESHOLD;
+  const isLimitReached = effectiveCount >= BOARD_ELEMENTS_LIMIT;
 
   const { settings, toggleCategory, toggleAll } = useEraserSettingsStore();
   const { background, setBackgroundType, setBackgroundColor } = useBoardBackgroundState();
@@ -198,23 +223,35 @@ export const SettingsDropdown = () => {
   }, [editor]);
 
   useEffect(() => {
-    if (elementsCount >= BOARD_ELEMENTS_LIMIT) {
+    if (isReadonly) return;
+
+    if (effectiveCount >= BOARD_ELEMENTS_LIMIT) {
       if (!shownLimitToastRef.current) {
-        toast.error(t('settings.limitReachedTitle'), {
-          description: t('settings.limitReachedDesc', { limit: BOARD_ELEMENTS_LIMIT }),
-          duration: 6000,
-        });
+        showBoardElementsLimitToast();
         shownLimitToastRef.current = true;
       }
       shownWarningToastRef.current = true;
       return;
     }
 
-    if (elementsCount >= BOARD_ELEMENTS_WARNING_THRESHOLD) {
+    if (
+      effectiveCount >= BOARD_ELEMENTS_PERFORMANCE_NOTICE &&
+      effectiveCount < BOARD_ELEMENTS_LIMIT &&
+      !shownPerformanceToastRef.current
+    ) {
+      toast.info(t('settings.performanceNoticeTitle'), {
+        id: 'board-elements-performance',
+        description: t('settings.performanceNoticeDesc'),
+        duration: 6000,
+      });
+      shownPerformanceToastRef.current = true;
+    }
+
+    if (effectiveCount >= BOARD_ELEMENTS_WARNING_THRESHOLD) {
       if (!shownWarningToastRef.current) {
         toast.info(t('settings.almostFullTitle'), {
           description: t('settings.almostFullDesc', {
-            count: elementsCount,
+            count: effectiveCount,
             limit: BOARD_ELEMENTS_LIMIT,
           }),
           duration: 6000,
@@ -227,7 +264,10 @@ export const SettingsDropdown = () => {
 
     shownWarningToastRef.current = false;
     shownLimitToastRef.current = false;
-  }, [elementsCount, t]);
+    if (effectiveCount < BOARD_ELEMENTS_PERFORMANCE_NOTICE) {
+      shownPerformanceToastRef.current = false;
+    }
+  }, [effectiveCount, BOARD_ELEMENTS_LIMIT, BOARD_ELEMENTS_WARNING_THRESHOLD, isReadonly, t]);
 
   const settingsTrigger = (
     <Button
@@ -248,7 +288,8 @@ export const SettingsDropdown = () => {
           <SettingsMobileDrawer
             open={dropdownOpen}
             onOpenChange={setDropdownOpen}
-            elementsCount={elementsCount}
+            elementsCount={effectiveCount}
+            elementsLimit={BOARD_ELEMENTS_LIMIT}
             progressPercent={progressPercent}
             isWarningZone={isWarningZone}
             isLimitReached={isLimitReached}
@@ -259,10 +300,11 @@ export const SettingsDropdown = () => {
             onImport={() => importInputRef.current?.click()}
             onClear={() => {
               setDropdownOpen(false);
-              setClearConfirmOpen(true);
+              window.setTimeout(() => setClearConfirmOpen(true), 0);
             }}
             onToggleReadonly={toggleReadonly}
             isReadonly={isReadonly}
+            canToggleReadonly={!forceReadonly}
             isTutor={isTutor}
             showImportOption={showImportOption}
             hasEditor={!!editor}
@@ -282,12 +324,17 @@ export const SettingsDropdown = () => {
             onToggleEraserCategory={toggleCategory}
             onToggleAllEraser={toggleAll}
             allEraserChecked={allChecked}
+            onOpenSettingsHelp={(topic) => {
+              setDropdownOpen(false);
+              setHelpTopic(topic);
+            }}
           />
         </>
       ) : (
-        <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
+        <DropdownMenu modal={false} open={dropdownOpen} onOpenChange={setDropdownOpen}>
           <DropdownMenuTrigger asChild>{settingsTrigger}</DropdownMenuTrigger>
           <DropdownMenuContent
+            side={chrome.mirrored ? 'top' : 'bottom'}
             sideOffset={12}
             align="end"
             className={cn(
@@ -306,7 +353,7 @@ export const SettingsDropdown = () => {
                     isLimitReached && 'text-text-danger',
                   )}
                 >
-                  {elementsCount} / {BOARD_ELEMENTS_LIMIT}
+                  {effectiveCount} / {BOARD_ELEMENTS_LIMIT}
                 </span>
               </div>
               <div className="bg-background-subtle h-2 w-full overflow-hidden rounded-full">
@@ -339,6 +386,51 @@ export const SettingsDropdown = () => {
               {editor && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={boardMenuSubTriggerClass}>
+                    <Cursor className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{t('settings.pointerDevice')}</span>
+                    <span className="text-text-secondary max-w-[108px] shrink-0 truncate text-right text-xs">
+                      {t(`pointerDevice.${pointerDevice}`)}
+                    </span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent
+                    className={cn(boardMenuSurfaceClass, boardDropdownZClass, 'w-[320px]')}
+                  >
+                    {POINTER_DEVICE_OPTIONS.map((device) => (
+                      <DropdownMenuItem
+                        key={device}
+                        className={cn(
+                          boardMenuItemClass,
+                          'h-auto! w-full items-center gap-2 px-2 py-1.5',
+                          '[&_svg]:fill-none! [&_svg]:stroke-current',
+                        )}
+                        onClick={() => setPointerDevice(device)}
+                        data-umami-event="board-pointer-device"
+                        data-umami-event-device={device}
+                      >
+                        <PointerDeviceOption
+                          device={device}
+                          selected={pointerDevice === device}
+                          detected={detected}
+                        />
+                      </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className={cn(boardMenuItemClass, 'justify-center py-1.5 text-sm underline')}
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        setHelpTopic('pointerDevice');
+                      }}
+                      data-umami-event="board-navigation-guide"
+                    >
+                      {t('navigation.title')}
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
+              {editor && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className={boardMenuSubTriggerClass}>
                     <Pen />
                     <span>{t('settings.inputMode')}</span>
                   </DropdownMenuSubTrigger>
@@ -364,6 +456,13 @@ export const SettingsDropdown = () => {
                         <span>{label}</span>
                       </DropdownMenuItem>
                     ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className={cn(boardMenuItemClass, 'justify-center py-1.5 text-sm underline')}
+                      onClick={() => setHelpTopic('inputMode')}
+                    >
+                      {t('settings.learnMore')}
+                    </DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
               )}
@@ -447,7 +546,7 @@ export const SettingsDropdown = () => {
                 <ClearBoardAction
                   onClick={() => {
                     setDropdownOpen(false);
-                    setClearConfirmOpen(true);
+                    window.setTimeout(() => setClearConfirmOpen(true), 0);
                   }}
                 />
               )}
@@ -522,7 +621,7 @@ export const SettingsDropdown = () => {
                 </DropdownMenuSub>
               )}
 
-              {isTutor && !isReadonly && (
+              {!isReadonly && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className={boardMenuSubTriggerClass}>
                     <Eraser />
@@ -564,7 +663,9 @@ export const SettingsDropdown = () => {
                 </DropdownMenuSub>
               )}
 
-              {isTutor && <BlockBoardAction onClick={toggleReadonly} isReadonly={isReadonly} />}
+              {isTutor && !forceReadonly && (
+                <BlockBoardAction onClick={toggleReadonly} isReadonly={isReadonly} />
+              )}
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -581,6 +682,19 @@ export const SettingsDropdown = () => {
         }}
       />
       <HotkeysHelpModal open={hotkeysOpen} onOpenChange={handleOpenHotkeysHelp} />
+      <NavigationGuide
+        open={helpTopic === 'pointerDevice'}
+        onOpenChange={(open) => {
+          if (!open) setHelpTopic(null);
+        }}
+      />
+      <InputSettingsHelpModal
+        open={helpTopic === 'inputMode'}
+        topic={helpTopic === 'inputMode' ? 'inputMode' : null}
+        onOpenChange={(open) => {
+          if (!open) setHelpTopic(null);
+        }}
+      />
 
       <ConfirmDialog
         open={clearConfirmOpen}
@@ -589,10 +703,7 @@ export const SettingsDropdown = () => {
         description={t('settings.clearBoardConfirmDescription')}
         confirmLabel={t('settings.clearBoardConfirmAction')}
         cancelLabel={t('settings.clearBoardConfirmCancel')}
-        onConfirm={() => {
-          clearBoard();
-          setClearConfirmOpen(false);
-        }}
+        onConfirm={clearBoard}
       />
     </>
   );

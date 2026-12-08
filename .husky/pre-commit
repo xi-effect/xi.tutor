@@ -1,2 +1,6 @@
+# xi.web ESLint builds the whole app graph and exceeds Node's default ~4 GB heap.
+# Without this the hook is killed (exit 137) before it can report lint results.
+export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=8192"
+
 npm run lint
 npm run format-check

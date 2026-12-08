@@ -6,16 +6,15 @@
 
 ## Шаги (стабильные имена)
 
-| `step`               | Backend `onboarding_stage` | UI                                 |
-| -------------------- | -------------------------- | ---------------------------------- |
-| `email_confirmation` | `email-confirmation`       | `/welcome/email`                   |
-| `profile`            | `user-information`         | `/welcome/user`                    |
-| `role_selection`     | `default-layout`           | `/welcome/role`                    |
-| `notifications`      | `notifications`            | `/welcome/socials`                 |
-| `training`           | `training`                 | тур на главной (`OnboardingPopup`) |
-| `completed`          | `completed`                | онбординг завершён                 |
+| `step`               | Backend `onboarding_stage` | UI                                                                                                                                    |
+| -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `email_confirmation` | `email-confirmation`       | `/welcome/email`                                                                                                                      |
+| `profile`            | `user-information`         | экрана нет. Имя на `/signup`. v2 после почты сразу на `default-layout`. Старые аккаунты на этой стадии тоже открывают `/welcome/role` |
+| `role_selection`     | `default-layout`           | `/welcome/role`                                                                                                                       |
+| `training`           | `training`                 | тур на главной (`OnboardingPopup`)                                                                                                    |
+| `completed`          | `completed`                | онбординг завершён                                                                                                                    |
 
-`step_index` — 1-based позиция в `ONBOARDING_STEPS` (всего 6).
+`step_index` — 1-based позиция в `ONBOARDING_STEPS` (всего 5).
 
 ---
 
@@ -37,6 +36,32 @@
 **Опциональные:** `activation_flow_id`, `onboarding_stage`
 
 Параллельно в `sessionStorage` пишется `onboarding_started_at_ms` для `duration_ms` на complete.
+
+---
+
+### `onboarding_role_selected`
+
+| Поле      | Значение                                                            |
+| --------- | ------------------------------------------------------------------- |
+| Тип       | Outcome                                                             |
+| Когда     | `default_layout` сохранён на backend (до перехода на следующий шаг) |
+| Роль      | `tutor` \| `student` — выбранное значение, не подпись кнопки        |
+| Дедуп     | Один раз на роль в этой вкладке                                     |
+| В воронке | Да — единственный надёжный сигнал выбора роли                       |
+
+`onboarding_step_completed` (`role_selection`) остаётся событием перехода шага. `welcome-role-select` — клик по карточке до сохранения; в `data-umami-event-role` теперь стабильное `tutor` \| `student`, не перевод.
+
+```json
+{
+  "role": "tutor",
+  "user_role": "tutor",
+  "user_id": 123,
+  "activation_flow_id": "uuid",
+  "event_version": 1
+}
+```
+
+`user_id` разрешён только в этом событии: identify на signup уходит раньше выбора роли и не должен штамповать `role: unknown`. После сохранения роли identify обновляется с `source: role_update`.
 
 ---
 
@@ -93,13 +118,13 @@
 
 ### `onboarding_step_failed`
 
-| Поле      | Значение                                                                |
-| --------- | ----------------------------------------------------------------------- |
-| Тип       | Outcome (ошибка)                                                        |
-| Когда     | Ошибка API на шаге (profile / role / notifications / training complete) |
-| Роль      | обе / unknown                                                           |
-| Дедуп     | Один раз на неуспешный запрос (каждый failed request = событие)         |
-| В воронке | Да — диагностика drop-off                                               |
+| Поле      | Значение                                                        |
+| --------- | --------------------------------------------------------------- |
+| Тип       | Outcome (ошибка)                                                |
+| Когда     | Ошибка API на шаге (profile / role / training complete)         |
+| Роль      | обе / unknown                                                   |
+| Дедуп     | Один раз на неуспешный запрос (каждый failed request = событие) |
+| В воронке | Да — диагностика drop-off                                       |
 
 **Обязательные:** `step`, `step_index`, `total_steps`, `user_role`, `reason`, `event_version`
 
@@ -129,7 +154,6 @@
 Примеры:
 
 - `role_selection` → `profile`
-- `notifications` → `role_selection`
 
 ---
 
@@ -168,6 +192,7 @@ Legacy declarative: `onboarding-complete` (kebab) всё ещё шлётся п�
 | Событие                     | Правило                |
 | --------------------------- | ---------------------- |
 | `onboarding_started`        | 1× вкладка             |
+| `onboarding_role_selected`  | 1× роль / вкладка      |
 | `onboarding_step_viewed`    | 1× шаг / вкладка       |
 | `onboarding_step_completed` | 1× шаг / вкладка       |
 | `onboarding_step_skipped`   | каждый skip-action     |
@@ -199,5 +224,27 @@ React Strict Mode: once-ключи в памяти модуля защищают
 | `useEmailConfirmation`                   | step_completed (email)                                              |
 | `pages.welcome` hooks                    | completed / failed / back по шагам                                  |
 | `useOnboardingAnalytics`                 | started, step_viewed                                                |
+| `useWelcomeRoleForm`                     | `onboarding_role_selected` после сохранения `default_layout`        |
 | `common.ui/OnboardingPopup`              | training viewed/skipped/completed, onboarding_completed, tutorial_* |
+| `pages.main/FirstSteps`                  | то же для нового гайда, плюс `first_steps_*`                        |
+| `common.ui/FirstStepsTourHost`           | `first_steps_tour`, `first_steps_call_phase`                        |
 | `common.utils/.../onboardingTracking.ts` | общие хелперы                                                       |
+
+## Первые шаги
+
+Новый гайд на этапе `training` шлёт те же outcome-события, что и старый тур: `onboarding_step_viewed`, `onboarding_step_completed` или `onboarding_step_skipped` (`skip_reason: later` у «Завершить знакомство»), `onboarding_completed`, `activation_tutorial_started` / `activation_tutorial_completed`. «Перейти к работе» дополнительно шлёт legacy `onboarding-complete`. Локальный просмотр без этапа `training` эти события не шлёт.
+
+Отдельно, чтобы видеть сам гайд:
+
+| Событие                     | Когда                                                                                           | Свойства                                                     |
+| --------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `first_steps_screen_viewed` | Экран `welcome`, `checklist` или `ready`. Один раз на экран и роль                              | `screen`, `user_role`, `steps_resolved`, `steps_total`       |
+| `first_steps_action`        | Клик: `start`, `open_step`, `start_step`, `review`, `finish`, `finish_early`, `board_hint_home` | `action`, `user_role`, `step`                                |
+| `first_steps_step_resolved` | Пункт чек-листа впервые стал `done` или `skipped`                                               | `step`, `mark`, `source` (`skip` / `auto` / `tour` / `copy`) |
+| `first_steps_tour`          | Подсказка: `started` и `finished` один раз на шаг, `advanced` и `closed` на каждое действие     | `action`, `step`, `anchor`, `step_index`, `total_steps`      |
+| `first_steps_call_phase`    | Смена фазы гайда звонка. Один раз на фазу                                                       | `phase`                                                      |
+| `first_steps_demo_cabinet`  | Итог подготовки демокабинета на этапе обучения                                                  | `status`: `ready` / `removed` / `failed`                     |
+
+`first_steps_action` — клик. `onboarding_step_completed`, `onboarding_step_skipped` и `onboarding_completed` — ответ сервера. Пропуск отдельного пункта чек-листа не завершает онбординг и шлёт только `first_steps_step_resolved`.
+
+Ссылки «База знаний» и «Поддержка» на экране готовности шлют `activation_help_opened`. Пока открыт этап `training`, выбор канала в поддержке шлёт `activation_support_contacted` со `screen: onboarding`.

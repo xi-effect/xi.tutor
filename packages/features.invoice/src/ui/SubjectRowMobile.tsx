@@ -1,9 +1,16 @@
 import { Button } from '@xipkg/button';
-import { FormControl, FormField, FormItem, useFieldArray, useFormContext } from '@xipkg/form';
+import {
+  FormControl,
+  FormField,
+  FormItem,
+  FormMessage,
+  useFieldArray,
+  useWatch,
+} from '@xipkg/form';
 import { Close } from '@xipkg/icons';
 import { Input } from '@xipkg/input';
 import { useTranslation } from 'react-i18next';
-import { roundMoney } from '../model';
+import { PRICE_STEPPER_STEP, roundMoney } from '../model';
 
 type SubjectRowPropsT = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -16,17 +23,17 @@ const MIN_VALUE = 1;
 
 export const SubjectRowMobile = ({ control, index }: SubjectRowPropsT) => {
   const { t } = useTranslation('invoice');
-  const { watch } = useFormContext();
-  const items = watch('items');
-
-  const item = items[index];
-
-  const totalPrice = roundMoney(item.price * (item.quantity || 0));
+  const items = useWatch({ control, name: 'items' }) ?? [];
 
   const { remove } = useFieldArray({
     control,
     name: 'items',
   });
+
+  const item = items[index];
+  if (!item) return null;
+
+  const totalPrice = roundMoney(item.price * (item.quantity || 0));
 
   return (
     <div className="mb-4 flex flex-col gap-2">
@@ -36,11 +43,12 @@ export const SubjectRowMobile = ({ control, index }: SubjectRowPropsT) => {
             control={control}
             name={`items.${index}.name`}
             defaultValue={DEFAULT_VALUE}
-            render={({ field: formField }) => (
+            render={({ field: formField, fieldState }) => (
               <FormItem>
                 <FormControl>
                   <Input
                     {...formField}
+                    error={!!fieldState.error}
                     placeholder={t('placeholders.name')}
                     variant="s"
                     onChange={(e) => {
@@ -48,6 +56,7 @@ export const SubjectRowMobile = ({ control, index }: SubjectRowPropsT) => {
                     }}
                   />
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -63,15 +72,16 @@ export const SubjectRowMobile = ({ control, index }: SubjectRowPropsT) => {
             control={control}
             name={`items.${index}.price`}
             defaultValue={DEFAULT_VALUE}
-            render={({ field: formField }) => (
+            render={({ field: formField, fieldState }) => (
               <FormItem>
                 <FormControl>
                   <Input
                     {...formField}
+                    error={!!fieldState.error}
                     type="number"
                     placeholder={t('placeholders.price')}
                     min={DEFAULT_VALUE}
-                    step={0.01}
+                    step={PRICE_STEPPER_STEP}
                     variant="s"
                     after={<span className="text-text-secondary">₽</span>}
                     onChange={(e) => {
@@ -96,6 +106,7 @@ export const SubjectRowMobile = ({ control, index }: SubjectRowPropsT) => {
                     }}
                   />
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -108,11 +119,12 @@ export const SubjectRowMobile = ({ control, index }: SubjectRowPropsT) => {
             control={control}
             name={`items.${index}.quantity`}
             defaultValue={DEFAULT_VALUE}
-            render={({ field: formField }) => (
+            render={({ field: formField, fieldState }) => (
               <FormItem>
                 <FormControl>
                   <Input
                     {...formField}
+                    error={!!fieldState.error}
                     type="number"
                     placeholder={t('placeholders.quantityShort')}
                     min={MIN_VALUE}
@@ -123,6 +135,7 @@ export const SubjectRowMobile = ({ control, index }: SubjectRowPropsT) => {
                     }}
                   />
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />

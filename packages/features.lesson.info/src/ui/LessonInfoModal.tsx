@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ChangeLessonModal, type ChangeLessonFormData } from 'features.lesson.change';
+import {
+  ChangeLessonModal,
+  type ChangeLessonFormData,
+  type SeriesRepetition,
+} from 'features.lesson.change';
 import {
   Modal,
   ModalBody,
@@ -11,9 +15,10 @@ import {
 } from '@xipkg/modal';
 import type { ClassroomTutorResponseSchema } from 'common.api';
 import { Button } from '@xipkg/button';
-import { Clock, Edit05, Redo, Trash } from '@xipkg/icons';
+import { Edit05, Redo, Trash } from '@xipkg/icons';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { modalTitleClass } from 'common.ui';
 import { LessonInfoClassroomBlock } from './LessonInfoClassroomBlock';
 import { useCurrentUser } from 'common.services';
 
@@ -25,6 +30,15 @@ export type LessonInfoChangeLessonConfig = {
   teacherId?: number;
   defaultTitle: string;
   defaultDescription?: string;
+  repeating?: boolean;
+  defaultInstanceTitle?: string;
+  defaultInstanceDescription?: string;
+  seriesRepetition?: SeriesRepetition | null;
+  instanceStartsAt?: Date | null;
+  instanceEndsAt?: Date | null;
+  metadataLoading?: boolean;
+  metadataError?: boolean;
+  onRetryMetadata?: () => void;
   onSave: (data: ChangeLessonFormData) => void;
 };
 
@@ -130,9 +144,7 @@ export const LessonInfoModal = ({
           <ModalHeader>
             <ModalCloseButton />
             <div className="flex max-w-[calc(100%-56px)] flex-col gap-0.5">
-              <ModalTitle className="text-xl-base text-text-primary max-w-full font-semibold">
-                {t('title')}
-              </ModalTitle>
+              <ModalTitle className={`${modalTitleClass} max-w-full`}>{t('title')}</ModalTitle>
               {lessonDate != null && lessonDate.trim().length > 0 ? (
                 <p className="text-text-secondary text-sm font-normal">{lessonDate.trim()}</p>
               ) : null}
@@ -140,9 +152,13 @@ export const LessonInfoModal = ({
           </ModalHeader>
 
           <ModalBody className="flex flex-col gap-4 px-6 pb-4">
-            <div className="border-border-default bg-background-surface flex flex-col gap-2 rounded-2xl border p-5">
-              {subjectHeadingLabel ? (
-                <span className="text-text-disabled text-xs">{subjectHeadingLabel}</span>
+            <div className="border-border-default bg-background-surface flex flex-col gap-2 rounded-2xl border p-4">
+              {startTime != null && endTime != null ? (
+                <p className="text-text-primary text-m-base leading-none font-semibold tabular-nums">
+                  {startTime}
+                  <span className="text-text-disabled mx-1 font-normal">–</span>
+                  {endTime}
+                </p>
               ) : null}
 
               {showClassroomBlock ? (
@@ -153,44 +169,30 @@ export const LessonInfoModal = ({
                 />
               ) : null}
 
-              <p className="text-text-primary mt-2 text-[14px] leading-snug font-semibold">
+              {subjectHeadingLabel ? (
+                <span className="text-text-secondary text-xs-base">{subjectHeadingLabel}</span>
+              ) : null}
+
+              <p className="text-text-primary text-[14px] leading-snug font-semibold">
                 {lessonTitle}
               </p>
 
               {lessonDescription != null && lessonDescription.trim().length > 0 ? (
-                <p className="text-text-secondary text-sm leading-snug">
+                <p className="text-text-secondary text-sm leading-snug wrap-break-word">
                   {lessonDescription.trim()}
                 </p>
               ) : null}
-
-              {startTime != null && endTime != null && (
-                <div className="mt-2 flex w-full items-center gap-2">
-                  <div className="flex items-center gap-1">
-                    <Clock className="fill-icon-disabled h-4 w-4 shrink-0" />
-                    <span className="text-text-primary text-[14px]">{startTime}</span>
-                  </div>
-                  <span
-                    className="bg-background-subtle dark:bg-background-subtle h-px flex-1 shrink-0"
-                    aria-hidden
-                  />
-                  <div className="text-text-primary dark:text-text-primary flex items-center gap-1 text-sm">
-                    <Clock className="fill-icon-disabled h-4 w-4 shrink-0" />
-                    <span className="text-text-primary text-xs-base-size">{endTime}</span>
-                  </div>
-                </div>
-              )}
             </div>
           </ModalBody>
 
           <ModalFooter className="xs:gap-2 flex flex-col gap-3 px-6 pb-6 sm:flex-row sm:items-stretch">
             {startLessonSlot != null ? <div className="flex-1">{startLessonSlot}</div> : null}
-            {isTutor && (
+            {isTutor && onReschedule != null && (
               <Button
                 type="button"
                 variant="none"
                 className="bg-background-page text-text-secondary hover:bg-background-subtle hover:text-text-primary h-12 min-h-12 flex-1"
                 onClick={() => {
-                  if (onReschedule == null) return;
                   onReschedule();
                   onOpenChange(false);
                 }}
@@ -212,7 +214,7 @@ export const LessonInfoModal = ({
                 <Trash className="fill-icon-secondary xs:ml-0 ml-2 h-5 w-5" />
               </Button>
             ) : null}
-            {isTutor ? (
+            {isTutor && (changeLesson != null || onEditLesson != null) ? (
               <Button
                 type="button"
                 variant="none"

@@ -16,6 +16,7 @@ const MIN_DRAG_SIZE = 160;
 
 export class CoordinateAxesTool extends StateNode {
   static override id = 'coordinate-axes';
+  static override isLockable = true;
 
   private currentShapeId: DrShapeId | null = null;
   private startPoint: VecLike | null = null;
@@ -103,18 +104,20 @@ export class CoordinateAxesTool extends StateNode {
       props: { w, h },
     });
 
-    this.editor.setCurrentTool('select');
-    this.editor.setSelectedShapes([this.currentShapeId]);
-
+    const shapeId = this.currentShapeId;
     this.currentShapeId = null;
     this.startPoint = null;
+    this.editor.setSelectedShapes([shapeId]);
+    this.editor.setCurrentTool('select');
   }
 
   override onCancel() {
+    const hasPendingGesture = Boolean(this.currentShapeId);
     if (this.currentShapeId) {
       this.editor.deleteShape(this.currentShapeId);
     }
     this.currentShapeId = null;
     this.startPoint = null;
+    if (!hasPendingGesture) this.editor.setCurrentTool('select');
   }
 }

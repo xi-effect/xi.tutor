@@ -1,38 +1,29 @@
 import { useMutation } from '@tanstack/react-query';
-import { filesApiConfig, FilesQueryKey } from 'common.api';
-import { getAxiosInstance } from 'common.config';
+import type { FileResponse } from 'common.api';
+import i18n from 'i18next';
 import { handleError } from '..';
 import { toast } from 'sonner';
-import { assertValidFileName } from './validateFileName';
+import { uploadFileIdRequest, uploadFileRequest, type UploadFileVars } from './uploadFileRequest';
 
-export type UploadImageVars = { file: File; token?: string };
+export type UploadImageVars = UploadFileVars;
 
-export async function uploadImageRequest({ file, token }: UploadImageVars): Promise<string> {
-  assertValidFileName(file);
-
-  const axiosInst = await getAxiosInstance();
-  const { getUrl, method } = filesApiConfig[FilesQueryKey.UploadImage];
-  const formData = new FormData();
-  formData.append('upload', file);
-
-  const response = await axiosInst({
-    method,
-    url: getUrl(),
-    data: formData,
-    headers: {
-      'Content-Type': 'multipart/form-data',
-      ...(token ? { 'x-storage-token': token } : {}),
-    },
-  });
-
-  if (response.status !== 201) throw new Error(`Image upload failed: ${response.status}`);
-  return response.data.id as string;
+/** @deprecated Use uploadFileRequest — бэкенд сам определяет kind. */
+export async function uploadImageRequest(vars: UploadImageVars): Promise<string> {
+  return uploadFileIdRequest(vars);
 }
+
+export const useUploadFile = () => {
+  return useMutation<FileResponse, Error, UploadFileVars>({
+    mutationFn: uploadFileRequest,
+    onSuccess: () => toast.success(i18n.t('toast.upload.file', { ns: 'commonServices' })),
+    onError: (err) => handleError(err, 'files'),
+  });
+};
 
 export const useUploadImage = () => {
   return useMutation<string, Error, UploadImageVars>({
     mutationFn: uploadImageRequest,
-    onSuccess: () => toast('Изображение успешно загружено'),
+    onSuccess: () => toast.success(i18n.t('toast.upload.image', { ns: 'commonServices' })),
     onError: (err) => handleError(err, 'files'),
   });
 };

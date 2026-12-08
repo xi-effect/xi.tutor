@@ -18,6 +18,13 @@ export type SignupErrorUi = {
   setError: (message: string) => void;
 };
 
+const OUTLOOK_EMAIL_RE = /@(?:outlook|hotmail|live|msn)\.[a-z0-9.-]+$/i;
+
+/** Microsoft-потребительские домены: Outlook / Hotmail / Live / MSN. */
+export function isOutlookEmail(email: string): boolean {
+  return OUTLOOK_EMAIL_RE.test(email.trim());
+}
+
 /** Куда вести после успешной регистрации. */
 export function getSignupSuccessNavigation(search: SignupSearch) {
   return {
@@ -36,20 +43,12 @@ export function applySignupSuccessSideEffects(options?: {
 }
 
 /**
- * Обработка ошибки регистрации: field errors для username/email exists,
+ * Обработка ошибки регистрации: field error, если почта уже занята,
  * иначе общий toast.
  */
 export function handleSignupError(err: unknown, ui: SignupErrorUi): void {
   const { t, setFormError, toast, setError } = ui;
   const failureReason = mapSignupError(err);
-
-  if (failureReason === 'username_exists') {
-    const message = t('errors.username_exists');
-    setFormError('username', { message });
-    toast(message);
-    setError(message);
-    return;
-  }
 
   if (failureReason === 'email_exists') {
     const message = t('errors.email_exists');

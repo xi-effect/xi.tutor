@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Outlet, createFileRoute, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { LoadingScreen } from 'common.ui';
+import { applyUserLanguage, LoadingScreen, useAppTimeZone } from 'common.ui';
 import { Suspense, lazy, useEffect, useRef, useCallback } from 'react';
 
 // Импортируем провайдеры синхронно, так как они нужны везде
 import { CallsShell, CompactView, useCallStore, useUmamiActivityHeartbeat } from 'modules.calls';
-import { useCurrentUser, useUpdateProfile, useMarkNotificationAsRead } from 'common.services';
+import { ShortcutAppBindings } from '../../components/ShortcutAppBindings';
+import { DemoCabinetOnTraining } from 'pages.main/demoCabinet';
+import { useCurrentUser, useSyncRoleFromSearch, useMarkNotificationAsRead } from 'common.services';
 import { OnboardingStageT } from 'common.api';
 import { onboardingStageToPath } from 'pages.welcome';
 import { RoleT } from 'common.types';
@@ -17,9 +19,10 @@ const Navigation = lazy(() =>
 
 function LayoutComponent() {
   return (
-    <div className="relative flex min-h-svh flex-col overflow-hidden">
+    <div data-lesson-capture-root="" className="relative flex min-h-svh flex-col overflow-hidden">
       <Suspense fallback={<LoadingScreen />}>
         <CallsShell>
+          <ShortcutAppBindings />
           <LayoutContent />
         </CallsShell>
       </Suspense>
@@ -33,20 +36,31 @@ function LayoutContent() {
   const token = useCallStore((state) => state.token);
 
   useUmamiActivityHeartbeat();
+  useAppTimeZone();
 
   useEffect(() => {
     const pathname = router.state.location.pathname;
     const search = router.state.location.search;
 
     if (pathname.includes('/call')) {
-      updateStore('mode', 'full');
+      const { activeBoardId, activeClassroom, mode } = useCallStore.getState();
+      const hasPendingBoardTransition =
+        mode === 'compact' && Boolean(activeBoardId && activeClassroom);
+      if (!hasPendingBoardTransition) {
+        updateStore('mode', 'full');
+      }
     } else if (search.call) {
       // На любой странице (главная, classrooms, materials и т.д.) с параметром call — compact
       updateStore('mode', 'compact');
     }
   }, [router.state.location.pathname, router.state.location.search, updateStore]);
 
-  const outlet = token ? (
+  // CompactView нельзя снимать в момент завершения звонка: смена родителя
+  // размонтирует страницу доски и сбрасывает её документ.
+  const keepCallShell = useRef(false);
+  if (token) keepCallShell.current = true;
+
+  const outlet = keepCallShell.current ? (
     <CompactView>
       <Outlet />
     </CompactView>
@@ -54,17 +68,20 @@ function LayoutContent() {
     <Outlet />
   );
 
-  return <Navigation>{outlet}</Navigation>;
+  return (
+    <Navigation>
+      <DemoCabinetOnTraining />
+      {outlet}
+    </Navigation>
+  );
 }
 
 const ProtectedLayout = () => {
   const { data: user, isLoading } = useCurrentUser();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { role?: RoleT; read_notification_id?: string };
-  const { updateProfile } = useUpdateProfile();
   const processedNotificationIdRef = useRef<string | null>(null);
 
-  // Функция для удаления параметра из URL
   const removeNotificationIdFromUrl = useCallback(() => {
     navigate({
       // @ts-expect-error - TanStack Router search params typing issue
@@ -76,6 +93,18 @@ const ProtectedLayout = () => {
       replace: true,
     });
     processedNotificationIdRef.current = null;
+  }, [navigate]);
+
+  const removeRoleFromUrl = useCallback(() => {
+    navigate({
+      // @ts-expect-error - TanStack Router search params typing issue
+      search: (prev: any) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { role: _, ...rest } = prev || {};
+        return rest;
+      },
+      replace: true,
+    });
   }, [navigate]);
 
   const { markAsRead } = useMarkNotificationAsRead({
@@ -90,6 +119,10 @@ const ProtectedLayout = () => {
   });
 
   useEffect(() => {
+    void applyUserLanguage(user?.language);
+  }, [user?.language]);
+
+  useEffect(() => {
     const stage = user?.onboarding_stage;
 
     if (
@@ -98,49 +131,14 @@ const ProtectedLayout = () => {
       stage !== 'training' &&
       Object.prototype.hasOwnProperty.call(onboardingStageToPath, stage)
     ) {
-      navigate({ to: onboardingStageToPath[stage as OnboardingStageT] });
+      navigate({
+        to: onboardingStageToPath[stage as OnboardingStageT],
+        search: (prev) => prev,
+      });
     }
   }, [navigate, user?.onboarding_stage]);
 
-  // Обработка параметра role из URL
-  useEffect(() => {
-    if (!user || !search.role) return;
-
-    const urlRole = search.role;
-    const currentLayout = user.default_layout;
-
-    // Проверяем, является ли role валидным значением
-    if (urlRole !== 'tutor' && urlRole !== 'student') return;
-
-    // Если role совпадает с текущим default_layout, просто удаляем параметр из URL
-    if (urlRole === currentLayout) {
-      const newSearch = { ...search };
-      delete newSearch.role;
-      navigate({
-        search: newSearch as any,
-        replace: true,
-      });
-      return;
-    }
-
-    // Если role отличается от currentLayout, обновляем default_layout
-    updateProfile.mutate(
-      { default_layout: urlRole },
-      {
-        onSuccess: () => {
-          // Удаляем параметр role из URL после успешного обновления
-          const newSearch = { ...search };
-          delete newSearch.role;
-          navigate({
-            search: newSearch as any,
-            replace: true,
-          });
-        },
-      },
-    );
-    // Один раз на mount: role из URL — намеренно без deps, иначе повторные mutate
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useSyncRoleFromSearch(search.role, removeRoleFromUrl);
 
   // Обработка параметра read_notification_id из URL
   useEffect(() => {

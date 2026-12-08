@@ -1,14 +1,13 @@
 import { addDays, format, isBefore, isSameDay, startOfDay, parse } from 'date-fns';
 import { getDateLocale } from 'common.ui';
+import { getAppNow } from 'common.utils';
 
 /**
- * Начало окна из `visibleCount` дней, в котором `anchorDay` — последний видимый день.
- * Нужно, когда на экран помещается меньше 7 колонок: иначе неделя с понедельника
- * обрезается «слева» и сегодня (часто сб/вс) не попадает во вьюпорт.
+ * Начало окна видимых дней: `anchorDay` — первая колонка.
+ * Так на экране сразу сегодня и следующие дни, а не хвост прошлой недели.
  */
-export const getWeekStartForVisibleWindow = (anchorDay: Date, visibleCount: number): Date => {
-  const count = Math.max(1, Math.min(7, visibleCount));
-  return addDays(startOfDay(anchorDay), -(count - 1));
+export const getWeekStartForVisibleWindow = (anchorDay: Date): Date => {
+  return startOfDay(anchorDay);
 };
 
 /**
@@ -34,6 +33,17 @@ export const isWeekend = (day: Date) => {
 
 export const isPastDay = (day: Date, today: Date) => {
   return isBefore(day, startOfDay(today)) && !isSameDay(day, startOfDay(today));
+};
+
+/** Занятие уже закончилось (для целого дня — календарный день в прошлом). */
+export const isCalendarEventInPast = (
+  event: { start: Date; end: Date; isAllDay?: boolean },
+  now: Date = getAppNow(),
+): boolean => {
+  if (event.isAllDay) {
+    return isPastDay(event.start, now);
+  }
+  return event.end.getTime() < now.getTime();
 };
 
 export const timeToString = (time: Date) => {
@@ -69,17 +79,14 @@ export const formatDate = (date: Date) => {
   return `${dd}.${mm}.${yyyy}`;
 };
 
-const formatLocalizedDatePart = (date: Date, withYear: boolean, locale: string): string => {
-  const s = date.toLocaleDateString(
-    locale,
-    withYear
-      ? { day: 'numeric', month: 'long', year: 'numeric' }
-      : { day: 'numeric', month: 'long' },
-  );
-  return s.replace(/\s*г\.?$/, '').trim();
+const formatLocalizedDatePart = (date: Date, locale: string): string => {
+  const day = date.getDate();
+  const monthRaw = date.toLocaleDateString(locale, { month: 'short' }).replace(/\./g, '').trim();
+  const month = monthRaw.slice(0, 3);
+  return `${day} ${month}`;
 };
 
-/** Диапазон для кнопки DatePicker: «2 марта — 8 марта»; при смене года — «30 декабря 2025 — 3 января 2026» */
+/** Диапазон для кнопки DatePicker: «2 мар — 8 мар» (без года). */
 export const formatDateRangeDisplay = (
   weekStart: Date,
   dayCount: number,
@@ -88,10 +95,7 @@ export const formatDateRangeDisplay = (
   const days = Math.max(1, Math.min(7, dayCount));
   const end = new Date(weekStart);
   end.setDate(end.getDate() + days - 1);
-  const crossesYear = weekStart.getFullYear() !== end.getFullYear();
-  const startLabel = formatLocalizedDatePart(weekStart, crossesYear, locale);
-  const endLabel = formatLocalizedDatePart(end, crossesYear, locale);
-  return `${startLabel} — ${endLabel}`;
+  return `${formatLocalizedDatePart(weekStart, locale)} — ${formatLocalizedDatePart(end, locale)}`;
 };
 
 export const formatWeekRange = (weekStart: Date, locale: string = getDateLocale()): string => {

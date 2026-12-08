@@ -12,6 +12,7 @@ import {
   T,
   DrGeoShape,
 } from '@ibodr/draw';
+import { resolveLodStyle } from '../../utils/resolveLodStyle';
 import { BorderColorStyle } from '../shapeStyles';
 import { XiGeoComponent } from './XiGeoComponent';
 import type { XiGeoShape } from './type';
@@ -52,6 +53,15 @@ export class XiGeoShapeUtil extends GeoShapeUtil {
       borderColor: 'black',
       text: '',
     };
+  }
+
+  override getLodStyle(shape: DrGeoShape) {
+    return resolveLodStyle(super.getLodStyle(shape));
+  }
+
+  /** Квадрат и окружность из меню фигур сохраняют пропорции и без Shift. */
+  override isAspectRatioLocked(shape: DrGeoShape) {
+    return (shape.meta as { lockAspect?: boolean }).lockAspect === true;
   }
 
   override component(shape: DrGeoShape) {

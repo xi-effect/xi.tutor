@@ -10,15 +10,12 @@ type LessonCardSkeletonProps = {
 };
 
 export const LessonCardSkeleton = memo<LessonCardSkeletonProps>(({ isToday, fullWidth }) => {
-  const barThin =
-    'bg-action-secondary-background-pressed dark:bg-background-subtle animate-pulse rounded-lg';
-  const barBlock =
-    'bg-action-secondary-background-pressed dark:bg-background-subtle animate-pulse rounded-xl';
+  const bar = 'bg-background-subtle animate-pulse rounded-md';
 
   return (
     <div
       className={cn(
-        'relative flex min-h-[188px] w-full flex-col rounded-2xl border p-6',
+        'relative flex w-full flex-col gap-2 rounded-2xl border p-3',
         isToday
           ? 'border-border-selected bg-background-surface border-2'
           : 'border-border-default bg-background-surface border',
@@ -26,15 +23,17 @@ export const LessonCardSkeleton = memo<LessonCardSkeletonProps>(({ isToday, full
       style={fullWidth ? { width: '100%' } : { minWidth: CARD_MIN_WIDTH, maxWidth: CARD_MAX_WIDTH }}
       aria-hidden
     >
-      <div className="flex flex-col gap-3">
-        <div className={cn(barThin, 'h-4 w-[40%] shrink-0')} />
-        <div className={cn(barThin, 'h-4 w-full shrink-0')} />
-        <div className={cn(barBlock, 'h-14 w-full shrink-0')} />
-        <div className="flex w-full flex-col gap-2 pt-1">
-          <div className={cn(barThin, 'h-4 w-full shrink-0')} />
-          <div className={cn(barThin, 'h-4 w-full shrink-0')} />
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <div className={cn(bar, 'h-4 w-24')} />
+        <div className={cn(bar, 'h-3 w-8')} />
       </div>
+      <div className="flex items-center gap-1.5">
+        <div className={cn(bar, 'size-6 shrink-0 rounded-full')} />
+        <div className={cn(bar, 'h-4 w-24')} />
+      </div>
+      <div className={cn(bar, 'h-3 w-16')} />
+      <div className={cn(bar, 'h-4 w-[80%]')} />
+      <div className={cn(bar, 'h-3 w-full')} />
     </div>
   );
 });

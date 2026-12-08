@@ -1,0 +1,94 @@
+appId: ru.sovlium.electron.dev
+productName: sovlium
+copyright: Copyright © sovlium
+asar: true
+# @jitsi/robotjs loads a .node binary; with pnpm the automatic unpack detector
+# can miss it, and a native addon extracted to noexec /tmp fails at runtime.
+asarUnpack:
+  - '**/*.node'
+  - '**/@jitsi/robotjs/**'
+  - '**/node-gyp-build/**'
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: ../xi.web/build-electron
+    to: web
+extraMetadata:
+  main: out/main/index.js
+npmRebuild: false
+electronLanguages:
+  - en
+  - ru
+mac:
+  category: public.app-category.education
+  icon: resources/icons/icon.icns
+  # Ad-hoc signature only. This is not a Developer ID and it does not turn
+  # Gatekeeper off. Without it, a downloaded app is often reported as
+  # "damaged" on Apple Silicon, so Intel and Apple Silicon beta builds would
+  # not open. The user still allows the first launch in System Settings.
+  # TODO: after the Apple Developer certificate is available, set the signing
+  # identity, turn hardenedRuntime back on, and enable notarization.
+  # Then set MACOS_AUTOMATIC_UPDATES in src/main/updater-feed.ts.
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  notarize: false
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+  extendInfo:
+    NSCameraUsageDescription: sovlium uses the camera for video lessons.
+    NSMicrophoneUsageDescription: sovlium uses the microphone for video lessons.
+    NSScreenCaptureUsageDescription: sovlium captures the screen when you share it in a lesson.
+    NSAudioCaptureUsageDescription: sovlium records computer audio during a lesson.
+    NSUserNotificationsUsageDescription: sovlium shows lesson and message notifications.
+    CFBundleURLTypes:
+      - CFBundleURLName: sovlium
+        CFBundleURLSchemes:
+          - sovlium
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+dmg:
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+win:
+  icon: resources/icons/icon.ico
+  # Unsigned beta builds. SHA-512 from latest.yml is still verified by
+  # electron-updater. While this is false, publisherName is omitted from
+  # app-update.yml and Authenticode verification is skipped, so a missing
+  # certificate does not block the update. After the certificate is
+  # available, set this back to true.
+  verifyUpdateCodeSignature: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: ${productName}-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  shortcutName: sovlium
+  uninstallDisplayName: sovlium
+  artifactName: ${productName}-Setup-${version}.${ext}
+# GitHub stays the only publisher: `--publish always` still uploads the draft
+# release electron-vX.Y.Z, and latest.yml is generated once. The client feed
+# is rewritten into app-update.yml by afterPack, because a second publish
+# provider duplicates files in latest-mac.yml.
+afterPack: scripts/write-app-update-yml.mjs
+publish:
+  provider: github
+  owner: xi-effect
+  repo: xi.tutor
+  releaseType: draft
+  tagNamePrefix: electron-v

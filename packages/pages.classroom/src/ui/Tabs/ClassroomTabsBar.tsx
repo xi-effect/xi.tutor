@@ -28,7 +28,7 @@ export const ClassroomTabsBar = ({
   isMobile,
   extra,
 }: ClassroomTabsBarProps) => (
-  <div className="flex w-full shrink-0 items-center gap-3 px-5 sm:gap-4 sm:px-8 md:px-10">
+  <div className="flex w-full shrink-0 items-center gap-3" data-first-step="classroom-nav">
     <ClassroomBackButton />
     {isMobile ? (
       <div className="min-w-0 flex-1">
@@ -39,11 +39,11 @@ export const ClassroomTabsBar = ({
         tabs={tabs}
         activeTab={currentTab}
         onChange={onChange}
-        className={pageSwitcherTrackClass}
+        className={`${pageSwitcherTrackClass} min-w-0`}
         tabClassName={pageSwitcherTabClass}
         indicatorClassName={pageSwitcherIndicatorClass}
       />
     )}
-    {extra ? <div className="ml-auto flex shrink-0 items-center gap-2">{extra}</div> : null}
+    {extra ? <div className="ml-auto flex h-10 shrink-0 items-center gap-2">{extra}</div> : null}
   </div>
 );

@@ -4,10 +4,12 @@
  * (контракт — ./storedFileSrc.ts), не getFileUrl().
  */
 import type { DrContent, Editor, DrAssetId, DrShapeId } from '@ibodr/draw';
-import { uploadImageRequest, uploadFileRequest } from 'common.services';
+import { uploadFileIdRequest } from 'common.services';
+import { evaluateUpload } from 'common.subscription';
 import { resolveAssetUrl, getCachedBlobUrl } from './resolveAssetUrl';
 import { getRegisteredTokens } from './tokenRegistry';
-
+import { isInlineAssetSrc } from './storedFileSrc';
+import { runWithoutHistory } from './runWithoutHistory';
 /**
  * Описание одной "единицы работы" для фоновой докачки. Снимок props/meta
  * берётся ДО putContentOntoCurrentPage, чтобы избежать гонки чтения из
@@ -19,8 +21,10 @@ export interface PasteUploadTask {
   id: string;
   props: Record<string, any>;
   meta: Record<string, any> | undefined;
-  /** true — поддерживается uploadImageRequest (asset.type=image/video). */
+  /** true — исходный ассет image/video, клиентская проверка MIME остаётся. */
   canBeImage: boolean;
+  /** Подсказка типа для UX; загрузка идёт через единую ручку. */
+  uploadKind?: 'audio' | 'document' | 'presentation';
 }
 
 /**
@@ -69,7 +73,7 @@ export function preparePastedContent(
   }
 
   for (const shape of contentAny.shapes ?? []) {
-    if (shape.type !== 'audio' && shape.type !== 'pdf') continue;
+    if (shape.type !== 'audio' && shape.type !== 'pdf' && shape.type !== 'presentation') continue;
 
     if (isSameBoard && shape.meta?.originalSrc) {
       (shape.props as any).src = shape.meta.originalSrc;
@@ -82,6 +86,12 @@ export function preparePastedContent(
       props: { ...shape.props },
       meta: shape.meta,
       canBeImage: false,
+      uploadKind:
+        shape.type === 'audio'
+          ? 'audio'
+          : shape.type === 'presentation'
+            ? 'presentation'
+            : 'document',
     });
   }
 
@@ -100,12 +110,8 @@ export function preparePastedContent(
  * по каким-то причинам upload не удался и в документе остался `data:`/`blob:`,
  * подменяем на `meta.originalSrc` из снимка paste (обычный file-id), чтобы не
  * оставлять мегабайты base64 в Yjs и не сохранять мёртвые blob:-URL навсегда.
- * Это не «гарантия отображения» (ссылка может быть без токена), но гарантия
- * против «залипания» тяжёлого inline в CRDT.
  *
- * Абсолютная гарантия «вообще никогда не писать data: в синхронизируемое
- * хранилище» достигается только другим дизайном: временный preview вне записи
- * ассета (как у tldraw `createTemporaryAssetPreview`) до успешного upload.
+ * Preview живёт вне store (`editor.createTemporaryAssetPreview`) до успешного upload.
  *
  * Параллельность ограничена 5 запросами, чтобы не упереться в HTTP/1.1-лимит
  * браузера (6 коннектов на хост) и не перегружать бэкенд.
@@ -132,19 +138,23 @@ export function uploadPastedAssetsInBackground(
     if (task.kind === 'asset') {
       const existing = editor.getAsset(task.id as DrAssetId);
       if (!existing) return;
-      editor.updateAssets([
-        {
-          ...existing,
-          props: { ...existing.props, src: newSrc } as any,
-        },
-      ]);
+      runWithoutHistory(editor, () => {
+        editor.updateAssets([
+          {
+            ...existing,
+            props: { ...existing.props, src: newSrc } as any,
+          },
+        ]);
+      });
     } else {
       const shape = editor.getShape(task.id as DrShapeId);
       if (!shape) return;
-      editor.updateShape({
-        id: task.id as DrShapeId,
-        type: shape.type,
-        props: { ...(shape.props as any), src: newSrc },
+      runWithoutHistory(editor, () => {
+        editor.updateShape({
+          id: task.id as DrShapeId,
+          type: shape.type,
+          props: { ...(shape.props as any), src: newSrc },
+        } as Parameters<typeof editor.updateShape>[0]);
       });
     }
   };
@@ -178,28 +188,28 @@ function reconcilePasteInlineSources(editor: Editor, tasks: PasteUploadTask[]): 
       if (!asset) continue;
       const src = (asset.props as any)?.src as string | undefined;
       if (!src || !isInlineAssetSrc(src) || src === fallback) continue;
-      editor.updateAssets([
-        {
-          ...asset,
-          props: { ...asset.props, src: fallback } as any,
-        },
-      ]);
+      runWithoutHistory(editor, () => {
+        editor.updateAssets([
+          {
+            ...asset,
+            props: { ...asset.props, src: fallback } as any,
+          },
+        ]);
+      });
     } else {
       const shape = editor.getShape(task.id as DrShapeId);
       if (!shape) continue;
       const src = (shape.props as any)?.src as string | undefined;
       if (!src || !isInlineAssetSrc(src) || src === fallback) continue;
-      editor.updateShape({
-        id: task.id as DrShapeId,
-        type: shape.type,
-        props: { ...(shape.props as any), src: fallback },
+      runWithoutHistory(editor, () => {
+        editor.updateShape({
+          id: task.id as DrShapeId,
+          type: shape.type,
+          props: { ...(shape.props as any), src: fallback },
+        } as Parameters<typeof editor.updateShape>[0]);
       });
     }
   }
-}
-
-function isInlineAssetSrc(src: string): boolean {
-  return src.startsWith('data:') || src.startsWith('blob:');
 }
 
 async function resolveAndUploadOne(
@@ -235,7 +245,7 @@ async function doResolveAndUpload(
   destToken: string,
   remapped: Map<string, string>,
 ): Promise<string | null> {
-  const { props, meta, id, canBeImage } = task;
+  const { props, meta, id } = task;
   const src: string | undefined = props.src;
   if (!src) return null;
 
@@ -258,11 +268,14 @@ async function doResolveAndUpload(
   }
 
   // 1. data:/blob: URLs (e.g. from clipboard prefetch) or external http sources.
-  //    Our storage URLs always require `x-storage-token` header so plain fetch()
+  //    Our file URLs always require `x-content-token` header so plain fetch()
   //    against them is a guaranteed 403 — skip those.
   if (!blob) {
     const isInlineUrl = src.startsWith('data:') || src.startsWith('blob:');
-    const isExternalHttp = src.startsWith('http') && !src.includes('/storage-service/');
+    const isExternalHttp =
+      src.startsWith('http') &&
+      !src.includes('/storage-service/') &&
+      !src.includes('/content-service/');
     if (isInlineUrl || isExternalHttp) {
       try {
         blob = await fetchBlob(src);
@@ -304,10 +317,10 @@ async function doResolveAndUpload(
     const name = ensureFileExtension(rawName, mimeType);
     const file = new File([blob], name, { type: mimeType });
 
-    const isImage = canBeImage && mimeType.startsWith('image/');
-    const fileId = isImage
-      ? await uploadImageRequest({ file, token: destToken })
-      : await uploadFileRequest({ file, token: destToken });
+    // Без диалогов: в фоне просто оставляем ссылку на исходный файл.
+    if (!evaluateUpload(file, mimeType.startsWith('image/') ? 'image' : 'other').ok) return null;
+
+    const fileId = await uploadFileIdRequest({ file, token: destToken });
     // Контракт персиста: только id — см. utils/storedFileSrc.ts
     const newSrc = fileId;
 

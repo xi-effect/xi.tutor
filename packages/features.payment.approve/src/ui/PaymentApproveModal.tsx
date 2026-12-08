@@ -27,6 +27,7 @@ import {
   useGetRecipientInvoiceByTutor,
 } from 'common.services';
 import { useTranslation } from 'react-i18next';
+import { modalTitleClass, useAppTimeZone } from 'common.ui';
 
 type ApproveFormPropsT = {
   recipientInvoiceId: number;
@@ -50,6 +51,7 @@ const ApproveForm = ({
   isLoadingInvoice,
 }: ApproveFormPropsT) => {
   const { t } = useTranslation('paymentApprove');
+  useAppTimeZone();
   const { mutate: receiverConfirmationMutation, isPending } = usePaymentReceiverConfirmation({
     classroomId: paymentDetails.classroom_id?.toString(),
     onSuccess: () => {
@@ -69,7 +71,7 @@ const ApproveForm = ({
           <div className="col-span-1 flex flex-col">{formatDate(paymentDetails.created_at)}</div>
           <UserProfile
             userId={userData?.id ?? 0}
-            text={userData?.display_name ?? userData?.username ?? t('loading')}
+            text={userData?.display_name || t('loading')}
             label={isTutor ? t('roles.student') : t('roles.tutor')}
             src={`https://api.sovlium.ru/files/users/${userId}/avatar.webp`}
             className="col-span-2 sm:col-span-1"
@@ -143,7 +145,12 @@ const ApproveForm = ({
         <Button
           variant="default"
           className="w-38.5"
-          onClick={() => receiverConfirmationMutation(recipientInvoiceId.toString())}
+          onClick={() =>
+            receiverConfirmationMutation({
+              invoiceId: recipientInvoiceId.toString(),
+              revenue: data?.recipient_invoice?.total || paymentDetails.total,
+            })
+          }
           disabled={isPending}
           data-umami-event="payment-receiver-confirm"
         >
@@ -184,10 +191,12 @@ const AdvanceForm = ({
   isLoadingInvoice,
 }: AdvanceFormPropsT) => {
   const { t } = useTranslation('paymentApprove');
+  useAppTimeZone();
   const { form, handleSubmit, onSubmit, isLoading } = usePaymentApproveForm(
     recipientInvoiceId,
     isTutor,
     paymentDetails.classroom_id?.toString(),
+    data?.recipient_invoice?.total || paymentDetails.total,
   );
 
   const onFormSubmit = (data: PaymentFormData) => {
@@ -203,7 +212,7 @@ const AdvanceForm = ({
             <div className="col-span-1 flex flex-col">{formatDate(paymentDetails.created_at)}</div>
             <UserProfile
               userId={userData?.id ?? 0}
-              text={userData?.display_name ?? userData?.username ?? t('loading')}
+              text={userData?.display_name || t('loading')}
               label={isTutor ? t('roles.student') : t('roles.tutor')}
               src={`https://api.sovlium.ru/files/users/${userId}/avatar.webp`}
               className="col-span-2 sm:col-span-1"
@@ -344,6 +353,7 @@ export const PaymentApproveModal: FC<PaymentApproveModalPropsT> = ({
   recipientInvoiceId,
 }) => {
   const { t } = useTranslation('paymentApprove');
+  useAppTimeZone();
   const { data: user } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
 
@@ -387,9 +397,7 @@ export const PaymentApproveModal: FC<PaymentApproveModalPropsT> = ({
           >
             <Close className="fill-icon-primary h-5 w-5" />
           </ModalCloseButton>
-          <ModalTitle className="text-text-primary m-0 pr-10 sm:pr-0">
-            {t('modal.title')}
-          </ModalTitle>
+          <ModalTitle className={`${modalTitleClass} pr-10 sm:pr-0`}>{t('modal.title')}</ModalTitle>
           <ModalDescription className="sr-only">{t('modal.description')}</ModalDescription>
         </ModalHeader>
         {data && data.recipient_invoice.status !== 'wf_receiver_confirmation' && (

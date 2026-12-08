@@ -1,18 +1,29 @@
 import { ReactNode } from 'react';
 import { DrRichText, Editor } from '@ibodr/draw';
+import { TEXT_FONT_MARK } from './boardFonts';
 
 export type MarkFormatT =
-  'bold' | 'italic' | 'strike' | 'underline' | 'highlight' | 'link' | 'bulletList';
+  | 'bold'
+  | 'italic'
+  | 'strike'
+  | 'underline'
+  | 'highlight'
+  | 'link'
+  | 'bulletList'
+  | 'superscript'
+  | 'subscript';
 
 export type ActiveFormatesMapT = Record<MarkFormatT, boolean>;
 
 export type MarkT = {
-  type: MarkFormatT;
+  // textFont — гарнитура текста, а не переключатель форматирования (см. boardFontMarks).
+  type: MarkFormatT | typeof TEXT_FONT_MARK;
   attrs?: Record<string, string | null>;
 };
 
 export type RichNodeT = {
   type: string;
+  text?: string;
   attrs?: Record<string, string>;
   content?: RichNodeT[];
   marks?: MarkT[];
@@ -38,6 +49,9 @@ export type ChainedCommandsFallbackT = {
   toggleStrike?: () => { run: () => void };
   toggleUnderline?: () => { run: () => void };
   toggleHighlight?: () => { run: () => void };
+  toggleSuperscript?: () => { run: () => void };
+  toggleSubscript?: () => { run: () => void };
+  insertInlineMath?: (options: { latex: string }) => { run: () => void };
 };
 
 export type ShapeWithRichTextT = {

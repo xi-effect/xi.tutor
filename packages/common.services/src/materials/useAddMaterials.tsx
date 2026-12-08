@@ -1,13 +1,19 @@
 import { materialsApiConfig, MaterialsQueryKey } from 'common.api';
 import { getAxiosInstance } from 'common.config';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { handleError, showSuccess, findNextAvailableName } from 'common.services';
+import {
+  handleError,
+  showSuccess,
+  findNextAvailableName,
+  preventStorageWrite,
+} from 'common.services';
 import i18n from 'i18next';
 
 interface MaterialsResponseT {
   data: MaterialsDataT & {
     id: string;
-    createdAt: string;
+    updated_at: string;
+    tag_ids?: number[] | null;
   };
 }
 
@@ -16,7 +22,7 @@ interface MutationContext {
 }
 
 type MaterialItemT = {
-  name: string;
+  name?: string;
   content_kind: string;
 };
 
@@ -41,6 +47,8 @@ export const useAddMaterials = () => {
     MutationContext
   >({
     mutationFn: async (materialsData: MaterialsDataT) => {
+      preventStorageWrite();
+
       if (!validateKind(materialsData.content_kind)) {
         throw new Error('Invalid material kind');
       }
@@ -52,7 +60,7 @@ export const useAddMaterials = () => {
           queryKey: [MaterialsQueryKey.Materials],
         });
 
-        const existingMaterials: Array<{ name: string }> = [];
+        const existingMaterials: Array<{ name?: string }> = [];
         queries.forEach(([queryKey, data]) => {
           if (data) {
             const keyType = queryKey[1];

@@ -1,10 +1,20 @@
 import { LoadingScreen } from 'common.ui';
+import { saveBlob } from 'common.platform';
 import { boardChromeZClass, boardPanelClass } from '../../boardTheme';
 import { useKeyPress } from 'common.utils';
 import { useTheme } from 'common.theme';
 import { JSX } from 'react/jsx-runtime';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Editor, DrInstancePresence, Draw, DrawProps } from '@ibodr/draw';
+import { useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { Editor, Draw, DrawProps } from '@ibodr/draw';
+import { useShortcutRevision } from 'modules.shortcuts';
+import { BoardCameraBridge } from '../../../camera/BoardCameraBridge';
+import { createBoardUiOverrides } from '../../../shortcuts/boardUiOverrides';
+import { createDrawShortcutController } from '../../../shortcuts/ownedDrawShortcuts';
+import { useSearch } from '@tanstack/react-router';
+import i18n from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { cloneDroppedFile, useRetryFileQueue } from 'common.services';
+import { usePlanLimits } from 'common.subscription';
 import {
   useLockedShapeSelection,
   useDrawClipboard,
@@ -17,56 +27,101 @@ import {
   useBoardBackgroundSync,
 } from '../../../hooks';
 import { useYjsContext } from '../../../providers/YjsProvider';
-import { useFollowUserStore, useDrawStore } from '../../../store';
-import { boardCustomShapeUtils } from '../../../shapes/boardShapeUtils';
+import { buildBoardSnapshot, downloadBoardArchive } from '../../../utils/downloadBoardArchive';
 import { hiddenComponents } from '../../../utils/customConfig';
+import { BOARD_DRAW_THEMES } from '../../../utils/boardDrawTheme';
 import { Header } from '../header';
 import { Navbar } from '../toolbar';
+import { BoardChromeProvider } from '../../BoardChromeProvider';
+import { BoardToolLayer } from '../../boardToolLayer';
+import { useBoardChrome } from '../../useBoardChrome';
+import { BoardCanvasBackground } from './BoardCanvasBackground';
+import { BoardCollaboratorCursors } from './BoardCollaboratorCursors';
 import { CollaboratorCursor } from './CollaboratorCursor';
 import { CanvasOverlays } from './CanvasOverlays';
 import { FollowBanner } from './FollowBanner';
+import { BOARD_ZOOM_STEPS } from './followCamera';
+import { useFollowLeaderCamera } from './useFollowLeaderCamera';
 import { DrawZoomPanel } from './DrawZoomPanel';
-import '@ibodr/draw/draw.css';
-import './customstyles.css';
 import { UndoRedo } from '../toolbar/UndoRedo';
-import { normalizeStoredFileSrc } from '../../../utils/storedFileSrc';
-import { XiGeoTool } from '../../../shapes/geo';
-import { EmojiTool } from '../../../shapes/emoji';
-import { EmojiStickerTool } from '../../../shapes/emojiSticker';
-import { CoordinateAxesTool } from '../../../shapes/coordinate-axes';
-import { isShapeErasable, isEditableTarget, resetInflatedDrawScale } from '../../../utils';
+import '@ibodr/draw/draw.css';
+import 'katex/dist/katex.min.css';
+import './customstyles.css';
+import {
+  applyDrawStrokeClosePreference,
+  isShapeErasable,
+  isEditableTarget,
+  resetInflatedDrawScale,
+} from '../../../utils';
 import { TextEditorToolbarWithContext } from '../../../shapes/text/TextEditorToolbarWithContext';
+import { boardTextOptions } from '../../../shapes/text/boardTextOptions';
+import '../../../shapes/text/fonts/board-typing-fonts.css';
 import { insertAsset } from '../../../utils/uploadAsset';
-import { useRetryFileQueue } from 'common.services';
-import { useSearch } from '@tanstack/react-router';
+import {
+  registerBoardElementLimit,
+  syncBoardMaxShapesPerPage,
+} from '../../../utils/boardElementLimit';
+import { registerBoardAssetHygiene } from '../../../utils/boardAssetHygiene';
 import { hasBoardDeepLinkSearch, type BoardDeepLinkSearch } from '../../../utils/boardDeepLink';
-import { useTranslation } from 'react-i18next';
 import { isBoardStoreReady } from '../../../utils/boardStoreStatus';
+import {
+  decideInitialBoardCamera,
+  focusDemoBoardGuide,
+  hasDemoBoardGuide,
+  isUserCameraMove,
+} from '../../../demo/demoBoardGuideCamera';
+import { useDrawStore, useFollowUserStore, useBoardPreferencesStore } from '../../../store';
+import { boardCustomShapeUtils } from '../../../shapes/boardShapeUtils';
+import { boardCustomTools } from '../../../shapes/boardCustomTools';
+import { registerEmbedGuard } from '../../../shapes/embed/embedGuard';
+import { rememberBoardInsertPoint } from '../../../utils/boardInsertPoint';
+import { keepRepeatableToolsArmed } from '../../../utils/keepRepeatableToolsArmed';
+
+async function waitForBoardUploadToken(
+  tokenRef: MutableRefObject<string>,
+  timeoutMs = 15_000,
+): Promise<string> {
+  if (tokenRef.current) return tokenRef.current;
+
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    if (tokenRef.current) return tokenRef.current;
+  }
+
+  return tokenRef.current;
+}
 
 export const DrawCanvas = ({
   token,
   ...props
 }: JSX.IntrinsicAttributes & DrawProps & { token: string }) => {
-  const { t } = useTranslation('board');
   const [editor, setEditor] = useState<Editor | null>(null);
+  const shortcutRevision = useShortcutRevision();
+  const boardInstanceId = useId();
+  const shortcutController = useMemo(
+    () => createDrawShortcutController(boardInstanceId),
+    [boardInstanceId],
+  );
+  const boardUiOverrides = useMemo(() => {
+    void shortcutRevision;
+    return createBoardUiOverrides();
+  }, [shortcutRevision]);
+  const maxBoardElements = usePlanLimits().maxBoardElements;
 
   const { selectedElementId, selectElement, showDebugInfo } = useDrawStore();
   const { theme } = useTheme();
   const [shapeCount, setShapeCount] = useState(0);
-  const {
-    store,
-    status,
-    undo,
-    redo,
-    canUndo,
-    canRedo,
-    isReadonly,
-    getUserCamera,
-    setUserCamera,
-    provider,
-  } = useYjsContext();
-  const { followingPresenceId } = useFollowUserStore();
+  const { store, status, isReadonly, getUserCamera, setUserCamera, provider } = useYjsContext();
+  const { followingPresenceId, broadcasterPresenceId } = useFollowUserStore();
+  const allowPresentationZoom =
+    broadcasterPresenceId != null && followingPresenceId === broadcasterPresenceId;
   const appliedInitialCameraRef = useRef(false);
+  const userMovedCameraRef = useRef(false);
+  const savedCameraRestoredRef = useRef(false);
+  const cameraSettleRef = useRef({ startedAt: 0, w: 0, h: 0 });
+  const getUserCameraRef = useRef(getUserCamera);
+  getUserCameraRef.current = getUserCamera;
   const didResetDrawScaleRef = useRef(false);
   const search = useSearch({ strict: false }) as BoardDeepLinkSearch;
   const hasDeepLink = hasBoardDeepLinkSearch(search);
@@ -84,8 +139,10 @@ export const DrawCanvas = ({
   const drawComponents = useMemo(
     () => ({
       ...hiddenComponents,
+      Background: BoardCanvasBackground,
       InFrontOfTheCanvas: CanvasOverlays,
       CollaboratorCursor,
+      CollaboratorCursors: BoardCollaboratorCursors,
       RichTextToolbar: TextEditorToolbarWithContext,
     }),
     [],
@@ -99,6 +156,20 @@ export const DrawCanvas = ({
   useBoardDeepLinkFocus({ editor, ready: isBoardStoreReady(status) });
   useBoardBackgroundSync(editor);
   const { addToQueue } = useRetryFileQueue();
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  const addToQueueRef = useRef(addToQueue);
+  addToQueueRef.current = addToQueue;
+
+  useEffect(() => {
+    if (!editor) return;
+    return registerBoardElementLimit(editor);
+  }, [editor]);
+
+  useEffect(() => {
+    if (!editor) return;
+    syncBoardMaxShapesPerPage(editor);
+  }, [editor, maxBoardElements]);
 
   // Viewport bounds должны совпадать с .dr-canvas — overlay выделения рисуется на canvas
   // внутри этого элемента; синхронизация по .dr-container смещает screenBounds.
@@ -133,9 +204,11 @@ export const DrawCanvas = ({
       const win = window as unknown as {
         getBoardSnapshot?: () => unknown;
         showBoardImportOption?: () => void;
+        downloadBoardArchive?: (password: string) => Promise<unknown>;
       };
       delete win.getBoardSnapshot;
       delete win.showBoardImportOption;
+      delete win.downloadBoardArchive;
     };
   }, []);
 
@@ -226,22 +299,104 @@ export const DrawCanvas = ({
     }
   }, [editor, isReadonly]);
 
-  // Восстановление камеры пользователя при открытии доски (один раз после синка).
-  // При переходе по deep link камера выставляется в useBoardDeepLinkFocus.
+  // Камеру демодоски ставим после раскладки холста и только на первом заходе.
+  // Сдвиг пользователя и сохранённая камера следующих заходов это перебивают.
   useEffect(() => {
-    if (!editor || !isBoardStoreReady(status) || appliedInitialCameraRef.current || hasDeepLink)
-      return;
-    const saved = getUserCamera();
-    if (saved) {
-      editor.setCamera(saved);
-      appliedInitialCameraRef.current = true;
+    if (!editor || !isBoardStoreReady(status) || hasDeepLink) return;
+
+    if (cameraSettleRef.current.startedAt === 0) {
+      cameraSettleRef.current.startedAt = Date.now();
     }
-  }, [editor, status, hasDeepLink, getUserCamera]);
+
+    let applying = false;
+
+    const rememberFrame = (width: number, height: number) => {
+      cameraSettleRef.current.w = width;
+      cameraSettleRef.current.h = height;
+      appliedInitialCameraRef.current = true;
+    };
+
+    const apply = () => {
+      if (applying) return;
+      applying = true;
+      try {
+        const viewport = editor.getViewportScreenBounds();
+        const saved = getUserCameraRef.current();
+        const decision = decideInitialBoardCamera({
+          viewport: { w: viewport.width, h: viewport.height },
+          hasSavedCamera: saved != null,
+          savedRestored: savedCameraRestoredRef.current,
+          userMoved: userMovedCameraRef.current,
+          hasGuide: hasDemoBoardGuide(editor),
+          pageHasShapes: editor.getCurrentPageShapes().length > 0,
+          framed: { w: cameraSettleRef.current.w, h: cameraSettleRef.current.h },
+          elapsedMs: Date.now() - cameraSettleRef.current.startedAt,
+          placed: appliedInitialCameraRef.current,
+        });
+
+        if (decision === 'wait' || decision === 'keep') return;
+
+        if (decision === 'restore-saved') {
+          if (!saved) return;
+          editor.setCamera(saved);
+          savedCameraRestoredRef.current = true;
+          rememberFrame(viewport.width, viewport.height);
+          return;
+        }
+
+        if (decision === 'focus-guide') {
+          if (!focusDemoBoardGuide(editor)) return;
+          rememberFrame(viewport.width, viewport.height);
+          return;
+        }
+
+        rememberFrame(viewport.width, viewport.height);
+      } finally {
+        applying = false;
+      }
+    };
+
+    apply();
+
+    const unsubscribe = editor.store.listen((entry) => {
+      if (!applying && isUserCameraMove(entry.source, Object.values(entry.changes.updated))) {
+        userMovedCameraRef.current = true;
+      }
+      apply();
+    });
+    const container = editor.getContainer();
+    const observer = new ResizeObserver(() => apply());
+    observer.observe(container);
+    const stop = window.setTimeout(() => {
+      if (
+        userMovedCameraRef.current ||
+        savedCameraRestoredRef.current ||
+        appliedInitialCameraRef.current
+      ) {
+        return;
+      }
+      const saved = getUserCameraRef.current();
+      if (!saved) return;
+      applying = true;
+      editor.setCamera(saved);
+      applying = false;
+      savedCameraRestoredRef.current = true;
+      appliedInitialCameraRef.current = true;
+    }, 4000);
+
+    return () => {
+      window.clearTimeout(stop);
+      observer.disconnect();
+      unsubscribe();
+    };
+  }, [editor, status, hasDeepLink]);
 
   // Сохранение камеры при уходе: с вкладки, закрытии страницы или уходе с доски в приложении (без таймера — не дёргаем Document changed)
   useEffect(() => {
     if (!editor) return;
     const saveCameraIfNotFollowing = () => {
+      // Ранний кадр до раскладки не записываем: иначе угол холста закрепляется как камера пользователя.
+      if (!appliedInitialCameraRef.current && !userMovedCameraRef.current) return;
       if (!useFollowUserStore.getState().followingPresenceId) setUserCamera(editor.getCamera());
     };
     const onVisibilityChange = () => {
@@ -257,83 +412,8 @@ export const DrawCanvas = ({
     };
   }, [editor, setUserCamera]);
 
-  // Follow: вписываем вид ведущего в viewport ведомого (fit-to-bounds).
-  // На большом экране зум совпадает; на маленьком — уменьшается, чтобы видеть всю область.
-  // Используем стандартные поля tldraw presence (camera, screenBounds).
-  useEffect(() => {
-    if (!editor || !store || !followingPresenceId) return;
-
-    const id = followingPresenceId;
-    let raf = 0;
-
-    const sync = () => {
-      const presence = store.get(id as DrInstancePresence['id']) as DrInstancePresence | undefined;
-      if (!presence?.camera) return;
-
-      const leaderCam = presence.camera;
-      const leaderSB = presence.screenBounds;
-      if (!leaderSB || leaderSB.w <= 0 || leaderSB.h <= 0) return;
-
-      // Вид ведущего в page-space
-      const leaderPageW = leaderSB.w / leaderCam.z;
-      const leaderPageH = leaderSB.h / leaderCam.z;
-      const centerX = -leaderCam.x + leaderPageW / 2;
-      const centerY = -leaderCam.y + leaderPageH / 2;
-
-      const vp = editor.getViewportScreenBounds();
-
-      // Зум, при котором весь вид ведущего вписывается в наш viewport.
-      // Не зумим ближе, чем у ведущего (если наш экран больше).
-      const z = Math.min(leaderCam.z, vp.w / leaderPageW, vp.h / leaderPageH);
-
-      const target = {
-        x: -(centerX - vp.w / (2 * z)),
-        y: -(centerY - vp.h / (2 * z)),
-        z,
-      };
-
-      const cur = editor.getCamera();
-      if (
-        Math.abs(cur.x - target.x) < 0.5 &&
-        Math.abs(cur.y - target.y) < 0.5 &&
-        Math.abs(cur.z - target.z) < 0.001
-      )
-        return;
-
-      editor.setCameraOptions({ isLocked: false });
-      editor.setCamera(target);
-      editor.setCameraOptions({ isLocked: true });
-    };
-
-    const schedule = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        sync();
-      });
-    };
-
-    schedule();
-
-    const unsub = store.listen(
-      ({ changes }) => {
-        const added = (changes.added ?? {}) as Record<string, unknown>;
-        const updated = (changes.updated ?? {}) as Record<string, unknown>;
-        if (added[id] || updated[id]) schedule();
-      },
-      { scope: 'presence' },
-    );
-
-    const ro = new ResizeObserver(() => schedule());
-    ro.observe(editor.getContainer());
-
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      ro.disconnect();
-      unsub();
-      editor.setCameraOptions({ isLocked: false });
-    };
-  }, [editor, store, followingPresenceId]);
+  // Слежение за ведущим. В презентации ученик может менять масштаб, не отпуская центр кадра.
+  useFollowLeaderCamera(editor, store, followingPresenceId, allowPresentationZoom);
 
   // В режиме «Авто» синхронизируем isPenMode с текущим устройством при каждом pointerdown,
   // чтобы можно было переключаться между планшетом и мышью без смены настройки в меню.
@@ -370,145 +450,193 @@ export const DrawCanvas = ({
   }, [editor, status]);
 
   if (status === 'loading') return <LoadingScreen />;
+  if (status === 'error') {
+    return (
+      <div className="text-text-secondary flex h-full w-full items-center justify-center p-6 text-center text-sm">
+        {i18n.t('problem.board', { ns: 'board' })}
+      </div>
+    );
+  }
+
+  return (
+    <BoardChromeProvider toolbarVisible={!isReadonly}>
+      <div
+        id="whiteboard-container"
+        data-testid="board-canvas"
+        className="relative flex h-full w-full flex-col"
+      >
+        {/* z-0: stacking context — внутренние z-index draw/UI не выше @xipkg/modal (z-50) */}
+        <div className="relative z-0 flex-1 overflow-hidden">
+          {followingPresenceId && <FollowBanner />}
+          <div className="absolute inset-0">
+            <Draw
+              colorScheme={theme}
+              themes={BOARD_DRAW_THEMES}
+              onMount={(editor) => {
+                setEditor(editor);
+                syncBoardMaxShapesPerPage(editor);
+                editor.updateInstanceState({
+                  isGridMode: true,
+                  isDebugMode: false,
+                });
+                // Иначе при зуме < 100% карандаш масштабируется как 1/zoom и
+                // даже XS становится очень толстым («невозможно писать»).
+                editor.user.updateUserPreferences({ isDynamicSizeMode: false });
+                resetInflatedDrawScale(editor);
+                editor.sideEffects.registerBeforeCreateHandler('shape', (shape) => {
+                  let next = shape;
+                  if (shape.type === 'draw' && shape.props.scale !== 1) {
+                    next = { ...shape, props: { ...shape.props, scale: 1 } };
+                  }
+                  if (shape.type === 'highlight' && shape.props.scale !== 1) {
+                    next = { ...shape, props: { ...shape.props, scale: 1 } };
+                  }
+                  return applyDrawStrokeClosePreference(
+                    next,
+                    useBoardPreferencesStore.getState().autoCloseDrawShapes === true,
+                  );
+                });
+                editor.sideEffects.registerBeforeChangeHandler('shape', (_, next) =>
+                  applyDrawStrokeClosePreference(
+                    next,
+                    useBoardPreferencesStore.getState().autoCloseDrawShapes === true,
+                  ),
+                );
+
+                const inputMode = useDrawStore.getState().inputMode;
+                if (inputMode === 'pen') editor.updateInstanceState({ isPenMode: true });
+                else if (inputMode === 'mouse') editor.updateInstanceState({ isPenMode: false });
+
+                editor.sideEffects.registerBeforeChangeHandler('instance', (_, next) => {
+                  const mode = useDrawStore.getState().inputMode;
+                  if (mode === 'pen') return { ...next, isPenMode: true };
+                  if (mode === 'mouse') return { ...next, isPenMode: false };
+                  return next;
+                });
+
+                // Фильтр категорий ластика — только для локального стирания.
+                // Remote-удаления из Yjs/Hocuspocus нельзя блокировать: иначе у ученика
+                // останутся фигуры, которые репетитор уже стёр.
+                editor.sideEffects.registerBeforeDeleteHandler('shape', (shape, source) => {
+                  if (source !== 'user') return;
+                  if (editor.getCurrentToolId() !== 'eraser') return;
+                  if (!isShapeErasable(shape.type)) return false;
+                });
+
+                registerBoardAssetHygiene(editor);
+                registerEmbedGuard(editor);
+
+                editor.registerExternalContentHandler('files', async ({ files, point }) => {
+                  const dropped = files.map(cloneDroppedFile);
+                  const uploadToken = await waitForBoardUploadToken(tokenRef);
+                  if (!uploadToken) {
+                    console.error('Ошибка при загрузке файла: нет content token');
+                    return;
+                  }
+
+                  for (let index = 0; index < dropped.length; index += 1) {
+                    const file = dropped[index];
+                    if (!file) continue;
+                    const target = point
+                      ? { x: point.x + index * 28, y: point.y + index * 28 }
+                      : undefined;
+                    try {
+                      await insertAsset(editor, file, uploadToken, addToQueueRef.current, target);
+                    } catch (error) {
+                      console.error('Ошибка при загрузке файла:', error);
+                    }
+                  }
+                });
+
+                const win = window as unknown as {
+                  getBoardSnapshot?: () => unknown;
+                  showBoardImportOption?: () => void;
+                  downloadBoardArchive?: (password: string) => Promise<unknown>;
+                };
+                win.getBoardSnapshot = () => {
+                  const snapshot = buildBoardSnapshot(editor.store.allRecords());
+                  const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+                    type: 'application/json',
+                  });
+                  void saveBlob(blob, { fileName: `board-snapshot-${Date.now()}.json` });
+                  return snapshot;
+                };
+                win.downloadBoardArchive = (password: string) =>
+                  downloadBoardArchive({
+                    password,
+                    records: editor.store.allRecords(),
+                    token: tokenRef.current,
+                  });
+                win.showBoardImportOption = () => {
+                  window.dispatchEvent(new CustomEvent('showBoardImportJson'));
+                };
+                editor.setCameraOptions({ zoomSteps: BOARD_ZOOM_STEPS });
+                editor.updateInstanceState({ isToolLocked: false });
+
+                const rememberInsertPoint = (info: { name: string }) => {
+                  if (info.name !== 'pointer_down') return;
+                  if (editor.getCurrentToolId() !== 'select') return;
+                  const pagePoint = editor.inputs.getCurrentPagePoint();
+                  if (editor.getShapeAtPoint(pagePoint)) return;
+                  rememberBoardInsertPoint(pagePoint);
+                };
+                editor.on('event', rememberInsertPoint);
+                const releaseRepeatableTools = keepRepeatableToolsArmed(editor);
+                return () => {
+                  editor.off('event', rememberInsertPoint);
+                  releaseRepeatableTools();
+                };
+              }}
+              store={store}
+              tools={boardCustomTools}
+              shapeUtils={boardCustomShapeUtils}
+              components={drawComponents}
+              collaboratorCursorLayout={{
+                badgeOffset: { x: 2, y: 4 },
+                iconOffset: { x: -16, y: 2 },
+              }}
+              {...props}
+              overrides={boardUiOverrides}
+              {...({
+                shortcutController,
+              } as unknown as DrawProps)}
+              textOptions={boardTextOptions}
+            >
+              <BoardCameraBridge />
+              <Header />
+              {!isReadonly && <Navbar token={token} />}
+              <div
+                className={`${boardPanelClass} absolute bottom-20 left-4 ${boardChromeZClass} flex p-1 sm:hidden`}
+              >
+                <UndoRedo />
+              </div>
+              <DrawZoomPanel />
+              {showDebugInfo && editor && <BoardDebugBadge count={shapeCount} />}
+            </Draw>
+          </div>
+        </div>
+        <BoardToolLayer />
+      </div>
+    </BoardChromeProvider>
+  );
+};
+
+function BoardDebugBadge({ count }: { count: number }) {
+  const { t } = useTranslation('board');
+  const chrome = useBoardChrome();
 
   return (
     <div
-      id="whiteboard-container"
-      data-testid="board-canvas"
-      className="flex h-full w-full flex-col"
+      className="pointer-events-none absolute rounded-md bg-black/70 px-2 py-1 font-mono text-xs text-white"
+      style={
+        chrome.mirrored
+          ? { left: chrome.debugLeft, top: chrome.debugOffset }
+          : { left: chrome.debugLeft, bottom: chrome.debugOffset }
+      }
+      aria-live="polite"
     >
-      {/* z-0: stacking context — внутренние z-index draw/UI не выше @xipkg/modal (z-50) */}
-      <div className="relative z-0 flex-1 overflow-hidden">
-        {followingPresenceId && <FollowBanner />}
-        <div className="absolute inset-0">
-          <Draw
-            colorScheme={theme}
-            onMount={(editor) => {
-              setEditor(editor);
-              editor.updateInstanceState({
-                isGridMode: true,
-                isDebugMode: false,
-              });
-              // Иначе при зуме < 100% карандаш масштабируется как 1/zoom и
-              // даже XS становится очень толстым («невозможно писать»).
-              editor.user.updateUserPreferences({ isDynamicSizeMode: false });
-              resetInflatedDrawScale(editor);
-              editor.sideEffects.registerBeforeCreateHandler('shape', (shape) => {
-                if (shape.type === 'draw' && shape.props.scale !== 1) {
-                  return { ...shape, props: { ...shape.props, scale: 1 } };
-                }
-                if (shape.type === 'highlight' && shape.props.scale !== 1) {
-                  return { ...shape, props: { ...shape.props, scale: 1 } };
-                }
-                return shape;
-              });
-
-              const inputMode = useDrawStore.getState().inputMode;
-              if (inputMode === 'pen') editor.updateInstanceState({ isPenMode: true });
-              else if (inputMode === 'mouse') editor.updateInstanceState({ isPenMode: false });
-
-              editor.sideEffects.registerBeforeChangeHandler('instance', (_, next) => {
-                const mode = useDrawStore.getState().inputMode;
-                if (mode === 'pen') return { ...next, isPenMode: true };
-                if (mode === 'mouse') return { ...next, isPenMode: false };
-                return next;
-              });
-
-              // Фильтр категорий ластика — только для локального стирания.
-              // Remote-удаления из Yjs/Hocuspocus нельзя блокировать: иначе у ученика
-              // останутся фигуры, которые репетитор уже стёр.
-              editor.sideEffects.registerBeforeDeleteHandler('shape', (shape, source) => {
-                if (source !== 'user') return;
-                if (editor.getCurrentToolId() !== 'eraser') return;
-                if (!isShapeErasable(shape.type)) return false;
-              });
-
-              editor.registerExternalContentHandler('files', async ({ files }) => {
-                for (const file of files) {
-                  try {
-                    await insertAsset(editor, file, token, addToQueue);
-                  } catch (error) {
-                    console.error('Ошибка при загрузке файла:', error);
-                  }
-                }
-              });
-
-              const win = window as unknown as {
-                getBoardSnapshot?: () => unknown;
-                showBoardImportOption?: () => void;
-              };
-              win.getBoardSnapshot = () => {
-                const records = editor.store.allRecords();
-                const normalized = records.map((r) => {
-                  const raw = r as unknown as Record<string, unknown>;
-                  const rec = {
-                    ...r,
-                    props:
-                      raw.props && typeof raw.props === 'object'
-                        ? { ...(raw.props as Record<string, unknown>) }
-                        : raw.props,
-                  } as typeof r;
-                  const props = (rec as unknown as Record<string, unknown>).props as
-                    Record<string, unknown> | undefined;
-                  if (props?.src && typeof props.src === 'string') {
-                    props.src = normalizeStoredFileSrc(props.src);
-                  }
-                  return rec;
-                });
-                const snapshot = {
-                  records: normalized,
-                  byId: Object.fromEntries(normalized.map((r) => [r.id, r])),
-                };
-                const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
-                  type: 'application/json',
-                });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `board-snapshot-${Date.now()}.json`;
-                link.click();
-                URL.revokeObjectURL(url);
-                return snapshot;
-              };
-              win.showBoardImportOption = () => {
-                window.dispatchEvent(new CustomEvent('showBoardImportJson'));
-              };
-              editor.setCameraOptions({
-                zoomSteps: [0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3, 4, 8],
-              });
-            }}
-            store={store}
-            tools={[XiGeoTool, EmojiTool, CoordinateAxesTool, EmojiStickerTool]}
-            shapeUtils={boardCustomShapeUtils}
-            components={drawComponents}
-            collaboratorCursorLayout={{
-              badgeOffset: { x: 2, y: 4 },
-              iconOffset: { x: -16, y: 2 },
-            }}
-            {...props}
-          >
-            <Header />
-            {!isReadonly && (
-              <Navbar undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo} token={token} />
-            )}
-            <div
-              className={`${boardPanelClass} absolute bottom-20 left-4 ${boardChromeZClass} flex p-1 sm:hidden`}
-            >
-              <UndoRedo undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo} />
-            </div>
-            <DrawZoomPanel />
-            {showDebugInfo && editor && (
-              <div
-                className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-black/70 px-2 py-1 font-mono text-xs text-white"
-                aria-live="polite"
-              >
-                <div className="font-sans font-medium">{t('debug.title')}</div>
-                {t('debug.elementsCount', { count: shapeCount })}
-              </div>
-            )}
-          </Draw>
-        </div>
-      </div>
+      <div className="font-sans font-medium">{t('debug.title')}</div>
+      {t('debug.elementsCount', { count })}
     </div>
   );
-};
+}

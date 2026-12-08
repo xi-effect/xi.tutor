@@ -2,33 +2,45 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@xipkg/dropdown';
-import {
-  Copy,
-  H1,
-  H2,
-  H3,
-  Text,
-  Trash,
-  Image,
-  ArrowUp,
-  ArrowBottom,
-  Code,
-  Ul,
-  Ol,
-  Task,
-} from '@xipkg/icons';
-import { ReactNode } from 'react';
+import { Code, File, Image, Laptop, Link, Materials, BookOpened } from '@xipkg/icons';
+import { Activity } from 'modules.board/activities';
+import { insertActivityBlock } from '../../utils/insertActivityBlock';
+import { ActivityKindMenuItems } from './ActivityKindMenuItems';
+import { Fragment, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBlockMenuActions } from '../../hooks';
+import { cn } from '@xipkg/utils';
+import { useCurrentUser } from 'common.services';
+import { useBlockMenuActions, useYjsContext } from '../../hooks';
 import { Editor } from '@tiptap/core';
 import { useInterfaceStore } from '../../store/interfaceStore';
 import { ActiveBlockT } from '../../types';
+import { pickAndInsertComputerFiles } from '../../utils/pickAndInsertComputerFiles';
+import { BLOCK_OP_ACTIONS, INSERT_BLOCK_ACTIONS, type BlockOpKey } from '../../config/blockActions';
+import { BlockTextAlign, isAlignableTextBlock } from './TextAlignControl';
 
 const menuItemClass =
   'text-text-primary hover:bg-background-page focus:text-text-primary fill-icon-primary [&_svg]:fill-icon-primary h-7 gap-2 rounded p-1 text-sm';
+
+const menuSubTriggerClass = cn(
+  menuItemClass,
+  'relative pr-8',
+  'data-[state=open]:bg-background-page',
+  '[&>svg:last-child]:pointer-events-none [&>svg:last-child]:absolute [&>svg:last-child]:top-1/2 [&>svg:last-child]:right-1',
+  '[&>svg:last-child]:size-4 [&>svg:last-child]:!m-0 [&>svg:last-child]:-translate-y-1/2',
+  '[&>svg:last-child]:!fill-none [&>svg:last-child]:stroke-icon-primary',
+);
+
+const menuContentClass =
+  'border-border-default bg-background-surface text-text-primary flex w-auto flex-col gap-1 space-y-1 rounded-lg border p-2';
+
+export type BlockMenuMode = 'insert' | 'ops';
 
 type BlockMenuPropsT = {
   children: ReactNode;
@@ -37,10 +49,10 @@ type BlockMenuPropsT = {
   open: boolean;
   setOpen: (open: boolean) => void;
   getActiveBlock: () => ActiveBlockT | undefined;
+  /** Плюс — вставка, grip — операции над текущим блоком. */
+  mode: BlockMenuMode;
 };
 
-// оборачивает действие так чтобы оно выполнилось ПОСЛЕ того как DropdownMenu закончит своё закрытие/анимацию.
-// Это исключает вызов view.dispatch() внутри React-рендера Radix.
 function deferAction(fn: () => void) {
   return (e: Event) => {
     e.preventDefault();
@@ -55,21 +67,46 @@ export const BlockMenu = ({
   open,
   setOpen,
   getActiveBlock,
+  mode,
 }: BlockMenuPropsT) => {
   const { t } = useTranslation('editor');
   const isMac = navigator.platform.toUpperCase().includes('MAC');
-  const { openModal } = useInterfaceStore();
+  const { data: user } = useCurrentUser();
+  const isTutor = user?.default_layout === 'tutor';
+  const { openModal, openCloudPicker, openMathBankPicker } = useInterfaceStore();
+  const { storageItem } = useYjsContext();
   const { insertBlock, duplicate, remove, moveUp, moveDown, insertCode } = useBlockMenuActions(
     editor,
     getActiveBlock,
   );
 
-  // Блокируем меню если редактор в readonly режиме
+  const opHandlers: Record<BlockOpKey, () => void> = {
+    duplicate,
+    moveUp,
+    moveDown,
+    delete: remove,
+  };
+
   const shouldShow = editor && !isReadOnly && editor.isEditable !== false;
 
   if (!shouldShow) {
     return null;
   }
+
+  const alignBlock = mode === 'ops' ? getActiveBlock() : undefined;
+
+  const pickFromComputer = (fileMode: 'image' | 'file') => {
+    pickAndInsertComputerFiles(editor, storageItem.content_token, getActiveBlock(), fileMode);
+  };
+
+  const pickFromCloud = () => {
+    openCloudPicker(getActiveBlock());
+  };
+
+  const pickFromMathBank = () => {
+    void import('pages.bank/picker');
+    openMathBankPicker(getActiveBlock());
+  };
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
@@ -79,89 +116,145 @@ export const BlockMenu = ({
         side="right"
         align="start"
         onCloseAutoFocus={(e) => e.preventDefault()}
-        className="border-border-default bg-background-surface text-text-primary flex w-auto flex-col gap-1 space-y-1 rounded-lg border p-2"
+        className={menuContentClass}
       >
-        <DropdownMenuItem className={menuItemClass} onSelect={() => insertBlock('paragraph')}>
-          <Text size="sm" className="size-6" />
-          <span>{t('blockMenu.text')}</span>
-        </DropdownMenuItem>
+        {mode === 'insert' ? (
+          <>
+            <DropdownMenuLabel className="text-text-muted max-w-56 px-1 py-0.5 text-xs leading-snug font-normal">
+              {t('blockMenu.insertHint')}
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {INSERT_BLOCK_ACTIONS.map(({ type, labelKey, Icon }) => (
+              <DropdownMenuItem
+                key={type}
+                className={menuItemClass}
+                onSelect={() => insertBlock(type)}
+              >
+                <Icon size="sm" className="size-6" />
+                <span>{t(labelKey)}</span>
+              </DropdownMenuItem>
+            ))}
 
-        <DropdownMenuItem className={menuItemClass} onSelect={() => insertBlock('heading1')}>
-          <H1 size="sm" className="size-6" />
-          <span>{t('blockMenu.heading1')}</span>
-        </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger
+                className={menuSubTriggerClass}
+                data-umami-event="editor-activity-open"
+              >
+                <Activity className="size-6" />
+                <span>{t('blockMenu.exercise')}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className={menuContentClass}>
+                <ActivityKindMenuItems
+                  onSelect={(kind) => insertActivityBlock(editor, kind, getActiveBlock())}
+                />
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
 
-        <DropdownMenuItem className={menuItemClass} onSelect={() => insertBlock('heading2')}>
-          <H2 size="sm" className="size-6" />
-          <span>{t('blockMenu.heading2')}</span>
-        </DropdownMenuItem>
+            {isTutor ? (
+              <DropdownMenuItem
+                className={menuItemClass}
+                onSelect={pickFromMathBank}
+                data-umami-event="editor-math-bank-open"
+              >
+                <BookOpened size="sm" className="size-6" />
+                <span>{t('blockMenu.fromMathBank')}</span>
+              </DropdownMenuItem>
+            ) : null}
 
-        <DropdownMenuItem className={menuItemClass} onSelect={() => insertBlock('heading3')}>
-          <H3 size="sm" className="size-6" />
-          <span>{t('blockMenu.heading3')}</span>
-        </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className={menuSubTriggerClass}>
+                <File size="sm" className="size-6" />
+                <span>{t('blockMenu.file')}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className={menuContentClass}>
+                <DropdownMenuItem
+                  className={menuItemClass}
+                  onSelect={() => pickFromComputer('file')}
+                >
+                  <Laptop size="sm" className="size-6" />
+                  <span>{t('blockMenu.fromComputer')}</span>
+                </DropdownMenuItem>
+                {isTutor ? (
+                  <DropdownMenuItem className={menuItemClass} onSelect={pickFromCloud}>
+                    <Materials size="sm" className="size-6" />
+                    <span>{t('blockMenu.fromCloud')}</span>
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
 
-        <DropdownMenuItem className={menuItemClass} onSelect={() => insertBlock('bulletList')}>
-          <Ul size="sm" className="size-6" />
-          <span>{t('blockMenu.bulletList')}</span>
-        </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className={menuSubTriggerClass}>
+                <Image size="sm" className="size-6" />
+                <span>{t('blockMenu.image')}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className={menuContentClass}>
+                <DropdownMenuItem
+                  className={menuItemClass}
+                  onSelect={() => pickFromComputer('image')}
+                >
+                  <Laptop size="sm" className="size-6" />
+                  <span>{t('blockMenu.fromComputer')}</span>
+                </DropdownMenuItem>
+                {isTutor ? (
+                  <DropdownMenuItem className={menuItemClass} onSelect={pickFromCloud}>
+                    <Materials size="sm" className="size-6" />
+                    <span>{t('blockMenu.fromCloud')}</span>
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
+                  className={menuItemClass}
+                  onSelect={() => openModal('insertImageLink')}
+                >
+                  <Link size="sm" className="size-6" />
+                  <span>{t('blockMenu.fromLink')}</span>
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
 
-        <DropdownMenuItem className={menuItemClass} onSelect={() => insertBlock('orderedList')}>
-          <Ol size="sm" className="size-6" />
-          <span>{t('blockMenu.orderedList')}</span>
-        </DropdownMenuItem>
+            <DropdownMenuItem className={menuItemClass} onSelect={() => openModal('insertEmbed')}>
+              <Link size="sm" className="size-6" />
+              <span>{t('blockMenu.embed')}</span>
+            </DropdownMenuItem>
 
-        <DropdownMenuItem className={menuItemClass} onSelect={() => insertBlock('taskList')}>
-          <Task size="sm" className="size-6" />
-          <span>{t('blockMenu.taskList')}</span>
-        </DropdownMenuItem>
+            <DropdownMenuItem className={menuItemClass} onSelect={() => insertCode('')}>
+              <Code size="sm" className="size-6" />
+              <span>{t('blockMenu.insertCode')}</span>
+            </DropdownMenuItem>
+          </>
+        ) : (
+          <>
+            {isAlignableTextBlock(alignBlock?.node) ? (
+              <>
+                <div className="flex gap-0.5">
+                  <BlockTextAlign editor={editor} block={alignBlock} />
+                </div>
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
+            {BLOCK_OP_ACTIONS.map(({ key, labelKey, Icon, shortcut }) => {
+              const handler = opHandlers[key];
 
-        <DropdownMenuItem className={menuItemClass} onSelect={() => openModal('uploadImage')}>
-          <Image size="sm" className="size-6" />
-          <span>{t('blockMenu.image')}</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem className={menuItemClass} onSelect={() => insertCode('')}>
-          <Code size="sm" className="size-6" />
-          <span>{t('blockMenu.insertCode')}</span>
-        </DropdownMenuItem>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem className={menuItemClass} onSelect={duplicate}>
-          <Copy size="sm" className="size-6" />
-          <span className="text-sm">{t('blockMenu.duplicate')}</span>
-          <span className="text-xxs-base text-text-muted ml-auto">
-            {isMac ? '⌘+⇧+C' : 'Ctrl+Shift+C'}
-          </span>
-        </DropdownMenuItem>
-
-        <DropdownMenuItem
-          className="hover:bg-background-page h-7 gap-2 rounded p-1"
-          onSelect={deferAction(moveUp)}
-        >
-          <ArrowUp size="sm" className="size-6" />
-          <span className="text-sm">{t('blockMenu.moveUp')}</span>
-          <span className="text-xxs-base text-text-muted ml-auto">
-            {isMac ? '⌘+⇧+↑' : 'Ctrl+Shift+↑'}
-          </span>
-        </DropdownMenuItem>
-
-        <DropdownMenuItem
-          className="hover:bg-background-page h-7 gap-2 rounded p-1"
-          onSelect={deferAction(moveDown)}
-        >
-          <ArrowBottom size="sm" className="size-6" />
-          <span className="text-sm">{t('blockMenu.moveDown')}</span>
-          <span className="text-xxs-base text-text-muted ml-auto">
-            {isMac ? '⌘+⇧+↓' : 'Ctrl+Shift+↓'}
-          </span>
-        </DropdownMenuItem>
-
-        <DropdownMenuItem className={menuItemClass} onSelect={remove}>
-          <Trash size="sm" className="size-6" />
-          <span className="text-sm">{t('blockMenu.delete')}</span>
-          <span className="text-xxs-base text-text-muted ml-auto">{isMac ? '⌘+⌫' : 'Del'}</span>
-        </DropdownMenuItem>
+              return (
+                <Fragment key={key}>
+                  {key === 'delete' ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem
+                    className={menuItemClass}
+                    onSelect={
+                      key === 'moveUp' || key === 'moveDown' ? deferAction(handler) : handler
+                    }
+                  >
+                    <Icon size="sm" className="size-6" />
+                    <span>{t(labelKey)}</span>
+                    <span className="text-xxs-base text-text-muted ml-auto">
+                      {isMac ? shortcut.mac : shortcut.other}
+                    </span>
+                  </DropdownMenuItem>
+                </Fragment>
+              );
+            })}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

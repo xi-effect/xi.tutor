@@ -4,6 +4,7 @@ import {
   applySignupSuccessSideEffects,
   getSignupSuccessNavigation,
   handleSignupError,
+  isOutlookEmail,
 } from '../signupFormLogic';
 
 const axiosError = (status: number, detail?: string) => {
@@ -17,6 +18,23 @@ const axiosError = (status: number, detail?: string) => {
   };
   return error;
 };
+
+describe('isOutlookEmail', () => {
+  it('распознаёт потребительские домены Microsoft', () => {
+    expect(isOutlookEmail('user@outlook.com')).toBe(true);
+    expect(isOutlookEmail('  User@Outlook.RU ')).toBe(true);
+    expect(isOutlookEmail('user@hotmail.com')).toBe(true);
+    expect(isOutlookEmail('user@live.com')).toBe(true);
+    expect(isOutlookEmail('user@msn.com')).toBe(true);
+  });
+
+  it('не срабатывает на другие почты', () => {
+    expect(isOutlookEmail('user@gmail.com')).toBe(false);
+    expect(isOutlookEmail('user@notoutlook.com')).toBe(false);
+    expect(isOutlookEmail('outlook.com')).toBe(false);
+    expect(isOutlookEmail('')).toBe(false);
+  });
+});
 
 describe('getSignupSuccessNavigation', () => {
   it('ведёт на /welcome/email с search', () => {
@@ -41,23 +59,6 @@ describe('applySignupSuccessSideEffects', () => {
 
 describe('handleSignupError', () => {
   const t = (key: string) => key;
-
-  it('мапит username already → поле username', () => {
-    const setFormError = vi.fn();
-    const toast = vi.fn();
-    const setError = vi.fn();
-
-    handleSignupError(axiosError(400, 'Username already registered'), {
-      t,
-      setFormError,
-      toast,
-      setError,
-    });
-
-    expect(setFormError).toHaveBeenCalledWith('username', { message: 'errors.username_exists' });
-    expect(toast).toHaveBeenCalledWith('errors.username_exists');
-    expect(setError).toHaveBeenCalledWith('errors.username_exists');
-  });
 
   it('мапит email already → поле email', () => {
     const setFormError = vi.fn();

@@ -23,8 +23,10 @@ export {
   type PersistedRepeatedEventInstanceDetailsResponseDto,
   type VirtualRepeatedEventInstanceDetailsResponseDto,
   type EventInstancePersistedSlotDto,
+  type RepeatedPersistedInstanceSlotDto,
   type CreateClassroomEventRequestDto,
   type UpdateClassroomEventRequestDto,
+  type RepeatedEventInstanceMetadataPatchDto,
   type SoleEventInstanceDetailedDto,
   type PersistedRepeatedEventInstanceDetailedDto,
   type VirtualRepeatedEventInstanceDetailedDto,
@@ -51,6 +53,7 @@ export enum SchedulerQueryKey {
   GetStudentRepeatedEventInstanceDetails = 'GetStudentRepeatedEventInstanceDetails',
   CreateClassroomEvent = 'CreateClassroomEvent',
   UpdateClassroomEvent = 'UpdateClassroomEvent',
+  UpdateRepeatedEventInstanceMetadata = 'UpdateRepeatedEventInstanceMetadata',
   DeleteClassroomEvent = 'DeleteClassroomEvent',
   CancelEventInstance = 'CancelEventInstance',
   UncancelEventInstance = 'UncancelEventInstance',
@@ -106,6 +109,19 @@ export const schedulerApiConfig = {
     getUrl: (classroomId: string, eventId: string) =>
       `${classroomBase('tutor', classroomId)}/events/${eventId}/`,
     method: HttpMethod.PATCH,
+  },
+
+  /**
+   * name_override / description_override одного вхождения серии.
+   * `null` в поле сбрасывает override к name/description события.
+   */
+  [SchedulerQueryKey.UpdateRepeatedEventInstanceMetadata]: {
+    getUrl: (classroomId: string, repetitionModeId: string, instanceIndex: number) =>
+      `${classroomBase(
+        'tutor',
+        classroomId,
+      )}/repetition-modes/${repetitionModeId}/instances/${instanceIndex}/meta/`,
+    method: HttpMethod.PUT,
   },
 
   [SchedulerQueryKey.DeleteClassroomEvent]: {

@@ -1,9 +1,24 @@
-import React, { useState, useCallback } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useMediaQuery } from '@xipkg/utils';
 import { BubbleMenuWrapper } from './BubbleMenuWrapper/BubbleMenuWrapper';
 import { DragHandleWrapper } from './DragHandleWrapper';
+import { MobileEditorControls } from './MobileEditorControls';
 import { Editor } from '@tiptap/core';
-import { ImageUploadModal } from './FileUploadDialog';
+import { ImageLinkModal } from './ImageLinkModal';
+import { EmbedInsertModal } from './EmbedInsertModal';
+import { CloudFilesPicker } from 'pages.materials';
+import { useTranslation } from 'react-i18next';
+import { useInterfaceStore } from '../../store/interfaceStore';
+import { useYjsContext } from '../../hooks';
+import { insertLibraryFileToEditor } from '../../utils/insertLibraryFileToEditor';
+import { toast } from 'sonner';
+import { insertMathTaskToEditor } from '../../utils/insertMathTaskToEditor';
 import { normalizeSelectionAfterDrop } from '../../utils/normalizeSelectionAfterDrop';
+import { EDITOR_MOBILE_MEDIA_QUERY } from '../../const/breakpoints';
+
+const MathBankPicker = lazy(() =>
+  import('pages.bank/picker').then((module) => ({ default: module.MathBankPicker })),
+);
 
 type EditorToolkitProps = {
   editor: Editor;
@@ -11,8 +26,25 @@ type EditorToolkitProps = {
 };
 
 export const EditorToolkit: React.FC<EditorToolkitProps> = ({ editor, isReadOnly }) => {
+  const { t } = useTranslation('editor');
+  const isMobile = useMediaQuery(EDITOR_MOBILE_MEDIA_QUERY);
   const [hasMountedDragHandle, setHasMountedDragHandle] = useState(false);
   const initialFixDone = React.useRef(false);
+  const { storageItem } = useYjsContext();
+  const {
+    cloudPickerOpen,
+    closeCloudPicker,
+    mathBankPickerOpen,
+    closeMathBankPicker,
+    insertAnchor,
+  } = useInterfaceStore();
+  const [mathBankPickerMounted, setMathBankPickerMounted] = useState(false);
+
+  useEffect(() => {
+    if (mathBankPickerOpen) {
+      setMathBankPickerMounted(true);
+    }
+  }, [mathBankPickerOpen]);
 
   const handleDragEnd = useCallback(() => {
     // Сначала нормализуем выделение в след. тике, потом снова показываем BubbleMenu.
@@ -53,8 +85,49 @@ export const EditorToolkit: React.FC<EditorToolkitProps> = ({ editor, isReadOnly
           <DragHandleWrapper editor={editor} onDragEnd={handleDragEnd} isReadOnly={isReadOnly} />
         </div>
       )}
+      {isMobile && canShowToolbar && <MobileEditorControls editor={editor} />}
       <BubbleMenuWrapper editor={editor} isReadOnly={isReadOnly} />
-      <ImageUploadModal />
+      <ImageLinkModal />
+      <EmbedInsertModal />
+      <CloudFilesPicker
+        open={cloudPickerOpen}
+        onOpenChange={(open) => {
+          if (!open) closeCloudPicker();
+        }}
+        addLabel={t('blockMenu.cloudAddToNote')}
+        description={t('blockMenu.cloudFilesDescription')}
+        umamiPrefix="editor"
+        onSelect={async (file) => {
+          try {
+            await insertLibraryFileToEditor(editor, file, storageItem.content_token, insertAnchor);
+          } catch (error) {
+            console.error('Ошибка при вставке файла из облака:', error);
+          }
+        }}
+      />
+      {mathBankPickerMounted ? (
+        <Suspense fallback={null}>
+          <MathBankPicker
+            open={mathBankPickerOpen}
+            onOpenChange={(open) => {
+              if (!open) closeMathBankPicker();
+            }}
+            addLabel={t('blockMenu.mathBankAddToNote')}
+            description={t('blockMenu.mathBankDescription')}
+            umamiPrefix="editor"
+            analyticsSource="editor"
+            onSelect={async (task) => {
+              try {
+                const inserted = await insertMathTaskToEditor(editor, task, insertAnchor);
+                if (!inserted) toast.error(t('blockMenu.mathBankInsertFailed'));
+              } catch (error) {
+                console.error('Ошибка при вставке задания в заметку:', error);
+                toast.error(t('blockMenu.mathBankInsertFailed'));
+              }
+            }}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 };

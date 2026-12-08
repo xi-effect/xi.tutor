@@ -2,9 +2,10 @@
   "tabs": {
     "overview": "Overview",
     "materials": "Materials",
+    "files": "Files",
     "schedule": "Schedule",
     "payments": "Payments",
-    "info": "Information",
+    "info": "About",
     "section": "Section",
     "drawerTitle": "Classroom section"
   },
@@ -16,6 +17,8 @@
     "inviteToGroupDescription": "Send a group invite link",
     "createInvoice": "Create invoice",
     "createInvoiceDescription": "Issue an invoice for a completed lesson",
+    "uploadFiles": "Upload files",
+    "uploadFilesDescription": "Add files to the classroom",
     "deleteClassroom": "Delete classroom",
     "deleteClassroomDescription": "The classroom and all related data will be deleted",
     "deleting": "Deleting...",
@@ -43,19 +46,40 @@
   "materials": {
     "boards": "Boards",
     "notes": "Notes",
-    "noBoards": "No study boards",
-    "noBoardsDescription": "Add an interactive board for lessons",
-    "noNotes": "No notes",
-    "noNotesDescription": "Add a note to make lessons easier",
+    "files": "Files",
+    "noBoards": "Create your first board",
+    "noBoardsDescription": "You can add images, presentations, audio, and other files to a board",
+    "noBoardsStudent": "No boards yet",
+    "noBoardsStudentDescription": "Boards will appear here when the tutor adds them",
+    "noNotes": "Create your first note",
+    "noNotesDescription": "You can add text, lists, checklists, and images to a note",
+    "noNotesStudent": "No notes yet",
+    "noNotesStudentDescription": "Notes will appear here when the tutor adds them",
+    "noFiles": "No files yet",
+    "noFilesDescription": "Files shared with this classroom will appear here",
     "noMaterials": "No materials",
-    "emptyDescription": "Add interactive boards and notes to make lessons easier",
+    "emptyDescription": "To jot down ideas for lessons",
+    "noMaterialsStudent": "No materials yet",
+    "emptyStudentDescription": "Materials will appear here when the tutor adds them",
     "loadError": "Failed to load materials",
-    "noteCollaborative": "Note: Collaborative",
-    "noteTutorOnly": "Note: Tutor only",
-    "noteDrafts": "Note: Drafts",
-    "boardCollaborative": "Board: Collaborative",
-    "boardTutorOnly": "Board: Tutor only",
-    "boardDrafts": "Board: Drafts"
+    "noteCollaborative": "Note: can edit",
+    "noteCollaborativeHint": "The student can see the note and edit it",
+    "noteTutorOnly": "Note: view only",
+    "noteTutorOnlyHint": "The student can see the note but cannot edit it",
+    "noteDrafts": "Note: hidden from student",
+    "noteDraftsHint": "The student cannot see this note",
+    "boardCollaborative": "Board: can edit",
+    "boardCollaborativeHint": "The student can see the board and edit it",
+    "boardTutorOnly": "Board: view only",
+    "boardTutorOnlyHint": "The student can see the board but cannot edit it",
+    "boardDrafts": "Board: hidden from student",
+    "boardDraftsHint": "The student cannot see this board"
+  },
+  "files": {
+    "upload": "Upload file",
+    "emptyTitle": "No files yet",
+    "emptyDescription": "Upload a file to see it here",
+    "emptyStudentDescription": "Files will appear here when the tutor adds them"
   },
   "overview": {
     "materials": "Materials",
@@ -66,6 +90,8 @@
     "noLessonsDescription": "When lessons appear in the classroom schedule, they will show up here",
     "paymentsEmpty": "No payments",
     "paymentsEmptyDescription": "Invoices will appear here after they are issued",
+    "paymentsEmptyStudent": "No invoices yet",
+    "paymentsEmptyStudentDescription": "Invoices will appear here when the tutor issues them",
     "addStudentTitle": "Add a student to the group",
     "studentsEmptyDescription": "Add students to the group",
     "studentDeleted": "Student removed from the group",
@@ -82,7 +108,26 @@
     "loadFailed": "Load error"
   },
   "header": {
-    "noDescription": "No description"
+    "noDescription": "No description",
+    "editNamePlaceholder": "Enter a name",
+    "editNameAria": "Classroom name",
+    "editNameError": "Name cannot be empty",
+    "nextLesson": "Next lesson",
+    "nextLessonToday": "Today {{start}}–{{end}}",
+    "nextLessonTomorrow": "Tomorrow {{start}}–{{end}}",
+    "nextLessonOnDate": "{{date}} {{start}}–{{end}}"
+  },
+  "pausedBanner": {
+    "title": "Classroom is view-only",
+    "description": "Until the classroom is set to Studying, you cannot change details, lessons, materials, or calls. You can still browse existing items, revoke file access, and hide materials from the student. Change the status to edit again.",
+    "changeStatus": "Change status"
+  },
+  "lockedBanner": {
+    "title": "Classroom is unavailable",
+    "description": "This plan includes up to {{count}} active classrooms. This classroom is over the limit, so you cannot change lessons or materials here, and calls are unavailable. To use it again, pause another classroom or complete learning there.",
+    "descriptionFallback": "The active classroom limit has been reached. This classroom is over the limit, so you cannot change lessons or materials here, and calls are unavailable. To use it again, pause another classroom or complete learning there.",
+    "studentDescription": "Your tutor is not running lessons in this classroom right now. You can still browse what is already here.",
+    "changeStatus": "Change status"
   },
   "descriptionModal": {
     "title": "Edit description",
@@ -96,7 +141,11 @@
     "statusActive": "Studying",
     "statusPaused": "Paused",
     "statusFinished": "Completed",
-    "notePlaceholder": "This is a place for classroom notes. You can keep a lesson plan,\nparent contacts, and more. Tap to start editing"
+    "statusLocked": "Unavailable",
+    "statusLockedHint": "To set this classroom back to Studying, pause another classroom or complete learning there.",
+    "statusActiveLimitTooltip": "The active classroom limit is reached. Pause another classroom or complete learning there first.",
+    "notePlaceholder": "This is a place for classroom notes. You can keep a lesson plan,\nparent contacts, and more. Tap to start editing",
+    "students": "Students"
   },
   "autocomplete": {
     "loading": "Loading...",
@@ -112,7 +161,7 @@
     "any": "Any",
     "active": "Active",
     "paused": "Paused",
-    "locked": "Locked",
+    "locked": "Unavailable",
     "finished": "Finished",
     "individual": "Individual",
     "group": "Group",

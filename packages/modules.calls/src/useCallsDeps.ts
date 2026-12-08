@@ -11,6 +11,7 @@ import {
   useReactivateCall,
   useUpdateConferenceMetadata,
   useUpdateParticipantMetadata,
+  type UpdateConferenceMetadataData,
 } from 'common.services';
 import { env } from 'common.env';
 import { useCallsAddClassroomMaterials } from './useCallsAddClassroomMaterials';
@@ -117,12 +118,15 @@ export const useCallsDeps = (): CallsProviderDepsT => {
       },
       conferenceMetadata: {
         updateConferenceMetadata: async (data) => {
-          await updateConferenceMetadata.mutateAsync(data);
+          // Установленные типы порта ещё со старым active_material_id.
+          // Новый пакет передаёт { classroom_id, active_material }.
+          const payload = data as unknown as UpdateConferenceMetadataData;
+          await updateConferenceMetadata.mutateAsync(payload);
         },
       },
       appConfig: {
         getClassroomJoinLink: (classroomId) =>
-          `${env.VITE_APP_DOMAIN}/classrooms/${classroomId}?tab=overview&goto=call`,
+          `${env.VITE_APP_DOMAIN}/classrooms/${classroomId}?tab=boards&goto=call`,
       },
     }),
     [

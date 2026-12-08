@@ -1,4 +1,8 @@
-import type { LessonDurationThresholdMin } from 'common.utils';
+import {
+  createLessonOverlapState,
+  type LessonDurationThresholdMin,
+  type LessonOverlapState,
+} from 'common.utils';
 
 export type CallSessionAnalyticsState = {
   connectedAt: number | null;
@@ -19,9 +23,13 @@ export type CallSessionAnalyticsState = {
   prejoinViewedSent: boolean;
   mediaPermissionGrantedSent: boolean;
   mediaPermissionDeniedSent: boolean;
+  /** Уже отправили или решили не слать media_permission_requested в этой сессии */
+  mediaPermissionRequestedSent: boolean;
   /** Комната уже была connected в текущей сессии звонка → source=lesson */
   inLessonMediaContext: boolean;
   lessonId: string | null;
+  /** Совместное присутствие tutor и ученика внутри этой сессии звонка. */
+  overlap: LessonOverlapState;
 };
 
 export const createCallSessionAnalyticsState = (): CallSessionAnalyticsState => ({
@@ -42,8 +50,10 @@ export const createCallSessionAnalyticsState = (): CallSessionAnalyticsState => 
   prejoinViewedSent: false,
   mediaPermissionGrantedSent: false,
   mediaPermissionDeniedSent: false,
+  mediaPermissionRequestedSent: false,
   inLessonMediaContext: false,
   lessonId: null,
+  overlap: createLessonOverlapState(),
 });
 
 let callSessionState = createCallSessionAnalyticsState();

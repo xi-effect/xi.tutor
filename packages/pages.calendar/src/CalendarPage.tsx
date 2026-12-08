@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AddingLessonModal } from 'features.lesson.add';
 import {
   MovingLessonModal,
@@ -13,11 +13,13 @@ import {
   useCalendarSchedule,
   useSetEvents,
   useSetEventsLoading,
+  useSaveLessonMetadata,
   useStudentSchedule,
   useTutorSchedule,
 } from 'modules.calendar';
 import type { ChangeLessonFormData, ICalendarEvent } from 'modules.calendar';
-import { useCurrentUser, useUpdateClassroomEvent } from 'common.services';
+import { useCompleteFirstStep, useCurrentUser } from 'common.services';
+import { useAppTimeZone } from 'common.ui';
 
 function jsWeekdayToSeriesIndex(date: Date): number {
   const d = date.getDay();
@@ -78,11 +80,13 @@ const CalendarPageContent = () => {
   const [initialDate, setInitialDate] = useState<Date | null>(null);
   const [moveEvent, setMoveEvent] = useState<ICalendarEvent | null>(null);
 
-  const { visibleDays } = useCalendarSchedule();
-  const range = useMemo(() => getScheduleQueryRange(visibleDays), [visibleDays]);
+  const { weekDays } = useCalendarSchedule();
+  const timeZone = useAppTimeZone();
+  const range = useMemo(() => getScheduleQueryRange(weekDays, timeZone), [weekDays, timeZone]);
 
   const { data: user, isLoading: isUserLoading } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
+  useCompleteFirstStep('schedule', !isUserLoading && user?.default_layout === 'student');
 
   const tutorScheduleQuery = useTutorSchedule({
     ...range,
@@ -97,24 +101,26 @@ const CalendarPageContent = () => {
 
   const setEvents = useSetEvents();
   const setEventsLoading = useSetEventsLoading();
+  const hasLoadedScheduleRef = useRef(false);
+  if (scheduleQuery.data) hasLoadedScheduleRef.current = true;
 
   useEffect(() => {
-    setEventsLoading(scheduleQuery.isLoading || scheduleQuery.isFetching);
-  }, [scheduleQuery.isFetching, scheduleQuery.isLoading, setEventsLoading]);
+    setEventsLoading(scheduleQuery.isLoading && !hasLoadedScheduleRef.current);
+  }, [scheduleQuery.isLoading, setEventsLoading]);
 
   useEffect(() => {
     if (scheduleQuery.data) {
-      setEvents(mapScheduleItemsToCalendarEvents(scheduleQuery.data));
+      setEvents(mapScheduleItemsToCalendarEvents(scheduleQuery.data, timeZone));
       return;
     }
     if (scheduleQuery.isError) {
       setEvents([]);
     }
-  }, [scheduleQuery.data, scheduleQuery.isError, setEvents]);
+  }, [scheduleQuery.data, scheduleQuery.isError, setEvents, timeZone]);
 
   useEffect(() => () => setEvents([]), [setEvents]);
 
-  const updateClassroomEvent = useUpdateClassroomEvent();
+  const saveLessonMetadata = useSaveLessonMetadata();
 
   const handleAddLessonClick = (date?: Date) => {
     setInitialDate(date ?? null);
@@ -127,15 +133,15 @@ const CalendarPageContent = () => {
     const eventId = event.scheduler?.eventId;
     if (eventId == null) return;
 
-    const description = data.description?.trim() ?? '';
-    updateClassroomEvent.mutate({
-      classroomId,
-      eventId,
-      body: {
-        name: data.title.trim(),
-        description: description === '' ? null : description,
+    saveLessonMetadata(
+      {
+        classroomId,
+        eventId,
+        repetitionModeId: event.scheduler?.repetitionModeId,
+        instanceIndex: event.scheduler?.instanceIndex,
       },
-    });
+      data,
+    );
   };
 
   return (
@@ -148,12 +154,14 @@ const CalendarPageContent = () => {
           analyticsSource="schedule"
         />
       ) : null}
-      <CalendarModule
-        onAddLessonClick={isTutor ? handleAddLessonClick : undefined}
-        onLessonReschedule={(event) => setMoveEvent(event)}
-        onSaveLesson={isTutor ? handleSaveLesson : undefined}
-      />
-      {moveEvent != null ? (
+      <div data-first-step="schedule" className="min-h-0 flex-1">
+        <CalendarModule
+          onAddLessonClick={isTutor ? handleAddLessonClick : undefined}
+          onLessonReschedule={isTutor ? (event) => setMoveEvent(event) : undefined}
+          onSaveLesson={isTutor ? handleSaveLesson : undefined}
+        />
+      </div>
+      {isTutor && moveEvent != null ? (
         <MovingLessonModal
           key={moveEvent.id}
           open

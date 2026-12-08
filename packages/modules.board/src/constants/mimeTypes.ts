@@ -14,6 +14,7 @@ export const ALLOWED_IMAGE_MIME_TYPES = new Set([
 /**
  * Допустимые MIME-типы для аудио (whitelist).
  * Должно совпадать с AUDIO_ACCEPT в pickAndInsertAudio.
+ * Бэкенд: POST .../file-kinds/audio/files/
  */
 export const ALLOWED_AUDIO_MIME_TYPES = new Set([
   'audio/mpeg',
@@ -91,10 +92,34 @@ export const FILE_INPUT_EXTENSIONS = [
 
 export const FILE_INPUT_ACCEPT = [...FILE_INPUT_EXTENSIONS, ...ALL_ALLOWED_TYPES].join(',');
 
+export const IMAGE_INPUT_EXTENSIONS = [
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.gif',
+  '.webp',
+  '.bmp',
+  '.tif',
+  '.tiff',
+  '.ico',
+  '.avif',
+];
+
+export const IMAGE_INPUT_ACCEPT = [...IMAGE_INPUT_EXTENSIONS, ...ALLOWED_IMAGE_MIME_TYPES].join(
+  ',',
+);
+
 const PDF_MIME_TYPES = new Set(['application/pdf', 'application/x-pdf']);
+
+export const PPTX_MIME =
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 export function isPdfMime(type: string | undefined): boolean {
   return PDF_MIME_TYPES.has((type || '').toLowerCase());
+}
+
+export function isPresentationFile(file: { name: string; type: string }): boolean {
+  return file.name.toLowerCase().endsWith('.pptx') || file.type.toLowerCase() === PPTX_MIME;
 }
 
 export function getFileExtension(name: string): string | null {

@@ -19,12 +19,18 @@ import {
 } from '@tanstack/react-table';
 import { Button } from '@xipkg/button';
 import { ArrowUpRight } from '@xipkg/icons';
-import { useMediaQuery, cn } from '@xipkg/utils';
-import { RefObject } from 'react';
+import { cn, useMediaQuery } from '@xipkg/utils';
+import { MouseEvent, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EmptyPaymentsFull } from 'common.ui';
+import {
+  EmptyPaymentsFull,
+  PageEmptyState,
+  pageEmptyActionButtonClass,
+  pageEmptyIllustrationClass,
+} from 'common.ui';
 import { Loader } from './Loader';
 import { PaymentsTableSkeleton } from './PaymentsTableSkeleton';
+import { PaymentsFilteredEmpty } from './filters/PaymentsFilteredEmpty';
 import { UserRoleT } from '../../../common.api/src/types';
 import { RolePaymentT as CommonRolePaymentT } from 'common.types';
 import { GridVirtualizer } from '@xipkg/gridvirtualizer';
@@ -33,11 +39,9 @@ import { InvoiceCard } from 'features.invoice.card';
 /** База знаний — как в блоке «Оплата» на главной */
 const PAYMENTS_HELP_URL = 'https://support.sovlium.ru/payments';
 
-const emptyPaymentsHelpLinkClass =
-  'bg-background-page hover:bg-background-subtle text-xs-base h-8 rounded-lg px-4 font-medium text-text-primary';
-
-/** Высота под новую шапку (Playfair + pt/mt-10) */
-const TABLE_SHELL_HEIGHT = 'h-full';
+const isInteractiveRowTarget = (target: EventTarget | null) =>
+  target instanceof Element &&
+  Boolean(target.closest('button, a, input, textarea, select, [role="button"]'));
 
 export type VirtualizedPaymentsTableProps<T> = {
   parentRef: RefObject<HTMLDivElement | null>;
@@ -49,6 +53,8 @@ export type VirtualizedPaymentsTableProps<T> = {
   isError: boolean;
   currentUserRole: RoleT;
   onViewInvoice?: (payment: CommonRolePaymentT<UserRoleT>) => void;
+  filtersActive?: boolean;
+  onResetFilters?: () => void;
 };
 
 export const VirtualizedPaymentsTable = ({
@@ -60,9 +66,11 @@ export const VirtualizedPaymentsTable = ({
   isError,
   currentUserRole,
   onViewInvoice,
+  filtersActive = false,
+  onResetFilters,
 }: VirtualizedPaymentsTableProps<RolePaymentT<UserRoleT>>) => {
   const { t } = useTranslation('payments');
-  const isMobile = useMediaQuery('(max-width: 719px)');
+  const isMobile = useMediaQuery('(max-width: 960px)');
 
   const table = useReactTable({
     data,
@@ -79,47 +87,31 @@ export const VirtualizedPaymentsTable = ({
     return <PaymentsTableSkeleton isMobile={isMobile} />;
   }
 
+  if (notFoundItems && filtersActive && onResetFilters) {
+    return <PaymentsFilteredEmpty onReset={onResetFilters} />;
+  }
+
   if (notFoundItems) {
     return (
-      <div
-        className={cn(
-          'box-border flex w-full flex-col px-5 pb-5 sm:px-10 sm:pb-10',
-          TABLE_SHELL_HEIGHT,
-        )}
-      >
-        <div
-          className={cn(
-            'flex min-h-0 flex-1 flex-col items-center justify-center gap-8 overflow-hidden',
-            'px-6 py-10 sm:gap-10 sm:px-8 sm:py-12',
-          )}
-        >
-          <div className="flex max-w-md flex-col gap-2 text-center">
-            <p className="text-l-base text-text-primary font-semibold">
-              {isTutor ? t('empty.tutorTitle') : t('empty.studentTitle')}
-            </p>
-            <p className="text-s-base text-text-secondary dark:text-text-muted">
-              {isTutor ? t('empty.tutorDescription') : t('empty.studentDescription')}
-            </p>
-            {isTutor ? (
-              <div className="mt-4 flex justify-center">
-                <Button
-                  type="button"
-                  variant="none"
-                  className={emptyPaymentsHelpLinkClass}
-                  onClick={() => window.open(PAYMENTS_HELP_URL, '_blank', 'noopener,noreferrer')}
-                  data-umami-event="payments-page-empty-help"
-                >
-                  {t('empty.helpLink')}
-                  <ArrowUpRight className="fill-icon-primary ml-1 size-4 shrink-0" />
-                </Button>
-              </div>
-            ) : null}
-          </div>
-          <div className="flex w-full shrink-0 justify-center px-2" aria-hidden>
-            <EmptyPaymentsFull className="h-auto max-h-[200px] w-auto max-w-[240px] object-contain" />
-          </div>
-        </div>
-      </div>
+      <PageEmptyState
+        title={isTutor ? t('empty.tutorTitle') : t('empty.studentTitle')}
+        description={isTutor ? t('empty.tutorDescription') : t('empty.studentDescription')}
+        actions={
+          isTutor ? (
+            <Button
+              type="button"
+              variant="none"
+              className={pageEmptyActionButtonClass}
+              onClick={() => window.open(PAYMENTS_HELP_URL, '_blank', 'noopener,noreferrer')}
+              data-umami-event="payments-page-empty-help"
+            >
+              {t('empty.helpLink')}
+              <ArrowUpRight className="fill-icon-primary ml-1 size-4 shrink-0" />
+            </Button>
+          ) : undefined
+        }
+        illustration={<EmptyPaymentsFull className={pageEmptyIllustrationClass} />}
+      />
     );
   }
 
@@ -127,7 +119,7 @@ export const VirtualizedPaymentsTable = ({
     return (
       <div
         ref={parentRef}
-        className="h-[calc(100dvh-200px)] min-h-0 flex-1 overflow-auto py-1 pr-5"
+        className={cn('h-full min-h-0 flex-1 overflow-auto', isTutor && 'pb-20')}
       >
         <GridVirtualizer
           parentRef={parentRef}
@@ -154,7 +146,8 @@ export const VirtualizedPaymentsTable = ({
 
   return (
     <>
-      <Table className="xs:rounded-tl-2xl table-fixed rounded-none px-2">
+      {/* px-1 компенсирует разницу, чтобы названия столбцов выровнялись с контентом в строках */}
+      <Table className="xs:rounded-tl-2xl table-fixed rounded-none px-1">
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
@@ -171,17 +164,30 @@ export const VirtualizedPaymentsTable = ({
           ))}
         </TableHeader>
       </Table>
-
-      <div ref={parentRef} className="h-[calc(100dvh-224px)] flex-1 overflow-auto">
+      <div ref={parentRef} className="h-full min-h-0 flex-1 overflow-auto px-1">
+        {/* px-1 не дает обрезаться бордеру слева и справа у строки в таблице */}
         <GridVirtualizer<Row<RolePaymentT<UserRoleT>>>
           parentRef={parentRef}
           items={rows}
           isSingleColumn
           defaultRowHeight={50}
           renderItem={(item) => (
-            <Table className="table-fixed pr-5 pl-1">
+            <Table className="table-fixed">
               <TableBody>
-                <TableRow className="group hover:shadow-[0_0_0_1px_var(--xi-gray-30)]">
+                <TableRow
+                  className={cn(
+                    'group hover:shadow-[0_0_0_1px_var(--xi-gray-30)]',
+                    onViewInvoice && 'cursor-pointer',
+                  )}
+                  onClick={
+                    onViewInvoice
+                      ? (event: MouseEvent<HTMLTableRowElement>) => {
+                          if (isInteractiveRowTarget(event.target)) return;
+                          onViewInvoice(item.original);
+                        }
+                      : undefined
+                  }
+                >
                   {item.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id} style={{ width: cell.column.getSize() }}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -192,7 +198,6 @@ export const VirtualizedPaymentsTable = ({
             </Table>
           )}
         />
-
         <Loader isLoading={isLoading} isFetchingNextPage={isFetchingNextPage} />
       </div>
     </>

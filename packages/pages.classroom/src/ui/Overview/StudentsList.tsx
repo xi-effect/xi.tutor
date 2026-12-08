@@ -7,14 +7,16 @@ import {
   DropdownMenuTrigger,
 } from '@xipkg/dropdown';
 import { Button } from '@xipkg/button';
-import { MoreVert } from '@xipkg/icons';
+import { MoreVert, Trash } from '@xipkg/icons';
 import { ModalStudentsGroup, useDeleteStudentFromGroup } from 'features.group.manage';
 import {
   ConfirmDialog,
   EmptyClassrooms,
   cardMenuButtonClass,
+  cardMenuDeleteItemClass,
   cardMenuIconClass,
   cardMenuPositionClass,
+  cardMenuSurfaceClass,
 } from 'common.ui';
 import { ErrorState } from './ErrorState';
 import { GroupStudentsListSchema } from 'common.types';
@@ -27,13 +29,13 @@ import { SectionEmptyState } from '../SectionEmptyState';
 import { sectionEmptyStateIllustrationClass } from '../sectionEmptyStateIllustrationClass';
 import { WidgetCardsCarousel, widgetCardSlotClass } from '../WidgetCardsCarousel';
 import { emptyInviteButtonClass } from '../galleryShadowClass';
-import { cn } from '@xipkg/utils';
 
 type StudentsListPropsT = {
   classroomId: string;
+  readOnly?: boolean;
 };
 
-export const StudentsList = ({ classroomId }: StudentsListPropsT) => {
+export const StudentsList = ({ classroomId, readOnly = false }: StudentsListPropsT) => {
   const { t } = useTranslation('classroom');
   const { data: students, isLoading, isError, refetch } = useGroupStudentsList(classroomId);
   const deleteStudentMutation = useDeleteStudentFromGroup({ classroom_id: classroomId });
@@ -66,11 +68,13 @@ export const StudentsList = ({ classroomId }: StudentsListPropsT) => {
         minHeightClass="min-h-[160px]"
         illustration={<EmptyClassrooms className={sectionEmptyStateIllustrationClass} />}
         actions={
-          <ModalStudentsGroup>
-            <Button type="button" variant="none" className={emptyInviteButtonClass}>
-              {t('actions.addStudent')}
-            </Button>
-          </ModalStudentsGroup>
+          readOnly ? undefined : (
+            <ModalStudentsGroup>
+              <Button type="button" variant="none" className={emptyInviteButtonClass}>
+                {t('actions.addStudent')}
+              </Button>
+            </ModalStudentsGroup>
+          )
         }
       />
     );
@@ -93,12 +97,7 @@ export const StudentsList = ({ classroomId }: StudentsListPropsT) => {
       <WidgetCardsCarousel>
         {students.map(({ user_id, display_name }: GroupStudentsListSchema) => (
           <div key={user_id} className={widgetCardSlotClass}>
-            <div
-              className={cn(
-                'bg-background-surface relative flex h-full min-h-[120px] w-full flex-col justify-between rounded-2xl p-5',
-                'shadow-[0px_2px_8px_0px_rgba(0,0,0,0.08)]',
-              )}
-            >
+            <div className="bg-background-surface relative flex h-full min-h-[120px] w-full flex-col justify-between rounded-2xl p-5">
               <div className="flex items-center gap-2 pr-8">
                 <UserProfile
                   userId={user_id}
@@ -111,28 +110,34 @@ export const StudentsList = ({ classroomId }: StudentsListPropsT) => {
                 </h3>
               </div>
               <ContactsBadge userId={user_id} />
-              <div className={cardMenuPositionClass}>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button className={cardMenuButtonClass} variant="none" size="icon">
-                      <MoreVert className={cardMenuIconClass} />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    side="bottom"
-                    align="end"
-                    className="border-border-default bg-background-surface border p-1"
-                  >
-                    <DropdownMenuItem
-                      onClick={() => {
-                        setStudentToDelete({ userId: user_id, name: display_name ?? '' });
-                      }}
+              {readOnly ? null : (
+                <div className={cardMenuPositionClass}>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button className={cardMenuButtonClass} variant="none" size="icon">
+                        <MoreVert className={cardMenuIconClass} />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      side="bottom"
+                      align="end"
+                      className={cardMenuSurfaceClass}
+                      onCloseAutoFocus={(event) => event.preventDefault()}
                     >
-                      {t('actions.deleteFromGroup')}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
+                      <DropdownMenuItem
+                        error
+                        className={cardMenuDeleteItemClass}
+                        onClick={() => {
+                          setStudentToDelete({ userId: user_id, name: display_name ?? '' });
+                        }}
+                      >
+                        <Trash />
+                        {t('actions.deleteFromGroup')}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              )}
             </div>
           </div>
         ))}

@@ -1,71 +1,72 @@
 import { useState, type MouseEvent } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ClassroomT, IndividualClassroomT } from 'common.api';
+import {
+  ClassroomT,
+  IndividualClassroomT,
+  getClassroomDisplayName,
+  isClassroomOnPause,
+} from 'common.api';
 import { Button } from '@xipkg/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@xipkg/dropdown';
-import { MoreVert } from '@xipkg/icons';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@xipkg/tooltip';
+import { Edit, Group, MoreVert, PersonalData, Trash } from '@xipkg/icons';
+import { Tooltip, TooltipTrigger } from '@xipkg/tooltip';
 import { Avatar, AvatarFallback, AvatarImage } from '@xipkg/avatar';
-import { useCurrentUser, useDeleteClassroom, useUserByRole } from 'common.services';
+import { useCurrentUser, useDeleteClassroom } from 'common.services';
 import {
   ConfirmDialog,
+  CardTooltipContent,
   cardMenuButtonClass,
+  cardTypeIconBoxClass,
+  cardMenuDeleteItemClass,
   cardMenuIconClass,
+  cardMenuItemClass,
   cardMenuPositionClass,
+  cardMenuSeparatorClass,
+  cardMenuSurfaceClass,
 } from 'common.ui';
-import { StatusBadge, SubjectBadge } from 'features.classroom';
+import { StatusBadge, SubjectLabel } from 'features.classroom';
 import { ModalEditClassroomName } from 'pages.classrooms';
 import { StartLessonButton } from 'features.lesson.start';
 import { useTranslation } from 'react-i18next';
 
 type UserAvatarPropsT = {
   classroom: IndividualClassroomT;
-  isLoading: boolean;
+  label: string;
 };
-
-type RoleT = 'student' | 'tutor';
 
 const avatarSize = 'l';
 
-const UserAvatar = ({ isLoading, classroom }: UserAvatarPropsT) => {
-  const { data: user } = useCurrentUser();
-  const isTutor = user?.default_layout === 'tutor';
-
-  const userRole: RoleT = isTutor ? 'student' : 'tutor';
-  const { data } = useUserByRole(userRole, classroom.tutor_id ?? classroom.student_id ?? 0);
+const UserAvatar = ({ classroom, label }: UserAvatarPropsT) => {
+  const userId = classroom.tutor_id ?? classroom.student_id ?? 0;
+  const letter = label.trim()[0]?.toUpperCase() ?? '';
 
   return (
     <Avatar size={avatarSize}>
-      <AvatarImage
-        src={`https://api.sovlium.ru/files/users/${classroom.tutor_id ?? classroom.student_id ?? 0}/avatar.webp`}
-        alt="user avatar"
-      />
-      {isLoading || !data ? (
-        <AvatarFallback size={avatarSize} loading />
-      ) : (
-        <AvatarFallback size={avatarSize}>{data?.display_name[0].toUpperCase()}</AvatarFallback>
-      )}
+      <AvatarImage src={`https://api.sovlium.ru/files/users/${userId}/avatar.webp`} alt="" />
+      <AvatarFallback size={avatarSize}>{letter}</AvatarFallback>
     </Avatar>
   );
 };
 
 type ClassroomProps = {
-  isLoading: boolean;
   classroom: ClassroomT;
 };
 
-export const Classroom = ({ classroom, isLoading }: ClassroomProps) => {
+export const Classroom = ({ classroom }: ClassroomProps) => {
   const { t } = useTranslation('main');
   const navigate = useNavigate();
   const search = useSearch({ strict: false });
   const { data: user } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
+  const isInactive = isClassroomOnPause(classroom.status);
   const { deleteClassroom, isDeleting } = useDeleteClassroom();
+  const displayName = isTutor ? getClassroomDisplayName(classroom) : classroom.name;
 
   const [openEditModal, setOpenEditModal] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -80,7 +81,7 @@ export const Classroom = ({ classroom, isLoading }: ClassroomProps) => {
       to: '/classrooms/$classroomId',
       params: { classroomId: classroom.id.toString() },
       search: {
-        tab: 'overview',
+        tab: 'boards',
         ...filteredSearch,
       },
     });
@@ -109,7 +110,7 @@ export const Classroom = ({ classroom, isLoading }: ClassroomProps) => {
     <>
       <div
         onClick={handleClick}
-        className="group bg-background-surface relative flex h-48 w-full cursor-pointer flex-col justify-between rounded-2xl p-5 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.08)] transition-shadow duration-200 ease-linear hover:shadow-[0px_4px_12px_0px_rgba(0,0,0,0.1)]"
+        className="group bg-background-surface relative flex h-48 w-full cursor-pointer flex-col justify-between rounded-2xl p-5"
         data-umami-event="classroom-open"
         data-umami-event-classroom-id={classroom.id}
         role="button"
@@ -123,38 +124,38 @@ export const Classroom = ({ classroom, isLoading }: ClassroomProps) => {
         aria-label={t('classrooms.openClassroom')}
       >
         <div className="mr-8 flex min-w-0 items-center gap-2 overflow-hidden">
+          <div className={cardTypeIconBoxClass}>
+            {classroom.kind === 'group' ? (
+              <Group aria-label={t('classrooms.group')} />
+            ) : (
+              <PersonalData aria-label={t('classrooms.individual')} />
+            )}
+          </div>
           <StatusBadge status={classroom.status} kind={classroom.kind} />
-          {classroom.subject_id && (
-            <SubjectBadge
-              subjectId={classroom.subject_id}
-              isTooltip
-              className="overflow-hidden"
-              textClassName="truncate max-w-full"
-            />
-          )}
         </div>
 
-        <div className="flex flex-row items-center gap-2">
-          {classroom.kind === 'individual' && (
-            <UserAvatar classroom={classroom} isLoading={isLoading} />
-          )}
+        <div className="flex w-full min-w-0 flex-col gap-2">
+          <div className="flex flex-row items-center gap-2">
+            {classroom.kind === 'individual' && (
+              <UserAvatar classroom={classroom} label={displayName} />
+            )}
 
-          {classroom.kind === 'group' && (
-            <div className="bg-action-primary-background-default text-text-on-accent flex size-12 shrink-0 items-center justify-center rounded-full">
-              {classroom.name?.[0].toUpperCase() ?? ''}
-            </div>
-          )}
-
-          <Tooltip delayDuration={2000}>
-            <TooltipTrigger asChild>
-              <div className="flex min-w-0 flex-1 flex-row items-center">
-                <h3 className="text-s-base text-text-primary line-clamp-1 text-left font-medium">
-                  {classroom.name}
-                </h3>
+            {classroom.kind === 'group' && (
+              <div className="bg-action-primary-background-default text-text-on-accent flex size-12 shrink-0 items-center justify-center rounded-full">
+                {displayName?.[0]?.toUpperCase() ?? ''}
               </div>
-            </TooltipTrigger>
-            <TooltipContent>{classroom.name}</TooltipContent>
-          </Tooltip>
+            )}
+
+            <Tooltip delayDuration={2000}>
+              <TooltipTrigger asChild>
+                <h3 className="text-s-base text-text-primary min-w-0 flex-1 truncate text-left font-medium">
+                  {displayName}
+                </h3>
+              </TooltipTrigger>
+              <CardTooltipContent>{displayName}</CardTooltipContent>
+            </Tooltip>
+          </div>
+          {classroom.subject_id ? <SubjectLabel subjectId={classroom.subject_id} /> : null}
         </div>
 
         <div
@@ -187,14 +188,28 @@ export const Classroom = ({ classroom, isLoading }: ClassroomProps) => {
               <DropdownMenuContent
                 side="bottom"
                 align="end"
-                className="border-border-default bg-background-surface border p-1"
+                className={cardMenuSurfaceClass}
+                onCloseAutoFocus={(event) => event.preventDefault()}
               >
-                {classroom.kind === 'group' ? (
-                  <DropdownMenuItem onClick={handleOpenEditModal} data-umami-event="classroom-edit">
-                    {t('classrooms.rename')}
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem onClick={handleDeleteClick}>
+                {isInactive ? null : (
+                  <>
+                    <DropdownMenuItem
+                      className={cardMenuItemClass}
+                      onClick={handleOpenEditModal}
+                      data-umami-event="classroom-edit"
+                    >
+                      <Edit />
+                      {t('classrooms.rename')}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator className={cardMenuSeparatorClass} />
+                  </>
+                )}
+                <DropdownMenuItem
+                  error
+                  className={cardMenuDeleteItemClass}
+                  onClick={handleDeleteClick}
+                >
+                  <Trash />
                   {t('classrooms.delete')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -204,7 +219,8 @@ export const Classroom = ({ classroom, isLoading }: ClassroomProps) => {
       </div>
 
       <ModalEditClassroomName
-        name={classroom.name}
+        kind={classroom.kind}
+        name={displayName}
         open={openEditModal}
         classroomId={classroom.id}
         onClose={() => setOpenEditModal(false)}
@@ -214,7 +230,7 @@ export const Classroom = ({ classroom, isLoading }: ClassroomProps) => {
         open={deleteConfirmOpen}
         onOpenChange={setDeleteConfirmOpen}
         title={t('classrooms.deleteConfirm.title')}
-        description={t('classrooms.deleteConfirm.description', { name: classroom.name })}
+        description={t('classrooms.deleteConfirm.description', { name: displayName })}
         confirmLabel={isDeleting ? t('classrooms.deleting') : t('classrooms.deleteConfirm.confirm')}
         cancelLabel={t('classrooms.deleteConfirm.cancel')}
         onConfirm={handleConfirmDelete}

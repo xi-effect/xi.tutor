@@ -7,10 +7,11 @@ import { useTranslation } from 'react-i18next';
 import { AllLessons } from './AllLessons';
 import {
   getCalendarDayQueryRange,
+  lessonStartsOnDay,
   ScheduleDateCarousel,
+  useSaveLessonMetadata,
   useStudentSchedule,
   useTutorSchedule,
-  useUpdateClassroomEvent,
 } from 'modules.calendar';
 import type {
   ChangeLessonFormData,
@@ -18,6 +19,7 @@ import type {
   ScheduleLessonRow,
 } from 'modules.calendar';
 import { useCurrentUser } from 'common.services';
+import { getAppNow, useAppTimeZone } from 'common.ui';
 import { movingPropsFromLessonRow, scheduleItemToLessonRow } from './scheduleHelpers';
 import { WidgetHeader, widgetTitleClass } from '../WidgetHeader';
 import { galleryShadowHeaderInsetClass } from '../galleryShadowClass';
@@ -25,7 +27,7 @@ import { cn } from '@xipkg/utils';
 import { FORCE_MAIN_LISTS_LOADING } from '../../forceListsLoading';
 
 const getToday = () => {
-  const d = new Date();
+  const d = getAppNow();
   d.setHours(0, 0, 0, 0);
   return d;
 };
@@ -39,10 +41,11 @@ export const Lessons = () => {
   const [isTodayVisibleInCarousel, setIsTodayVisibleInCarousel] = useState(true);
   const [moveLesson, setMoveLesson] = useState<ScheduleLessonRow | null>(null);
 
+  const timeZone = useAppTimeZone();
   const { data: user, isLoading: isUserLoading } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
 
-  const updateEvent = useUpdateClassroomEvent();
+  const saveLessonMetadata = useSaveLessonMetadata();
 
   const handleReschedule = useCallback((lesson: ScheduleLessonRow) => {
     setMoveLesson(lesson);
@@ -51,20 +54,23 @@ export const Lessons = () => {
   const handleSaveLesson = useCallback(
     (lesson: ScheduleLessonRow, data: ChangeLessonFormData) => {
       if (lesson.classroomId == null || lesson.schedulerMeta == null) return;
-      const description = data.description?.trim() ?? '';
-      updateEvent.mutate({
-        classroomId: lesson.classroomId,
-        eventId: lesson.schedulerMeta.eventId,
-        body: {
-          name: data.title.trim(),
-          description: description === '' ? null : description,
+      saveLessonMetadata(
+        {
+          classroomId: lesson.classroomId,
+          eventId: lesson.schedulerMeta.eventId,
+          repetitionModeId: lesson.schedulerMeta.repetitionModeId,
+          instanceIndex: lesson.schedulerMeta.instanceIndex,
         },
-      });
+        data,
+      );
     },
-    [updateEvent],
+    [saveLessonMetadata],
   );
 
-  const range = useMemo(() => getCalendarDayQueryRange(selectedDate), [selectedDate]);
+  const range = useMemo(
+    () => getCalendarDayQueryRange(selectedDate, timeZone),
+    [selectedDate, timeZone],
+  );
   const tutorScheduleQuery = useTutorSchedule({
     ...range,
     enabled: !isUserLoading && isTutor === true,
@@ -78,14 +84,18 @@ export const Lessons = () => {
   const lessonsForSelectedDay = useMemo<ScheduleLessonRow[]>(() => {
     const items = scheduleQuery.data ?? [];
     return items
-      .filter((item) => item.cancelledAt == null)
+      .filter(
+        (item) =>
+          item.cancelledAt == null && lessonStartsOnDay(item.startsAt, selectedDate, timeZone),
+      )
       .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
-      .map(scheduleItemToLessonRow);
-  }, [scheduleQuery.data]);
+      .map((item) => scheduleItemToLessonRow(item, timeZone));
+  }, [scheduleQuery.data, selectedDate, timeZone]);
 
   const monthLabelInHeader = useMemo(() => {
     if (!visibleMonthInfo) return null;
-    const today = getToday();
+    const today = getAppNow(timeZone);
+    today.setHours(0, 0, 0, 0);
     if (
       visibleMonthInfo.year === today.getFullYear() &&
       visibleMonthInfo.monthIndex === today.getMonth()
@@ -93,7 +103,7 @@ export const Lessons = () => {
       return null;
     }
     return visibleMonthInfo.label;
-  }, [visibleMonthInfo]);
+  }, [visibleMonthInfo, timeZone]);
 
   const handleGoToToday = () => {
     setSelectedDate(getToday());
@@ -171,13 +181,14 @@ export const Lessons = () => {
             isLoading={
               FORCE_MAIN_LISTS_LOADING || scheduleQuery.isLoading || scheduleQuery.isFetching
             }
-            onReschedule={handleReschedule}
+            showTutorActions={isTutor}
+            onReschedule={isTutor ? handleReschedule : undefined}
             onSaveLesson={isTutor ? handleSaveLesson : undefined}
             onAddLesson={isTutor ? () => setOpen(true) : undefined}
           />
         </div>
       </div>
-      {moveLesson != null ? (
+      {isTutor && moveLesson != null ? (
         <MovingLessonModal
           open
           onOpenChange={(open) => {

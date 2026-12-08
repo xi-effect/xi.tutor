@@ -11,17 +11,20 @@ import {
   useTutorEventInstanceDetails,
   useTutorRepeatedEventInstanceDetails,
 } from 'common.services';
+import { isClassroomOnPause } from 'common.api';
 import { normalizeEventInstanceDetailsResponse } from 'common.services';
 import { formatLessonDate } from 'features.lesson.info';
 import type { ICalendarEvent } from '../ui/types';
-import { resolveSchedulerStartsAt, timeToString } from '../utils';
+import { instantToWallClock } from 'common.utils';
+import { useAppTimeZone } from 'common.ui';
+import { resolveSchedulerStartsAt, timeToString, toSeriesRepetition } from '../utils';
 import { useCalendarEvents } from '../store/eventsStore';
 import { useLessonClassroomPresentation } from './useLessonClassroomPresentation';
 import { StartLessonButton } from 'features.lesson.start';
 
 function safeTimeToString(primary: string | undefined | null, fallback: Date): string {
   if (primary != null && primary.length > 0) {
-    const d = new Date(primary);
+    const d = instantToWallClock(primary);
     if (!isNaN(d.getTime())) return timeToString(d);
   }
   const fb = new Date(fallback);
@@ -35,7 +38,7 @@ function resolveLessonDate(
 ): string | null {
   const raw = instanceDetails?.starts_at;
   if (raw != null && raw.length > 0) {
-    const d = new Date(raw);
+    const d = instantToWallClock(raw);
     if (Number.isFinite(d.getTime())) return formatLessonDate(d);
   }
   const d = new Date(event.start);
@@ -85,6 +88,7 @@ export const useLessonInfoModal = ({
   onSaveLesson,
 }: UseLessonInfoModalOptions = {}) => {
   const events = useCalendarEvents();
+  const timeZone = useAppTimeZone();
   const [selectedEvent, setSelectedEvent] = useState<ICalendarEvent | null>(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
 
@@ -105,6 +109,7 @@ export const useLessonInfoModal = ({
   );
 
   const classroomQuery = isTutor ? tutorClassroomQuery : studentClassroomQuery;
+  const isPaused = isClassroomOnPause(classroomQuery.data?.status);
 
   const eventInstanceId = resolvedEvent?.scheduler?.eventInstanceId ?? '';
   const canFetchInstanceDetails =
@@ -125,25 +130,29 @@ export const useLessonInfoModal = ({
   const repetitionModeId = resolvedEvent?.scheduler?.repetitionModeId ?? '';
   const repeatedInstanceIndex = resolvedEvent?.scheduler?.instanceIndex;
   const isRepeatedVirtual = resolvedEvent?.scheduler?.instanceKind === 'repeated_virtual';
+  const isRepeatedPersisted = resolvedEvent?.scheduler?.instanceKind === 'repeated_persisted';
   const canFetchRepeatedInstanceDetails =
     classroomId != null &&
     repetitionModeId.length > 0 &&
     typeof repeatedInstanceIndex === 'number' &&
     Number.isInteger(repeatedInstanceIndex) &&
     repeatedInstanceIndex >= 0;
+  const fetchRepeatedDetails =
+    canFetchRepeatedInstanceDetails &&
+    (isRepeatedVirtual || (isRepeatedPersisted && eventInstanceId.length === 0));
 
   const tutorRepeatedInstanceDetailsQuery = useTutorRepeatedEventInstanceDetails({
     classroomId: classroomId ?? 0,
     repetitionModeId,
     instanceIndex: typeof repeatedInstanceIndex === 'number' ? repeatedInstanceIndex : -1,
-    enabled: isTutor && isRepeatedVirtual && canFetchRepeatedInstanceDetails,
+    enabled: isTutor && fetchRepeatedDetails,
   });
 
   const studentRepeatedInstanceDetailsQuery = useStudentRepeatedEventInstanceDetails({
     classroomId: classroomId ?? 0,
     repetitionModeId,
     instanceIndex: typeof repeatedInstanceIndex === 'number' ? repeatedInstanceIndex : -1,
-    enabled: !isTutor && isRepeatedVirtual && canFetchRepeatedInstanceDetails,
+    enabled: !isTutor && fetchRepeatedDetails,
   });
 
   const repeatedInstanceDetailsQuery = isTutor
@@ -157,32 +166,64 @@ export const useLessonInfoModal = ({
     repeatedInstanceDetailsQuery.isPending;
 
   const rawInstanceDetails = isTutor
-    ? isRepeatedVirtual
+    ? fetchRepeatedDetails
       ? tutorRepeatedInstanceDetailsQuery.data
       : tutorInstanceDetailsQuery.data
-    : isRepeatedVirtual
+    : fetchRepeatedDetails
       ? studentRepeatedInstanceDetailsQuery.data
       : studentInstanceDetailsQuery.data;
 
+  const editDetailsQuery = fetchRepeatedDetails
+    ? isTutor
+      ? tutorRepeatedInstanceDetailsQuery
+      : studentRepeatedInstanceDetailsQuery
+    : isTutor
+      ? tutorInstanceDetailsQuery
+      : studentInstanceDetailsQuery;
+  const repeatingLesson = isRepeatedVirtual || isRepeatedPersisted;
+  const canLoadRepeatingDetails = fetchRepeatedDetails || canFetchInstanceDetails;
+  const repeatingMetadataLoading =
+    repeatingLesson && canLoadRepeatingDetails && editDetailsQuery.isPending;
+
   const instanceDetails = normalizeEventInstanceDetailsResponse(rawInstanceDetails);
+  const repeatingMetadataError =
+    repeatingLesson &&
+    !repeatingMetadataLoading &&
+    (!canLoadRepeatingDetails ||
+      editDetailsQuery.isError ||
+      (editDetailsQuery.isSuccess && instanceDetails == null));
+  const seriesRepetition = repeatingLesson
+    ? toSeriesRepetition({
+        kind: instanceDetails?.repetitionKind ?? resolvedEvent?.scheduler?.repetitionKind,
+        weeklyBitmaskUtc:
+          instanceDetails?.weeklyBitmaskUtc ?? resolvedEvent?.scheduler?.weeklyBitmask,
+        startsAt: instanceDetails?.repetitionStartsAt ?? resolvedEvent?.scheduler?.startsAt,
+        seriesStartsAt: instanceDetails?.repetitionStartsAt,
+        durationSeconds: instanceDetails?.repetitionDurationSeconds,
+        activePeriodDays: instanceDetails?.repetitionActivePeriodDays,
+        timeZone,
+        fallbackStartTime: resolvedEvent?.start != null ? timeToString(resolvedEvent.start) : null,
+        fallbackEndTime: resolvedEvent?.end != null ? timeToString(resolvedEvent.end) : null,
+      })
+    : null;
 
   const resolvedScheduleAt = useMemo(() => {
     const raw = instanceDetails?.starts_at;
     if (raw != null && raw.length > 0) {
-      const d = new Date(raw);
+      const d = instantToWallClock(raw, timeZone);
       if (Number.isFinite(d.getTime())) return d;
     }
     return resolvedEvent?.start;
-  }, [instanceDetails?.starts_at, resolvedEvent?.start]);
+  }, [instanceDetails?.starts_at, resolvedEvent?.start, timeZone]);
 
   const resolvedScheduleEndsAt = useMemo(() => {
     const raw = instanceDetails?.ends_at;
     if (raw != null && raw.length > 0) {
-      const d = new Date(raw);
+      const d = instantToWallClock(raw, timeZone);
       if (Number.isFinite(d.getTime())) return d;
     }
     return resolvedEvent?.end;
-  }, [instanceDetails?.ends_at, resolvedEvent?.end]);
+  }, [instanceDetails?.ends_at, resolvedEvent?.end, timeZone]);
 
   const changeLessonPresentation = useLessonClassroomPresentation({
     classroomId: resolvedEvent?.lessonInfo?.classroomId,
@@ -204,6 +245,7 @@ export const useLessonInfoModal = ({
 
   const showCancelFlow =
     isTutor &&
+    !isPaused &&
     classroomId != null &&
     resolvedEvent?.scheduler != null &&
     resolvedEvent.isCancelled !== true;
@@ -247,9 +289,11 @@ export const useLessonInfoModal = ({
               />
             ) : undefined
           }
-          onReschedule={() => onReschedule?.(resolvedEvent)}
+          onReschedule={
+            !isPaused && onReschedule != null ? () => onReschedule(resolvedEvent) : undefined
+          }
           changeLesson={
-            isTutor && resolvedEvent != null
+            isTutor && !isPaused && resolvedEvent != null
               ? {
                   hideClassroomAndSubject: false,
                   subjectName: changeLessonPresentation.subjectName,
@@ -258,8 +302,23 @@ export const useLessonInfoModal = ({
                     changeLessonPresentation.avatarUserId ??
                     resolvedEvent.lessonInfo?.teacherId ??
                     0,
-                  defaultTitle: resolvedEvent.title,
-                  defaultDescription: resolvedEvent.lessonInfo?.description ?? '',
+                  repeating: repeatingLesson,
+                  metadataLoading: repeatingMetadataLoading,
+                  metadataError: repeatingMetadataError,
+                  onRetryMetadata: () => {
+                    void editDetailsQuery.refetch();
+                  },
+                  defaultTitle: repeatingLesson
+                    ? (instanceDetails?.seriesName ?? '')
+                    : resolvedEvent.title,
+                  defaultDescription: repeatingLesson
+                    ? (instanceDetails?.seriesDescription ?? '')
+                    : (resolvedEvent.lessonInfo?.description ?? ''),
+                  defaultInstanceTitle: instanceDetails?.nameOverride ?? '',
+                  defaultInstanceDescription: instanceDetails?.descriptionOverride ?? '',
+                  seriesRepetition,
+                  instanceStartsAt: resolvedScheduleAt,
+                  instanceEndsAt: resolvedScheduleEndsAt,
                   onSave: (data) => onSaveLesson?.(resolvedEvent, data),
                 }
               : undefined

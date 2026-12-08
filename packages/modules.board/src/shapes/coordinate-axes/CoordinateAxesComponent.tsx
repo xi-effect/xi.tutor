@@ -23,6 +23,7 @@ export const CoordinateAxesComponent = ({ shape }: CoordinateAxesComponentProps)
     yDivisions,
     showLabels,
     equation,
+    extraEquations,
     color,
     plotColor,
   } = shape.props;
@@ -45,12 +46,12 @@ export const CoordinateAxesComponent = ({ shape }: CoordinateAxesComponentProps)
       yDivisions,
       showLabels,
       equation,
+      extraEquations,
       color,
       plotColor,
       theme,
       colorMode,
       editor,
-      shape,
     ],
   );
 
@@ -63,7 +64,7 @@ export const CoordinateAxesComponent = ({ shape }: CoordinateAxesComponentProps)
         position: 'relative',
       }}
     >
-      <SVGContainer>
+      <SVGContainer viewBox={`0 0 ${rw} ${rh}`} preserveAspectRatio="none">
         <CoordinateAxesSvgContent {...svgProps} />
       </SVGContainer>
     </HTMLContainer>

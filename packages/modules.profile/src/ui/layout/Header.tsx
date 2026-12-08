@@ -1,57 +1,32 @@
-import { Dispatch, SetStateAction, useMemo } from 'react';
-import { ArrowLeft, Close } from '@xipkg/icons';
-import { ModalCloseButton } from '@xipkg/modal';
-import { cn, useMediaQuery } from '@xipkg/utils';
-import { THEME_CUSTOMIZATION_ENABLED } from 'common.theme';
+import type { ReactNode } from 'react';
+import { ArrowLeft } from '@xipkg/icons';
 import { useTranslation } from 'react-i18next';
 
 type HeaderPropsT = {
-  activeItem: number | 'menu';
-  showContent: boolean;
-  setShowContent: Dispatch<SetStateAction<boolean>>;
-  handleClose: () => void;
+  title: string;
+  action?: ReactNode;
+  onBack?: () => void;
 };
 
-export const Header = ({ activeItem, showContent, setShowContent, handleClose }: HeaderPropsT) => {
+export const Header = ({ title, action, onBack }: HeaderPropsT) => {
   const { t } = useTranslation('profile');
-  const isMobile = useMediaQuery('(max-width: 719px)');
-
-  const menuLabels = useMemo(
-    () => [
-      t('menu.personalInfo'),
-      ...(THEME_CUSTOMIZATION_ENABLED ? [t('menu.personalisation')] : []),
-      t('menu.security'),
-      t('menu.notifications'),
-      t('menu.soundAndVideo'),
-      t('menu.effects'),
-      t('menu.report'),
-    ],
-    [t],
-  );
 
   return (
-    <div className="relative flex h-[40px] w-full items-center justify-start">
-      {isMobile && showContent && (
+    <div className="flex shrink-0 items-center gap-3">
+      {onBack ? (
         <button
           type="button"
-          onClick={() => setShowContent(false)}
-          className="h-10 w-10 bg-transparent p-2"
+          onClick={onBack}
+          aria-label={t('menu.back')}
+          className="text-text-secondary hover:bg-background-subtle hover:text-text-primary flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors"
         >
-          <ArrowLeft />
+          <ArrowLeft className="fill-icon-secondary size-6" />
         </button>
-      )}
-      {isMobile && showContent && (
-        <span className="ml-4 font-semibold">{menuLabels[Number(activeItem)]}</span>
-      )}
-      <ModalCloseButton
-        onClick={() => handleClose()}
-        variant="full"
-        className={cn(
-          'bg-background-page top-0 right-0 flex h-10 w-10 items-center justify-center rounded-full px-0 pt-0 sm:right-0',
-        )}
-      >
-        <Close className="fill-icon-primary h-5 w-5" />
-      </ModalCloseButton>
+      ) : null}
+      <h1 className="text-text-primary min-w-0 flex-1 truncate text-2xl leading-8 font-medium">
+        {title}
+      </h1>
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 };

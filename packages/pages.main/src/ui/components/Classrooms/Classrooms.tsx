@@ -9,7 +9,13 @@ import {
 import { Add, ArrowRight, Group, UserPlus } from '@xipkg/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@xipkg/tooltip';
 import { useNavigate } from '@tanstack/react-router';
-import { useCurrentUser, useFetchClassrooms, useFetchClassroomsByStudent } from 'common.services';
+import {
+  trackClassroomLimitReached,
+  useCurrentUser,
+  useFetchClassrooms,
+  useFetchClassroomsByStudent,
+} from 'common.services';
+import { tryStartClassroomCreate } from 'common.subscription';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ModalAddGroup } from 'features.group.add';
@@ -49,6 +55,14 @@ export const Classrooms = () => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [addGroupModalOpen, setAddGroupModalOpen] = useState(false);
+
+  const openAddGroupModal = () => {
+    if (!tryStartClassroomCreate()) {
+      trackClassroomLimitReached('other');
+      return;
+    }
+    setAddGroupModalOpen(true);
+  };
   const navigate = useNavigate();
 
   const filteredClassrooms = useMemo(() => {
@@ -74,8 +88,11 @@ export const Classrooms = () => {
       : t('classrooms.emptyInvite')
     : t('classrooms.emptyStudent');
 
+  const createGroupEmptyButtonClass =
+    'bg-background-page hover:bg-background-subtle text-xs-base-size flex h-8 items-center gap-2 rounded-lg px-4 font-medium text-text-primary';
+
   const inviteEmptyButtonClass =
-    'bg-status-info-background hover:bg-action-primary-background-disabled/50 active:bg-action-primary-background-disabled/50 text-xs-base flex h-8 items-center gap-2 rounded-lg border-transparent px-4 font-medium text-text-link';
+    'text-xs-base-size text-text-on-accent flex h-8 items-center gap-2 rounded-lg px-4 font-medium';
 
   const headerActions =
     isTutor && !isMobile ? (
@@ -118,7 +135,7 @@ export const Classrooms = () => {
                 className="border-border-default bg-background-surface focus:bg-background-surface data-highlighted:bg-background-page flex h-9 w-[272px] cursor-pointer flex-row items-center gap-2 rounded-lg border p-2 px-3 focus:outline-none"
                 onSelect={() => {
                   setDropdownOpen(false);
-                  setAddGroupModalOpen(true);
+                  openAddGroupModal();
                 }}
                 data-umami-event="classrooms-add-group"
               >
@@ -171,7 +188,7 @@ export const Classrooms = () => {
         <WidgetCardsCarousel>
           {filteredClassrooms.map((classroom) => (
             <div key={classroom.id} className={widgetCardSlotClass}>
-              <Classroom classroom={classroom} isLoading={isLoading} />
+              <Classroom classroom={classroom} />
             </div>
           ))}
         </WidgetCardsCarousel>
@@ -183,16 +200,28 @@ export const Classrooms = () => {
           illustration={<EmptyClassrooms className={emptyClassroomsIllustrationClass} />}
           actions={
             !isMobile ? (
-              <Button
-                type="button"
-                variant="none"
-                className={inviteEmptyButtonClass}
-                onClick={() => setInviteModalOpen(true)}
-                data-umami-event="classrooms-empty-invite"
-              >
-                {t('classrooms.inviteStudent')}
-                <UserPlus className="text-text-link size-4 shrink-0" />
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="primary"
+                  className={inviteEmptyButtonClass}
+                  onClick={() => setInviteModalOpen(true)}
+                  data-umami-event="classrooms-empty-invite"
+                >
+                  {t('classrooms.inviteStudent')}
+                  <UserPlus className="fill-action-primary-text text-text-on-accent size-4 shrink-0" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="none"
+                  className={createGroupEmptyButtonClass}
+                  onClick={openAddGroupModal}
+                  data-umami-event="classrooms-empty-create-group"
+                >
+                  {t('classrooms.createGroup')}
+                  <Group className="fill-icon-primary size-4 shrink-0" />
+                </Button>
+              </>
             ) : undefined
           }
         />

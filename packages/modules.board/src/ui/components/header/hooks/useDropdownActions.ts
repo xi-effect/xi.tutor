@@ -11,8 +11,15 @@ import { toast } from 'sonner';
 import { useEditor } from '@ibodr/draw';
 import type { DrRecord } from '@ibodr/draw';
 import { useYjsContext } from '../../../../providers/YjsProvider';
+import { saveBlob } from 'common.platform';
 import { useTranslation } from 'react-i18next';
 import { PNG_EXPORT_PIXEL_RATIO } from '../../../../utils/shapeSvgExport';
+import { isStorageQuotaReached, requestStorageLimitDialog } from 'common.subscription';
+import {
+  getRemainingBoardElements,
+  showBoardElementsLimitToast,
+} from '../../../../utils/boardElementLimit';
+import { releaseBoardInteractionLock } from '../../../../utils/releaseBoardInteractionLock';
 
 type BoardSnapshotJson = {
   records?: DrRecord[];
@@ -48,7 +55,7 @@ export const useDropdownActions = () => {
     classroomId: classroomId || '',
     id: materialIdValue,
   });
-  const { isReadonly, toggleReadonly } = useYjsContext();
+  const { isReadonly, forceReadonly, toggleReadonly } = useYjsContext();
 
   useEffect(() => {
     editor.updateInstanceState({ isReadonly });
@@ -77,16 +84,8 @@ export const useDropdownActions = () => {
         padding: 20,
       });
 
-      // Создаем ссылку для скачивания с названием доски
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
       const fileName = data?.name ? `${data.name}.png` : `board-${Date.now()}.png`;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      await saveBlob(blob, { fileName });
 
       toast.success(t('toast.exportSuccess'));
     } catch (error) {
@@ -110,7 +109,11 @@ export const useDropdownActions = () => {
       }
 
       editor.updateShapes(
-        unlockedShapes.map((shape) => ({ id: shape.id, type: shape.type, isLocked: true })),
+        unlockedShapes.map((shape) => ({
+          id: shape.id,
+          type: shape.type,
+          isLocked: true,
+        })) as Parameters<typeof editor.updateShapes>[0],
       );
 
       toast.success(t('toast.lockedCount', { count: unlockedShapes.length }));
@@ -133,7 +136,11 @@ export const useDropdownActions = () => {
       }
 
       editor.updateShapes(
-        lockedShapes.map((shape) => ({ id: shape.id, type: shape.type, isLocked: false })),
+        lockedShapes.map((shape) => ({
+          id: shape.id,
+          type: shape.type,
+          isLocked: false,
+        })) as Parameters<typeof editor.updateShapes>[0],
       );
 
       toast.success(t('toast.unlockedCount', { count: lockedShapes.length }));
@@ -155,9 +162,11 @@ export const useDropdownActions = () => {
 
       // Удаляем все фигуры
       editor.deleteShapes([...shapeIds]);
+      releaseBoardInteractionLock(editor);
       toast.success(t('toast.boardCleared'));
     } catch (error) {
       console.error('Ошибка при очистке доски:', error);
+      releaseBoardInteractionLock(editor);
       toast.error(t('toast.clearError'));
     }
   };
@@ -184,6 +193,16 @@ export const useDropdownActions = () => {
 
         if (toPut.length === 0) {
           toast.error(t('toast.importNoShapes'));
+          return;
+        }
+
+        const newShapes = toPut.filter((r) => r.typeName === 'shape' && !editor.store.has(r.id));
+        if (newShapes.length > 0 && isStorageQuotaReached()) {
+          requestStorageLimitDialog();
+          return;
+        }
+        if (newShapes.length > getRemainingBoardElements(editor)) {
+          showBoardElementsLimitToast();
           return;
         }
 
@@ -225,5 +244,6 @@ export const useDropdownActions = () => {
     unlockShapes,
     importBoardFromJson,
     isReadonly,
+    forceReadonly,
   };
 };

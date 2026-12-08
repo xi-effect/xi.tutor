@@ -1,13 +1,15 @@
 import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@xipkg/utils';
-import { Clock } from '@xipkg/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@xipkg/tooltip';
 import { UserProfile } from '@xipkg/userprofile';
-import { timeToString } from '../../../utils';
+import { isCalendarEventInPast, timeToString } from '../../../utils';
+import { formatLessonDuration } from '../../../utils/formatLessonDuration';
 import { CARD_MIN_WIDTH, CARD_MAX_WIDTH } from '../../../hooks/useKanbanColumns';
 import type { ICalendarEvent } from '../../types';
 import { useLessonClassroomPresentation } from '../../../hooks/useLessonClassroomPresentation';
 import { useInView } from '../../../hooks/useInView';
+import { LessonCopy } from '../LessonCopy/LessonCopy';
 
 /** Строка «кабинет»: аватар как в `UserProfile`, подпись с `truncate` и Tooltip только при обрезке. */
 function LessonCardClassroomLine({
@@ -46,7 +48,7 @@ function LessonCardClassroomLine({
         <TooltipTrigger asChild>
           <span
             ref={labelRef}
-            className="text-xs-base-size text-text-primary min-w-0 flex-1 truncate text-left leading-normal"
+            className="text-s-base text-text-primary min-w-0 flex-1 truncate text-left leading-tight font-medium"
           >
             {classroomName}
           </span>
@@ -75,30 +77,38 @@ type LessonCardProps = {
 };
 
 export const LessonCard = memo<LessonCardProps>(
-  ({ event, isToday, isNearestLesson, fullWidth, hideClassroomAndSubject = false, onClick }) => {
-    // const deleteEvent = useDeleteEvent();
-
+  ({
+    event,
+    isPast,
+    isToday,
+    isNearestLesson,
+    fullWidth,
+    hideClassroomAndSubject = false,
+    onClick,
+  }) => {
+    const { t } = useTranslation('calendar');
     const { ref: cardRef, isInView } = useInView<HTMLDivElement>();
 
     const startTime = event.isAllDay ? null : timeToString(new Date(event.start));
     const endTime = event.isAllDay ? null : timeToString(new Date(event.end));
+    const durationLabel =
+      startTime != null && endTime != null
+        ? formatLessonDuration(new Date(event.start), new Date(event.end), t)
+        : null;
 
     const teacherName = event.lessonInfo?.studentName ?? event.title;
     const teacherId = event.lessonInfo?.teacherId;
     const trimmedTitle = event.title.trim();
-    const lessonDescription = event.lessonInfo?.description?.trim();
-    const primaryHeading = trimmedTitle !== '' ? trimmedTitle : (lessonDescription ?? '');
-    const showDescriptionBelow =
-      trimmedTitle !== '' &&
-      lessonDescription != null &&
-      lessonDescription.length > 0 &&
-      lessonDescription !== trimmedTitle;
     const { classroomName, avatarUserId, subjectName } = useLessonClassroomPresentation({
       classroomId: event.lessonInfo?.classroomId,
       fallbackClassroomName: teacherName,
       fallbackAvatarUserId: teacherId,
       enabled: !hideClassroomAndSubject && isInView,
     });
+    const subjectLabel =
+      subjectName != null && subjectName.trim().toLowerCase() !== trimmedTitle.toLowerCase()
+        ? subjectName.trim()
+        : null;
 
     const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
       if (!onClick) return;
@@ -110,20 +120,21 @@ export const LessonCard = memo<LessonCardProps>(
 
     const nearestBorder = isNearestLesson && !event.isCancelled;
     const todayBorder = isToday && !event.isCancelled && !nearestBorder;
+    const isFaded = !isNearestLesson && (Boolean(isPast) || isCalendarEventInPast(event));
 
     return (
       <div
         ref={cardRef}
         className={cn(
-          'relative flex w-full flex-col rounded-2xl border p-5 transition-colors duration-300',
-          'group-hover:bg-background-subtle',
+          'relative flex w-full flex-col gap-2 rounded-2xl p-3 transition-[color,background-color,opacity,box-shadow] duration-200',
           nearestBorder
-            ? 'border-border-focus bg-background-surface border-2'
+            ? 'border-border-focus bg-background-surface border-2 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.06)]'
             : todayBorder
               ? 'border-border-selected bg-background-surface border-2'
-              : 'border-border-default bg-background-surface border',
+              : 'border-border-default bg-background-surface hover:border-border-strong border',
           event.type === 'rest' && 'bg-background-page dark:bg-background-subtle',
           onClick && 'cursor-pointer',
+          isFaded && 'opacity-60 hover:opacity-90',
         )}
         style={
           fullWidth ? { width: '100%' } : { minWidth: CARD_MIN_WIDTH, maxWidth: CARD_MAX_WIDTH }
@@ -134,49 +145,45 @@ export const LessonCard = memo<LessonCardProps>(
         tabIndex={onClick ? 0 : undefined}
         {...(onClick ? { 'data-umami-event': 'schedule-lesson-open' } : {})}
       >
-        <div className="flex min-w-0 flex-col gap-2">
-          {!hideClassroomAndSubject && subjectName != null ? (
-            <span className="text-text-disabled text-xs">{subjectName}</span>
-          ) : null}
+        {startTime != null && endTime != null ? (
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-text-primary text-s-base leading-none font-semibold tabular-nums">
+              {startTime}
+              <span className="text-text-disabled mx-1 font-normal">–</span>
+              {endTime}
+            </span>
+            {durationLabel != null ? (
+              <span className="text-text-disabled text-xs-base shrink-0 leading-none tabular-nums">
+                {durationLabel}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
-          {!hideClassroomAndSubject ? (
+        {!hideClassroomAndSubject ? (
+          <div className="flex min-w-0 flex-col gap-1">
             <LessonCardClassroomLine
               classroomName={classroomName}
               userId={avatarUserId ?? teacherId ?? 0}
             />
-          ) : null}
+            {subjectLabel != null ? (
+              <span className="text-text-secondary text-xs-base truncate leading-tight">
+                {subjectLabel}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
-          <p
-            className={cn(
-              'text-text-primary line-clamp-2 text-[14px] leading-snug font-semibold',
-              hideClassroomAndSubject ? 'mt-0' : 'mt-2',
-            )}
-          >
-            {primaryHeading}
-          </p>
-          {showDescriptionBelow ? (
-            <p className="text-text-secondary mt-1 line-clamp-2 text-xs leading-snug wrap-break-word">
-              {lessonDescription}
-            </p>
-          ) : null}
-
-          {startTime != null && endTime != null && (
-            <div className="mt-2 flex w-full items-center gap-2">
-              <div className="flex items-center gap-1">
-                <Clock className="fill-icon-disabled h-4 w-4 shrink-0" />
-                <span className="text-text-primary text-[14px]">{startTime}</span>
-              </div>
-              <span
-                className="bg-background-subtle dark:bg-background-subtle h-px flex-1 shrink-0"
-                aria-hidden
-              />
-              <div className="text-text-primary dark:text-text-primary flex items-center gap-1 text-sm">
-                <Clock className="fill-icon-disabled h-4 w-4 shrink-0" />
-                <span className="text-text-primary text-xs-base-size">{endTime}</span>
-              </div>
-            </div>
-          )}
-        </div>
+        <LessonCopy
+          classroomId={event.lessonInfo?.classroomId}
+          instanceKind={event.scheduler?.instanceKind}
+          eventInstanceId={event.scheduler?.eventInstanceId}
+          repetitionModeId={event.scheduler?.repetitionModeId}
+          instanceIndex={event.scheduler?.instanceIndex}
+          fallbackTitle={trimmedTitle}
+          fallbackDescription={event.lessonInfo?.description}
+          enabled={isInView}
+        />
       </div>
     );
   },

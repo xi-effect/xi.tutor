@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react';
-import { track, useEditor } from '@ibodr/draw';
+import { track, useEditor, useValue } from '@ibodr/draw';
 import { Input } from '@xipkg/input';
 import { Slider } from '@xipkg/slider';
 import { Checkbox } from '@xipkg/checkbox';
 import { Picker, ColorDot } from '../../ui/components';
-import { colorOptions } from '../../utils/customConfig';
+import { BOARD_COLORS } from '../../utils/boardColors';
 import type { CoordinateAxesShape } from './CoordinateAxesShape';
 import { PlotColorStyle } from '../shapeStyles';
 import { commitEquationForShape } from './utils/commitEquationForShape';
@@ -59,11 +59,16 @@ export const CoordinateAxesSettingsPicker = track(function CoordinateAxesSetting
   const editor = useEditor();
   const [open, setOpen] = useState(false);
 
-  const selectedShapes = editor.getSelectedShapes();
-  const shape =
-    selectedShapes.length === 1 && selectedShapes[0].type === 'coordinate-axes'
-      ? (selectedShapes[0] as CoordinateAxesShape)
-      : null;
+  const shape = useValue(
+    'axes-settings-shape',
+    () => {
+      const selectedShapes = editor.getSelectedShapes();
+      return selectedShapes.length === 1 && selectedShapes[0].type === 'coordinate-axes'
+        ? (selectedShapes[0] as CoordinateAxesShape)
+        : null;
+    },
+    [editor],
+  );
 
   const [equationDraft, setEquationDraft] = useState(() => shape?.props.equation ?? '');
   const [equationError, setEquationError] = useState<string | null>(null);
@@ -179,10 +184,11 @@ export const CoordinateAxesSettingsPicker = track(function CoordinateAxesSetting
           <div className="flex flex-col gap-2">
             <span className="text-text-primary text-sm font-medium">{t('axes.functionColor')}</span>
             <div className="flex flex-wrap items-center gap-1.5">
-              {colorOptions.map(({ name, class: colorClass }) => (
+              {BOARD_COLORS.map(({ name, class: colorClass, cssVar }) => (
                 <ColorDot
                   key={name}
                   colorClass={colorClass}
+                  colorCss={cssVar}
                   isSelected={shape.props.plotColor === name}
                   onClick={() =>
                     updateProps({ plotColor: name as typeof PlotColorStyle.defaultValue })

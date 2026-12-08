@@ -1,10 +1,9 @@
 import { type ReactNode, useCallback, useRef } from 'react';
 import { Button } from '@xipkg/button';
-import { Conference, HelpCircle, SoundOn, WhiteBoard } from '@xipkg/icons';
+import { Conference, HelpCircle, Notification, SoundOn, WhiteBoard } from '@xipkg/icons';
 import { Slider } from '@xipkg/slider';
 import { Toggle } from '@xipkg/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@xipkg/tooltip';
-import { useMediaQuery } from '@xipkg/utils';
 import { useSoundEffectsStore, SOUND_DEFAULTS, type SoundKey } from 'common.ui';
 import { useTranslation } from 'react-i18next';
 import { playSoundPreview } from './playSoundPreview';
@@ -140,18 +139,17 @@ type CategoryProps = {
 };
 
 const Category = ({ icon, title, children }: CategoryProps) => (
-  <div className="border-border-control rounded-2xl border p-4">
-    <div className="mb-4 flex items-center gap-2">
+  <section className="border-border-strong flex flex-col gap-2 rounded-2xl border p-4 md:p-5">
+    <div className="flex items-center gap-2">
       {icon}
-      <span className="dark:text-text-primary text-base font-semibold">{title}</span>
+      <h2 className="text-text-primary text-lg leading-6 font-medium">{title}</h2>
     </div>
     <div className="flex flex-col">{children}</div>
-  </div>
+  </section>
 );
 
 export const Effects = () => {
   const { t } = useTranslation('profile');
-  const isMobile = useMediaQuery('(max-width: 719px)');
 
   const chatMessageVolume = useSoundEffectsStore((s) => s.chatMessageVolume);
   const handRaiseVolume = useSoundEffectsStore((s) => s.handRaiseVolume);
@@ -159,15 +157,12 @@ export const Effects = () => {
   const userLeftVolume = useSoundEffectsStore((s) => s.userLeftVolume);
   const boardTimerEndVolume = useSoundEffectsStore((s) => s.boardTimerEndVolume);
   const boardTimerWarnVolume = useSoundEffectsStore((s) => s.boardTimerWarnVolume);
+  const notificationVolume = useSoundEffectsStore((s) => s.notificationVolume);
   const setSoundVolume = useSoundEffectsStore((s) => s.setSoundVolume);
 
   return (
     <>
-      {!isMobile && (
-        <h1 className="dark:text-text-primary mb-4 text-3xl font-semibold">{t('effects.title')}</h1>
-      )}
-
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-10">
         <Category
           icon={<Conference className="fill-icon-brand h-5 w-5" />}
           title={t('effects.videoConferences')}
@@ -198,6 +193,19 @@ export const Effects = () => {
             hint={t('effects.userLeftHint')}
             soundKey="userLeft"
             volume={userLeftVolume}
+            onVolumeChange={setSoundVolume}
+          />
+        </Category>
+
+        <Category
+          icon={<Notification className="fill-icon-brand h-5 w-5" />}
+          title={t('effects.platform')}
+        >
+          <SoundItem
+            label={t('effects.notification')}
+            hint={t('effects.notificationHint')}
+            soundKey="notification"
+            volume={notificationVolume}
             onVolumeChange={setSoundVolume}
           />
         </Category>

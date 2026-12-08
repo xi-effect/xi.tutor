@@ -6,6 +6,7 @@ import {
   getWeekStartForCenteredDate,
   getWeekStartForVisibleWindow,
   isPastDay,
+  isCalendarEventInPast,
   isWeekend,
   parseDateTime,
 } from '../calendarUtils';
@@ -13,9 +14,9 @@ import {
 describe('calendarUtils window helpers', () => {
   const anchor = new Date(2026, 6, 31); // 31 июля 2026, пятница
 
-  it('getWeekStartForVisibleWindow ставит anchor последним днём', () => {
-    const start = getWeekStartForVisibleWindow(anchor, 5);
-    expect(formatDate(start)).toBe('27.07.2026');
+  it('getWeekStartForVisibleWindow ставит anchor первым днём', () => {
+    const start = getWeekStartForVisibleWindow(anchor);
+    expect(formatDate(start)).toBe('31.07.2026');
   });
 
   it('getWeekStartForCenteredDate центрирует anchor', () => {
@@ -31,6 +32,32 @@ describe('calendarUtils day checks', () => {
     expect(isPastDay(new Date(2026, 3, 20), new Date(2026, 3, 21))).toBe(true);
     expect(isPastDay(new Date(2026, 3, 21), new Date(2026, 3, 21))).toBe(false);
   });
+
+  it('isCalendarEventInPast по окончанию слота', () => {
+    const now = new Date(2026, 3, 21, 15, 0, 0);
+    expect(
+      isCalendarEventInPast(
+        { start: new Date(2026, 3, 21, 13, 0, 0), end: new Date(2026, 3, 21, 14, 0, 0) },
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      isCalendarEventInPast(
+        { start: new Date(2026, 3, 21, 16, 0, 0), end: new Date(2026, 3, 21, 17, 0, 0) },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      isCalendarEventInPast(
+        {
+          start: new Date(2026, 3, 20),
+          end: new Date(2026, 3, 20),
+          isAllDay: true,
+        },
+        now,
+      ),
+    ).toBe(true);
+  });
 });
 
 describe('calendarUtils format/parse', () => {
@@ -45,10 +72,16 @@ describe('calendarUtils format/parse', () => {
     expect(parsed.getMinutes()).toBe(30);
   });
 
-  it('formatDateRangeDisplay без/с годом на границе', () => {
-    expect(formatDateRangeDisplay(new Date(2026, 2, 2), 7, 'ru-RU')).toContain('—');
-    expect(formatDateRangeDisplay(new Date(2025, 11, 30), 5, 'ru-RU')).toMatch(/2025/);
-    expect(formatDateRangeDisplay(new Date(2025, 11, 30), 5, 'ru-RU')).toMatch(/2026/);
+  it('formatDateRangeDisplay без года даже на границе лет', () => {
+    const sameYear = formatDateRangeDisplay(new Date(2026, 2, 2), 7, 'ru-RU');
+    expect(sameYear).toContain('—');
+    expect(sameYear).toMatch(/\d+ \p{L}{3}/u);
+    expect(sameYear).not.toMatch(/марта|августа|декабря|января/i);
+    expect(sameYear).not.toMatch(/20\d{2}/);
+
+    const crossYear = formatDateRangeDisplay(new Date(2025, 11, 30), 5, 'ru-RU');
+    expect(crossYear).toContain('—');
+    expect(crossYear).not.toMatch(/20\d{2}/);
   });
 
   it('getLessonCardSkeletonCountForDay стабилен для одной даты', () => {

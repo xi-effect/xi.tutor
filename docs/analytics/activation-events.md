@@ -32,23 +32,23 @@
 
 ## Инфраструктура
 
-| Модуль               | Путь                                                                        |
-| -------------------- | --------------------------------------------------------------------------- |
-| Helper               | `packages/common.utils/src/productAnalytics/umami.ts` → `trackProductEvent` |
-| Типы / EventMap      | `eventMap.ts`, `types.ts`, `events.ts`                                      |
-| `activation_flow_id` | `activationFlowId.ts` (localStorage, TTL 30 дней)                           |
-| `attempt_id`         | `attemptId.ts` → `createAttemptId()`                                        |
-| Error mappers        | `errorMappers.ts`                                                           |
-| Защита от дублей     | `once.ts` → `trackOnce`                                                     |
+| Модуль               | Путь                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| Helper               | `packages/common.utils/src/productAnalytics/umami.ts` → `trackProductEvent`                 |
+| Типы / EventMap      | `eventMap.ts`, `types.ts`, `events.ts`                                                      |
+| `activation_flow_id` | `activationFlowId.ts` (sessionStorage на попытку; после успеха привязка к одному `user_id`) |
+| `attempt_id`         | `attemptId.ts` → `createAttemptId()`                                                        |
+| Error mappers        | `errorMappers.ts`                                                                           |
+| Защита от дублей     | `once.ts` → `trackOnce`                                                                     |
 
 ### Общие свойства
 
 `trackProductEvent` автоматически добавляет:
 
 - `event_version: 1`
-- `activation_flow_id` — если уже создан
+- `activation_flow_id` — если в этой вкладке есть незавершённый signup или flow уже привязан к текущему пользователю. Завершённый id другого `user_id` не подмешивается.
 
-`user_id` передаётся через `umami.identify` / session properties, **не** в каждом event payload.
+`user_id` передаётся через `umami.identify(String(user.id), …)` — distinct id для склейки сессий — и дублируется в session properties. В каждом event payload его нет. Рядом уходят `role`, `onboarding_stage`, `source` и `client_surface` (`web` / `pwa` / `electron` / `native`). `display_name` в identify не передаётся.
 
 ### Окружения
 
@@ -110,6 +110,7 @@
 ```json
 {
   "activation_flow_id": "uuid",
+  "failed_fields": ["display_name | email | password | terms"],
   "reason": "required_field | invalid_email | weak_password | terms_not_accepted | multiple_fields",
   "field": "name | email | password | terms | multiple",
   "entry_point": "landing",
@@ -139,7 +140,7 @@
 {
   "activation_flow_id": "uuid",
   "attempt_id": "uuid",
-  "reason": "email_exists | username_exists | network_error | timeout | rate_limited | server_error | unknown",
+  "reason": "email_exists | network_error | timeout | rate_limited | server_error | unknown",
   "duration_ms": 800,
   "http_status_group": "4xx | 5xx | none",
   "entry_point": "landing",
@@ -204,6 +205,7 @@
 | Событие                     | Тип     | Когда                                           | Дедуп                 |
 | --------------------------- | ------- | ----------------------------------------------- | --------------------- |
 | `onboarding_started`        | Outcome | Первый вход в онбординг                         | 1× вкладка            |
+| `onboarding_role_selected`  | Outcome | Backend сохранил `default_layout`               | 1× роль / вкладка     |
 | `onboarding_step_viewed`    | UI      | Показан шаг                                     | 1× шаг / вкладка      |
 | `onboarding_step_completed` | Outcome | Backend подтвердил переход вперёд               | 1× шаг / вкладка      |
 | `onboarding_step_skipped`   | Outcome | Пропуск тура (`later` / `dismiss` / `no_steps`) | каждый skip           |
@@ -211,14 +213,14 @@
 | `onboarding_step_back`      | UI      | Успешный переход назад                          | каждый back           |
 | `onboarding_completed`      | Outcome | Backend stage `completed`                       | 1× вкладка            |
 
-Стабильные имена шагов: `email_confirmation` → `profile` → `role_selection` → `notifications` → `training` → `completed`.
+Стабильные имена шагов: `email_confirmation` → `profile` → `role_selection` → `training` → `completed`.
 
 ```json
 {
   "activation_flow_id": "uuid",
   "step": "profile",
   "step_index": 2,
-  "total_steps": 6,
+  "total_steps": 5,
   "user_role": "tutor",
   "event_version": 1
 }
@@ -283,17 +285,15 @@
 
 ### Приглашение (ученик)
 
-| Событие                        | Статус                  | Когда                             |
-| ------------------------------ | ----------------------- | --------------------------------- |
-| `student_invite_opened`        | новый                   | Ученик открыл `/invite/$inviteId` |
-| `student_invite_accept_submit` | новый                   | Перед API принятия                |
-| `invite_accepted_success`      | существующий (расширен) | Приглашение принято               |
-| `student_invite_accept_failed` | новый                   | Ошибка принятия                   |
+| Событие                        | Статус                  | Когда                                                                                                                                                                                                                                     |
+| ------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `student_invite_opened`        | новый                   | Ученик открыл `/invite/$inviteId`                                                                                                                                                                                                         |
+| `student_invite_accept_submit` | новый                   | Перед API принятия                                                                                                                                                                                                                        |
+| `invite_accepted_success`      | существующий (расширен) | Accept + tutorship + classroom созданы в одной транзакции; `id` кабинета есть в ответе. Финальная точка funnel до кабинета. Отдельное `classroom_created_from_invite` не отправляется.                                                    |
+| `student_invite_accept_failed` | новый                   | Ошибка принятия. `reason`: `invite_not_found` \| `already_connected` \| `self_invite` \| `authentication_required` \| `network_error` \| `server_error` \| `unknown`. Без `invite_expired` и `already_accepted`, без raw backend message. |
 
 ```json
 {
-  "invite_id": "code-from-url",
-  "tutor_id": "42",
   "attempt_id": "uuid",
   "student_authenticated": true,
   "invite_flow_version": 2,
@@ -302,27 +302,36 @@
 }
 ```
 
-Не передавать имя ученика, email, текст приглашения, полную ссылку.
+Не передавать имя ученика, email, текст приглашения, полную ссылку, raw token, classroom ID, tutor/user ID.
 
 **Источник:** `packages/pages.invites`
 
 #### Новая форма приглашения v2 (ученик) — `invite_flow_version: 2`
 
-| Событие                         | Когда                                                                   |
-| ------------------------------- | ----------------------------------------------------------------------- |
-| `student_invite_page_viewed`    | Страница `/invite/$inviteId` отрендерена, до ответа preview-запроса     |
-| `student_invite_signup_clicked` | Клик «Зарегистрироваться» на `SignInPage` при переходе по инвайт-ссылке |
-| `student_invite_login_clicked`  | Сабмит формы входа на `SignInPage` при переходе по инвайт-ссылке        |
+| Событие                         | Когда                                                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `student_invite_page_viewed`    | Страница `/invite/$inviteId` отрендерена; `student_authenticated` отличает unauth landing и already_auth |
+| `student_invite_signup_clicked` | Клик primary CTA «Зарегистрироваться…» на `/invite` или ссылки регистрации в invite-flow                 |
+| `student_invite_login_clicked`  | Клик secondary «Уже есть аккаунт? Войти» на `/invite` (fallback — открытие `/signin` из invite-ссылки)   |
 
 ```json
 {
   "invite_flow_version": 2,
   "invite_tracking_id": "sha256-hex-or-absent",
+  "student_authenticated": false,
+  "has_invite": true,
+  "invite_progress_track": "signup | signin | already_auth",
+  "invite_progress_step": "invite_open | auth | email | accept | accept_direct",
+  "invite_progress_current": 1,
+  "invite_progress_total": 5,
   "event_version": 1
 }
 ```
 
-`student_invite_signup_clicked` / `student_invite_login_clicked` фиксируются не на самой странице приглашения, а на `packages/pages.signin/src/ui/SignInPage.tsx` (там уже есть флаг `isInviteRedirect`) — root-guard (`apps/xi.web/src/pages/__root.tsx`) редиректит неавторизованных на `/signin` раньше, чем рендерится страница приглашения, поэтому реальная точка выбора «зарегистрироваться / войти» находится там. У этих двух событий нет надёжного `invite_tracking_id` (страница входа не хранит код приглашения в query) — поле не передаётся.
+Три трека: **signup** (4 шага), **signin** (3 шага), **already_auth** (1 шаг, `accept_direct`). На signup-треке экран выбора роли не показывается: у v2 после почты стадия уже `default-layout`, сохраняется роль ученика и делается переход на `training`. Имя собирается на регистрации.
+Формулы drop-off: [`invite-flow-v2.md`](./invite-flow-v2.md#метрики).
+
+`student_invite_signup_clicked` / `student_invite_login_clicked` отправляются по клику на `/invite/$inviteId` (registration-first). Fallback на `SignInPage` остаётся для прямого захода `/signin?redirect=/invite/...` и дедуплицируется через sessionStorage. `invite_tracking_id` считается из `invite.pending_code` / `search.invite` / `redirect`. Обычный `/signin` без invite в URL воронку не помечает.
 
 **Источник:** `packages/pages.invites`, `packages/pages.signin/src/ui/SignInPage.tsx`
 
@@ -359,16 +368,19 @@
 
 ### Запуск занятия и ВКС
 
-| Событие                    | Статус                  | Когда                                      |
-| -------------------------- | ----------------------- | ------------------------------------------ |
-| `prejoin_viewed`           | новый                   | Есть токен, ещё не `connected`             |
-| `lesson_started`           | существующий            | Репетитор инициировал старт (после токена) |
-| `lesson_joined`            | существующий            | Ученик вошёл                               |
-| `media_permission_granted` | новый                   | Камера/мик включены                        |
-| `media_permission_denied`  | новый                   | `MediaDevicesError`                        |
-| `call_connect_attempted`   | новый                   | `connectionState === connecting`           |
-| `call_connected`           | существующий (расширен) | Успешное подключение                       |
-| `call_connection_failed`   | существующий (расширен) | Ошибка токена / permissions / др.          |
+| Событие                        | Статус                  | Когда                                                                                                             |
+| ------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `prejoin_viewed`               | новый                   | Есть токен, ещё не `connected`                                                                                    |
+| `lesson_started`               | существующий            | Репетитор инициировал старт (после токена)                                                                        |
+| `lesson_joined`                | существующий            | Ученик получил токен                                                                                              |
+| `lesson_student_joined`        | новый                   | В комнате репетитора появился первый удалённый участник (не egress/agent)                                         |
+| `lesson_real_duration_reached` | новый                   | Суммарное совместное присутствие достигло 5 или 15 минут                                                          |
+| `media_permission_granted`     | новый                   | Камера/мик включены                                                                                               |
+| `media_permission_denied`      | новый                   | `MediaDevicesError`                                                                                               |
+| `media_permission_requested`   | новый                   | Первый `getUserMedia` в сессии, если Permissions API = `prompt` (или API недоступен); не на каждый preview/unmute |
+| `call_connect_attempted`       | новый                   | `connectionState === connecting`                                                                                  |
+| `call_connected`               | существующий (расширен) | Успешное подключение                                                                                              |
+| `call_connection_failed`       | существующий (расширен) | Ошибка токена / permissions / др.                                                                                 |
 
 Общий `attempt_id` на одну попытку подключения. Reconnect → новый `attempt_id`, тот же `lesson_id` (сейчас = `classroom_id`).
 
@@ -445,6 +457,17 @@
 
 Каждый порог — один раз на сессию звонка (`sentDurationThresholds`). Отправляется для **обеих** ролей с обязательным `actor_role` (раньше — только tutor).
 
+`duration_basis: connection` — это часы локального подключения, не реальный урок. `student_joined` здесь снимок `remoteParticipants` в момент порога: ученик, который пришёл позже или ушёл раньше, в эту цифру не попадает.
+
+Реальный урок считается отдельно, по совместному присутствию, и не через `COUNT(DISTINCT lesson_id)` (`lesson_id` — это кабинет):
+
+| Событие                                                                                        | Когда                                                         |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `lesson_student_joined`                                                                        | Первый живой удалённый участник в комнате репетитора          |
+| `lesson_real_duration_reached` (`duration_threshold` 5 или 15, `duration_basis: with_student`) | Сумма интервалов, когда ученик был в комнате, достигла порога |
+
+Воронка активации занятия: `lesson_started` → `lesson_student_joined` → `lesson_real_duration_reached` 5 → `lesson_real_duration_reached` 15.
+
 Совместимость: сохранены `duration_min`, `used_board`, `used_screenshare`, `role`.
 
 #### `lesson_finished`
@@ -473,7 +496,7 @@
 | `onboarding_step_skipped` / `failed` / `back`                                                              | реализовано                                                                                                                            |
 | `activation_help_opened` / `activation_support_contacted`                                                  | реализовано на auth/support                                                                                                            |
 | `activation_tutorial_started` / `completed`                                                                | реализовано в OnboardingPopup                                                                                                          |
-| `media_device_unavailable` / `media_permission_help_opened` / `media_permission_requested`                 | константы есть                                                                                                                         |
+| `media_device_unavailable` / `media_permission_help_opened`                                                | константы есть                                                                                                                         |
 | `lesson_opened`                                                                                            | константа есть, точка вызова не подключена                                                                                             |
 | `student_invite_shared`                                                                                    | константа есть, не используется (в v2 кнопки «Отправить»/Web Share нет — единственное действие с сообщением — «Скопировать сообщение») |
 | Форма приглашений v2 (`student_invite_modal_viewed` и др., см. [`invite-flow-v2.md`](./invite-flow-v2.md)) | реализовано                                                                                                                            |
@@ -483,29 +506,45 @@
 ## Воронка активации
 
 ```
-auth_signup_viewed
-→ auth_signup_submit
+# Репетитор
+student_invite_modal_viewed → message/link copied → …
+
+# Ученик, signup (invite_progress_track: signup)
+student_invite_page_viewed (unauth)
+→ student_invite_signup_clicked
 → auth_signup_succeeded
-→ email_confirmation_succeeded
-→ onboarding_started
-→ onboarding_completed
-→ student_invite_submit / student_invited_success
-→ student_invite_opened
+→ email_confirmation_viewed
+→ student_invite_accept_submit
 → invite_accepted_success
-→ lesson_create_submit / lesson_created_success
+
+# Ученик, signin
+student_invite_page_viewed (unauth)
+→ student_invite_login_clicked
+→ auth_signin_succeeded
+→ student_invite_accept_submit
+→ invite_accepted_success
+
+# Ученик уже в сессии
+student_invite_page_viewed (student_authenticated: true)
+→ invite_accepted_success
+
+# Дальше активация занятия
+lesson_create_submit / lesson_created_success
+→ lesson_started
 → prejoin_viewed
 → media_permission_granted
 → call_connect_attempted
 → call_connected
-→ lesson_duration_reached (5)
-→ lesson_duration_reached (15) + student_joined
+→ lesson_student_joined
+→ lesson_real_duration_reached (5)
+→ lesson_real_duration_reached (15)
 ```
 
 Ключи склейки:
 
 | Ключ                 | Назначение                                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `activation_flow_id` | До и после регистрации                                                                                                         |
+| `activation_flow_id` | Одна попытка регистрации одного пользователя. После `auth_signup_succeeded` следующий signup получает новый UUID.              |
 | `attempt_id`         | Одна сетевая попытка                                                                                                           |
 | `invite_id`          | Создание ↔ принятие приглашения                                                                                                |
 | `invite_tracking_id` | Копирование/шеринг у репетитора ↔ открытие/принятие у ученика (v2, хеш токена, см. [`invite-flow-v2.md`](./invite-flow-v2.md)) |

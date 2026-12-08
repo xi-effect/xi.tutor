@@ -5,7 +5,10 @@ import {
   addDurationToTime,
   durationBetweenMinutes,
   formatDurationBetween,
+  getTimePickerHours,
+  getTimePickerMinutes,
   minutesToTime,
+  resolveSyncedEndTime,
   timeToMinutes,
 } from '../index';
 
@@ -54,5 +57,61 @@ describe('formatDurationBetween', () => {
   it('возвращает пустую строку для невалидных/нулевых значений', () => {
     expect(formatDurationBetween('bad', '11:00', t)).toBe('');
     expect(formatDurationBetween('10:00', '10:00', t)).toBe('');
+  });
+});
+
+describe('time picker slots', () => {
+  it('для начала отдаёт все часы и минуты с шагом 15', () => {
+    expect(getTimePickerHours()).toEqual(Array.from({ length: 24 }, (_, i) => i));
+    expect(getTimePickerMinutes(10)).toEqual([0, 15, 30, 45]);
+  });
+
+  it('для конца фильтрует слоты относительно начала', () => {
+    expect(getTimePickerHours('19:00')[0]).toBe(19);
+    expect(getTimePickerMinutes(19, '19:00')).toEqual([15, 30, 45]);
+    expect(getTimePickerMinutes(20, '19:00')).toEqual([0, 15, 30, 45]);
+  });
+
+  it('учитывает переход через полночь и лимит 12 часов', () => {
+    const hours = getTimePickerHours('19:00');
+    expect(hours).toContain(23);
+    expect(hours).toContain(0);
+    expect(hours).toContain(7);
+    expect(hours).not.toContain(8);
+    expect(getTimePickerMinutes(7, '19:00')).toEqual([0]);
+  });
+
+  it('для начала ограничивает часы периодом занятий', () => {
+    const range = { from: '09:00', to: '21:00' };
+    expect(getTimePickerHours(undefined, undefined, range)).toEqual(
+      Array.from({ length: 13 }, (_, i) => i + 9),
+    );
+    expect(getTimePickerMinutes(9, undefined, undefined, range)).toEqual([0, 15, 30, 45]);
+    expect(getTimePickerMinutes(21, undefined, undefined, range)).toEqual([0]);
+    expect(getTimePickerMinutes(8, undefined, undefined, range)).toEqual([]);
+  });
+
+  it('для конца пересекает слоты после начала с периодом занятий', () => {
+    const range = { from: '09:00', to: '21:00' };
+    const hours = getTimePickerHours('20:00', undefined, range);
+    expect(hours[0]).toBe(20);
+    expect(hours).toContain(21);
+    expect(hours).not.toContain(22);
+    expect(getTimePickerMinutes(21, '20:00', undefined, range)).toEqual([0]);
+  });
+});
+
+describe('resolveSyncedEndTime', () => {
+  it('ставит конец на час позже, если поле пустое', () => {
+    expect(resolveSyncedEndTime('19:00', '')).toBe('20:00');
+  });
+
+  it('не меняет валидный конец', () => {
+    expect(resolveSyncedEndTime('19:00', '21:30')).toBeUndefined();
+  });
+
+  it('сдвигает конец, если длительность 0 или больше 12 часов', () => {
+    expect(resolveSyncedEndTime('19:00', '19:00')).toBe('20:00');
+    expect(resolveSyncedEndTime('08:00', '21:00')).toBe('09:00');
   });
 });

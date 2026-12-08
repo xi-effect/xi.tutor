@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AxiosResponse } from 'axios';
 import { toast } from 'sonner';
 import { UserData, ProfileData, RoleT } from 'common.types';
+import { trackUmamiSession } from 'common.utils';
 import { handleError, showSuccess } from 'common.services';
 
 interface MutationContext {
@@ -70,6 +71,9 @@ export const useUpdateProfile = () => {
       // Если сервер вернул обновленные данные, обновляем кеш
       if (response?.data) {
         queryClient.setQueryData<UserData>([UserQueryKey.Home], response.data);
+        if (context?.profileData?.default_layout) {
+          void trackUmamiSession(response.data, 'role_update');
+        }
       }
 
       // Проверяем, обновляется ли только default_layout
@@ -83,12 +87,19 @@ export const useUpdateProfile = () => {
         Object.keys(context.profileData).length === 1 &&
         'theme' in context.profileData;
 
+      const isOnlyLanguageChange =
+        context?.profileData &&
+        Object.keys(context.profileData).length === 1 &&
+        'language' in context.profileData;
+
       if (isOnlyRoleChange && context.profileData) {
         const role = context.profileData.default_layout as RoleT;
         const roleText = role === 'tutor' ? 'репетитор' : 'ученик';
         toast.success(`Теперь вы ${roleText}`);
       } else if (isOnlyThemeChange) {
         toast.success('Тема успешно обновлена');
+      } else if (isOnlyLanguageChange) {
+        // Язык уже применён в i18n, отдельный toast не нужен
       } else {
         showSuccess('profile');
       }

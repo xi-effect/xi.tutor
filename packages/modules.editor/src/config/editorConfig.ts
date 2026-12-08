@@ -10,10 +10,24 @@ import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { UniqueID } from '@tiptap/extension-unique-id';
 import i18n from 'i18next';
 import * as Y from 'yjs';
-import { CustomImage, MoveBlockKeyboard, NormalizeSelection } from '../extensions';
+import {
+  AudioNode,
+  CustomImage,
+  MoveBlockKeyboard,
+  NormalizeSelection,
+  StorageQuotaGuard,
+  FileNode,
+  PdfNode,
+  PresentationNode,
+  ActivityNode,
+  EmbedNode,
+} from '../extensions';
 import { ExtraShortcuts } from '../extensions/extra-keyboard-shortcuts';
 import 'highlight.js/styles/base16/atelier-cave-light.min.css';
 import { CustomCodeNode } from '../extensions/code';
+import { CommentMark } from '../extensions/comment/CommentMark';
+import { ActiveCommentHighlight } from '../extensions/comment/activeCommentHighlight';
+import { CommentNodeAnchor } from '../comments/CommentNodeAnchor';
 
 /** Курсор в стиле доски: вертикальная линия + шильдик с именем */
 function collaborationCaretRender(user: { name?: string; color?: string }): HTMLElement {
@@ -52,13 +66,15 @@ export const getExtensions = (
 ) => {
   const base = [
     StarterKit.configure({
-      // Настраиваем Link из StarterKit
       link: {
         HTMLAttributes: {
-          class: 'text-blue-500 hover:text-blue-700 underline cursor-pointer',
+          target: '_blank',
+          rel: 'noopener noreferrer nofollow',
         },
-        openOnClick: false,
+        openOnClick: true,
         autolink: true,
+        linkOnPaste: true,
+        defaultProtocol: 'https',
       },
       // Отключаем undoRedo — Collaboration приносит свою реализацию,
       // конфликт двух history-плагинов вызывает infinite update loop
@@ -73,7 +89,13 @@ export const getExtensions = (
       },
       codeBlock: false,
     }),
-    CustomImage,
+    CustomImage.configure({ allowBase64: false }),
+    AudioNode,
+    PdfNode,
+    PresentationNode,
+    FileNode,
+    ActivityNode,
+    EmbedNode,
     Underline,
     TextAlign.configure({
       types: ['heading', 'paragraph'],
@@ -93,6 +115,13 @@ export const getExtensions = (
         'heading',
         'blockquote',
         'codeBlock',
+        'image',
+        'audio',
+        'pdf',
+        'presentation',
+        'file',
+        'activity',
+        'embed',
       ],
     }),
     Placeholder.configure({
@@ -102,8 +131,12 @@ export const getExtensions = (
     }),
     MoveBlockKeyboard,
     NormalizeSelection,
+    StorageQuotaGuard,
     ExtraShortcuts,
     CustomCodeNode,
+    CommentMark,
+    ActiveCommentHighlight,
+    CommentNodeAnchor,
   ];
 
   if (!provider || !ydoc) {

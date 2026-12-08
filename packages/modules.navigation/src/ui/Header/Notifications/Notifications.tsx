@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useMediaQuery } from '@xipkg/utils';
 import {
   formatNotificationCount,
   registerNotificationNavigator,
+  registerNotificationSoundPlayer,
   useNotificationsContext,
 } from 'common.services';
+import { playSoundEffect, unlockSoundEffect } from 'common.ui';
 import type { CustomNotificationModalPayload } from 'common.services';
 import { NotificationsDropdown } from './NotificationsDropdown';
 import { NotificationsList } from './NotificationsList';
@@ -13,10 +15,11 @@ import { NotificationsMobileDropdown } from './NotificationsMobileDropdown';
 import { CustomNotificationModal } from './CustomNotificationModal';
 import { openNotificationLink, navigateToNotification } from './notificationsNavigation';
 import { useNotificationsInfiniteScroll } from '../../../hooks';
+import { useSettingsSearch } from '../../useSettingsSearch';
 
 export const Notifications = () => {
   const navigate = useNavigate();
-  const location = useLocation();
+  const settingsSearch = useSettingsSearch();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const isMobile = useMediaQuery('(max-width: 960px)');
 
@@ -47,8 +50,22 @@ export const Notifications = () => {
     return () => registerNotificationNavigator(null);
   }, [navigate]);
 
+  useEffect(() => {
+    const unregisterSound = registerNotificationSoundPlayer(() => playSoundEffect('notification'));
+    const unlock = () => unlockSoundEffect('notification');
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => {
+      unregisterSound();
+      window.removeEventListener('pointerdown', unlock);
+    };
+  }, []);
+
   const handleToSettings = () => {
-    navigate({ to: location.pathname, search: { profile: 'notifications' } });
+    void navigate({
+      to: '/settings/$section',
+      params: { section: 'notifications' },
+      search: settingsSearch,
+    });
   };
 
   // Обработчик скролла для автоматической загрузки следующей страницы (по аналогии с useInfiniteQuery из materials)

@@ -6,18 +6,24 @@ import {
   Figures,
   Hand,
   Pen,
+  Pointer,
   Sticker,
   Transform,
   TText,
   Emotions,
   FilePlus,
+  Link,
 } from '@xipkg/icons';
 import i18n from 'i18next';
+import { bytesToMb, getCurrentTariff } from 'common.subscription';
+import { Activity } from '../ui/icons/Activity';
+import { DiceIcon } from '../ui/components/dice/DiceIcon';
 import { boardToolbarIconClass, boardToolbarIconCompactClass } from '../ui/boardTheme';
 
 export type NavbarElementT = {
   action: string;
   title: string;
+  hint?: string;
   icon: ReactNode | null;
   hasAToolTip?: boolean;
   menuPopupContent?: PopupItemT[];
@@ -51,6 +57,9 @@ export const navBarElements: NavbarElementT[] = [
     get title() {
       return t('navbar.pen');
     },
+    get hint() {
+      return t('navbar.penHint');
+    },
     icon: <Pen className={boardToolbarIconClass} />,
     menuPopupContent: [
       {
@@ -68,6 +77,13 @@ export const navBarElements: NavbarElementT[] = [
     icon: <Eraser className={boardToolbarIconClass} />,
   },
   {
+    action: 'laser',
+    get title() {
+      return t('navbar.laser');
+    },
+    icon: <Pointer className={boardToolbarIconClass} />,
+  },
+  {
     action: 'text',
     get title() {
       return t('navbar.text');
@@ -78,6 +94,9 @@ export const navBarElements: NavbarElementT[] = [
     action: 'geo',
     get title() {
       return t('navbar.shapes');
+    },
+    get hint() {
+      return t('navbar.shapesHint');
     },
     icon: <Figures className={boardToolbarIconClass} />,
   },
@@ -101,53 +120,6 @@ export const navBarElements: NavbarElementT[] = [
       return t('navbar.sticker');
     },
     icon: <Sticker className={boardToolbarIconCompactClass} />,
-    menuPopupContent: [
-      {
-        icon: <Sticker className="fill-gray-60" />,
-        action: 'set-style',
-        color: 'grey',
-      },
-      {
-        icon: <Sticker className="fill-brand-100" />,
-        action: 'set-style',
-        color: 'blue',
-      },
-      {
-        icon: <Sticker className="fill-red-100" />,
-        action: 'set-style',
-        color: 'red',
-      },
-      {
-        icon: <Sticker className="fill-green-100" />,
-        action: 'set-style',
-        color: 'green',
-      },
-      {
-        icon: <Sticker className="fill-orange-100" />,
-        action: 'set-style',
-        color: 'light-red',
-      },
-      {
-        icon: <Sticker className="fill-yellow-100" />,
-        action: 'set-style',
-        color: 'yellow',
-      },
-      {
-        icon: <Sticker className="fill-violet-100" />,
-        action: 'set-style',
-        color: 'violet',
-      },
-      {
-        icon: <Sticker className="fill-pink-100" />,
-        action: 'set-style',
-        color: 'light-violet',
-      },
-      {
-        icon: <Sticker className="fill-cyan-100" />,
-        action: 'set-style',
-        color: 'light-blue',
-      },
-    ],
   },
   {
     action: 'emoji',
@@ -159,8 +131,34 @@ export const navBarElements: NavbarElementT[] = [
   {
     action: 'asset',
     get title() {
-      return t('navbar.uploadFile');
+      const tariff = getCurrentTariff();
+      return i18n.t('navbar.uploadFile', {
+        ns: 'board',
+        image: bytesToMb(tariff.maxImageBytes),
+        other: bytesToMb(tariff.maxFileBytes),
+      });
     },
     icon: <FilePlus className={boardToolbarIconClass} />,
+  },
+  {
+    action: 'activity',
+    get title() {
+      return t('navbar.activities');
+    },
+    icon: <Activity className={boardToolbarIconClass} />,
+  },
+  {
+    action: 'embed',
+    get title() {
+      return t('embed.title');
+    },
+    icon: <Link className={boardToolbarIconClass} />,
+  },
+  {
+    action: 'dice',
+    get title() {
+      return t('navbar.dice');
+    },
+    icon: <DiceIcon className={boardToolbarIconClass} />,
   },
 ];

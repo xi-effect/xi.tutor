@@ -1,13 +1,19 @@
 import { classroomMaterialsApiConfig, ClassroomMaterialsQueryKey } from 'common.api';
 import { getAxiosInstance } from 'common.config';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { handleError, showSuccess, findNextAvailableName } from 'common.services';
+import {
+  handleError,
+  showSuccess,
+  findNextAvailableName,
+  preventStorageWrite,
+} from 'common.services';
 import i18n from 'i18next';
 
 interface ClassroomMaterialsResponseT {
   data: ClassroomMaterialsDataT & {
     id: string;
-    createdAt: string;
+    updated_at: string;
+    tag_ids?: number[] | null;
   };
 }
 
@@ -16,7 +22,7 @@ interface MutationContext {
 }
 
 type MaterialItemT = {
-  name: string;
+  name?: string;
   content_kind: string;
 };
 
@@ -42,6 +48,8 @@ export const useAddClassroomMaterials = () => {
     MutationContext
   >({
     mutationFn: async (materialsData: ClassroomMaterialsDataT & { classroomId: string }) => {
+      preventStorageWrite();
+
       if (!validateKind(materialsData.content_kind)) {
         throw new Error('Invalid material kind');
       }
@@ -53,7 +61,7 @@ export const useAddClassroomMaterials = () => {
           queryKey: [ClassroomMaterialsQueryKey.ClassroomMaterials, materialsData.classroomId],
         });
 
-        const existingMaterials: Array<{ name: string }> = [];
+        const existingMaterials: Array<{ name?: string }> = [];
         queries.forEach(([queryKey, data]) => {
           if (data) {
             const keyType = queryKey[2];

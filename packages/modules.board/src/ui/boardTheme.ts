@@ -4,7 +4,8 @@ import { cn } from '@xipkg/utils';
 export const boardPanelClass =
   'bg-background-surface border-border-default border rounded-xl lg:rounded-2xl';
 
-export const boardMenuSurfaceClass = 'border-border-default bg-background-surface border';
+export const boardMenuSurfaceClass =
+  'border-border-default bg-background-elevated border shadow-md';
 
 /**
  * Пункты выпадающих меню доски.
@@ -37,6 +38,13 @@ export const boardMenuSubTriggerClass = cn(
  */
 export const boardIconClass = 'text-text-primary! [&_path]:fill-current!';
 
+/** Кнопки плавающей панели выделения */
+export const boardSelectionToolbarButtonClass =
+  'hover:bg-status-info-background data-[state=open]:bg-status-info-background h-8 w-8 shrink-0 rounded-lg p-0';
+
+/** Иконки плавающей панели выделения */
+export const boardSelectionToolbarIconClass = 'size-5 shrink-0';
+
 /** Единый размер иконок в нижнем тулбаре доски */
 export const boardToolbarIconClass = cn(boardIconClass, 'size-7! shrink-0 sm:size-6!');
 
@@ -49,6 +57,19 @@ export const boardToolbarIconCompactClass = cn(
 export const boardTextClass = 'text-text-primary';
 
 /**
+ * Нативный input на доске: цвет текста задаётся в customstyles.css
+ * (вне @layer), иначе UA fieldtext остаётся чёрным.
+ */
+export const boardNativeInputClass = cn(
+  boardTextClass,
+  'appearance-none bg-transparent outline-none',
+);
+
+/** Попап форматирования текста — не bg-gray-0: примитив всегда белый и ломает тёмную тему */
+export const boardTextToolbarClass =
+  'border-border-default bg-background-surface flex gap-1 rounded-xl border p-1 shadow-md';
+
+/**
  * Слои UI доски относительно приложения:
  * mobile bottom bar z-30 < chrome z-40 < portaled menus z-[45] < @xipkg/modal z-50.
  * Канвас дополнительно изолирован через z-0 на обёртке, чтобы внутренние
@@ -56,7 +77,7 @@ export const boardTextClass = 'text-text-primary';
  */
 export const boardChromeZClass = 'z-40';
 
-/** z-index выпадающих меню/попапов доски (часто portal в body) — выше chrome, ниже modal */
+/** z-index меню инструментов: выше тулбара (z-30), ниже модалок (z-50). */
 export const boardDropdownZClass = 'z-[45]';
 
 /**
@@ -65,5 +86,5 @@ export const boardDropdownZClass = 'z-[45]';
  */
 export const boardPopoverListItemClass = cn(
   boardMenuItemClass,
-  'bg-transparent hover:bg-background-page rounded-lg transition-colors',
+  'appearance-none bg-transparent hover:bg-background-page rounded-lg shadow-none transition-colors',
 );

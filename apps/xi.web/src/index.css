@@ -1,8 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap');
-
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' layer(utilities);
+/*
+ * source(none) отключает автопоиск от корня Vite.
+ * В CI корень — gitignore-каталог out/ после turbo prune, и Oxide обходит
+ * node_modules целиком, включая циклы workspace-symlink. Источники ниже заданы явно.
+ */
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
 @import '@xipkg/tailwind/index.css';
 
@@ -85,6 +88,7 @@
   --xi-bkgd-block: var(--xi-background-surface);
 }
 
+@source "../index.html";
 @source "../src";
 @source "../node_modules/@xipkg";
 
@@ -103,6 +107,7 @@
 @source "../../../packages/modules.calendar/src";
 @source "../../../packages/modules.editor/src";
 @source "../../../packages/common.ui/src";
+@source "../../../packages/common.services/src";
 @source "../../../packages/pages.classrooms/src";
 @source "../../../packages/pages.classroom/src";
 @source "../../../packages/pages.signin/src";
@@ -117,11 +122,13 @@
 @source "../../../packages/features.charts/src";
 @source "../../../packages/features.payment.approve/src";
 @source "../../../packages/features.classroom/src";
+@source "../../../packages/features.classroom.rename/ui";
 @source "../../../packages/pages.payments/src";
 @source "../../../packages/pages.main/src";
 @source "../../../packages/pages.invites/src";
 @source "../../../packages/pages.reset-password/src";
 @source "../../../packages/features.invoice/src";
+@source "../../../packages/features.subscription/src";
 @source "../../../packages/features.materials.duplicate/src";
 @source "../../../packages/pages.email/src";
 @source "../../../packages/pages.notes/src";
@@ -133,10 +140,14 @@
 @source "../../../packages/features.group.manage/src";
 @source "../../../packages/features.group.invite/src";
 @source "../../../packages/pages.calendar/src";
+@source "../../../packages/pages.bank/src";
 @source "../../../packages/features.lesson.cancel/src";
 @source "../../../packages/features.invoice.card/src";
 @source "../../../packages/features.lesson.info/src";
 @source "../../../packages/features.lesson.change/src";
+@source "../../../packages/features.lesson.start/src";
+@source "../../../packages/features.students.list/src";
+@source "../../../packages/features.tags/src";
 
 @source "../../../node_modules/@xipkg";
 
@@ -151,6 +162,14 @@ html {
   text-size-adjust: 100%;
   background-color: var(--xi-background-page);
   color: var(--xi-text-primary);
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 body,

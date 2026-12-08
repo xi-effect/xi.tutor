@@ -98,7 +98,7 @@ export const AnalyticsTab = () => {
   return (
     <div
       className={cn(
-        'min-h-0 w-full flex-1 overflow-auto pr-5',
+        'min-h-0 w-full flex-1 overflow-auto',
         isMobile ? 'h-[calc(100dvh-204px)]' : 'h-[calc(100dvh-190px)]',
       )}
     >

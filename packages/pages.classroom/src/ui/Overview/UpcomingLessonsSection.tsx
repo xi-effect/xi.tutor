@@ -6,13 +6,14 @@ import { useCurrentUser } from 'common.services';
 import {
   useTutorClassroomSchedule,
   useStudentClassroomSchedule,
-  useUpdateClassroomEvent,
+  useLessonEditMetadata,
+  useSaveLessonMetadata,
   type ScheduleItem,
 } from 'modules.calendar';
 import type { ChangeLessonFormData } from 'features.lesson.change';
 import { ChangeLessonModal } from 'features.lesson.change';
 import type { ScheduleLessonRow } from 'modules.calendar';
-import { EmptySchedule } from 'common.ui';
+import { EmptySchedule, instantToWallClock, useAppTimeZone } from 'common.ui';
 import {
   MovingLessonModal,
   type RepeatedVirtualRescheduleTarget,
@@ -53,9 +54,15 @@ type UpcomingLessonViewModel = {
   item: ScheduleItem;
 };
 
-function scheduleItemToLesson(item: ScheduleItem): ScheduleLessonRow {
-  const startDate = new Date(item.startsAt);
-  const endDate = new Date(item.endsAt);
+function upcomingLessonKey(item: ScheduleItem): string {
+  const instance = item.eventInstance;
+  if ('id' in instance) return instance.id;
+  return `${item.eventId}:${item.instanceKind}:${item.instanceIndex ?? 'unknown'}:${item.startsAt}`;
+}
+
+function scheduleItemToLesson(item: ScheduleItem, timeZone: string): ScheduleLessonRow {
+  const startDate = instantToWallClock(item.startsAt, timeZone);
+  const endDate = instantToWallClock(item.endsAt, timeZone);
   return {
     id: item.eventId,
     classroomId: item.classroomId ?? undefined,
@@ -118,10 +125,12 @@ function getSoleTarget(item: ScheduleItem, classroomId: number): SoleRescheduleT
 
 export const UpcomingLessonsSection = () => {
   const { t } = useTranslation('classroom');
+  const timeZone = useAppTimeZone();
   const { data: user, isLoading: isUserLoading } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
   const scheduleCtx = useClassroomScheduleOptional();
   const onAddLessonClick = scheduleCtx?.onAddLessonClick;
+  const canEditSchedule = Boolean(onAddLessonClick);
   const { classroomId: classroomIdParam } = useParams({
     from: '/(app)/_layout/classrooms/$classroomId/',
   });
@@ -143,7 +152,7 @@ export const UpcomingLessonsSection = () => {
 
   const scheduleQuery = isTutor ? tutorScheduleQuery : studentScheduleQuery;
   const isLoading = isUserLoading || scheduleQuery.isLoading;
-  const updateClassroomEvent = useUpdateClassroomEvent();
+  const saveLessonMetadata = useSaveLessonMetadata();
   const [moveItem, setMoveItem] = useState<ScheduleItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<ScheduleItem | null>(null);
   const [editItem, setEditItem] = useState<ScheduleItem | null>(null);
@@ -155,21 +164,55 @@ export const UpcomingLessonsSection = () => {
       .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
       .map((item) => ({
         item,
-        lesson: scheduleItemToLesson(item),
+        lesson: scheduleItemToLesson(item, timeZone),
       }));
-  }, [scheduleQuery.data]);
+  }, [scheduleQuery.data, timeZone]);
+
+  const editMetadata = useLessonEditMetadata({
+    enabled: editItem != null,
+    classroomId,
+    instanceKind: editItem?.instanceKind,
+    eventInstanceId:
+      editItem != null && 'id' in editItem.eventInstance ? editItem.eventInstance.id : undefined,
+    repetitionModeId:
+      editItem != null && 'repetition_mode_id' in editItem.eventInstance
+        ? editItem.eventInstance.repetition_mode_id
+        : undefined,
+    instanceIndex: editItem?.instanceIndex,
+    fallbackTitle: editItem?.title ?? '',
+    fallbackDescription: editItem?.description ?? '',
+    fallbackRepetitionKind: editItem?.repetitionKind ?? null,
+    fallbackWeeklyBitmask:
+      editItem?.repetitionMode?.kind === 'weekly'
+        ? editItem.repetitionMode.weekly_starting_bitmask
+        : null,
+    fallbackStartsAt: editItem?.startsAt,
+    fallbackSeriesStartsAt: editItem?.repetitionMode?.starts_at,
+    fallbackDurationSeconds: editItem?.repetitionMode?.duration_seconds,
+    fallbackActivePeriodDays: editItem?.repetitionMode?.active_period_days,
+    fallbackStartTime:
+      editItem != null ? formatTime(instantToWallClock(editItem.startsAt, timeZone)) : null,
+    fallbackEndTime:
+      editItem != null ? formatTime(instantToWallClock(editItem.endsAt, timeZone)) : null,
+    fallbackOccurrenceStart:
+      editItem != null ? instantToWallClock(editItem.startsAt, timeZone) : null,
+  });
 
   const handleEditSave = (data: ChangeLessonFormData) => {
     if (editItem == null || !isTutor) return;
-    const description = data.description?.trim() ?? '';
-    updateClassroomEvent.mutate({
-      classroomId,
-      eventId: editItem.eventId,
-      body: {
-        name: data.title.trim(),
-        description: description === '' ? null : description,
+    const repetitionModeId =
+      'repetition_mode_id' in editItem.eventInstance
+        ? editItem.eventInstance.repetition_mode_id
+        : undefined;
+    saveLessonMetadata(
+      {
+        classroomId,
+        eventId: editItem.eventId,
+        repetitionModeId,
+        instanceIndex: editItem.instanceIndex,
       },
-    });
+      data,
+    );
   };
 
   return (
@@ -180,7 +223,7 @@ export const UpcomingLessonsSection = () => {
             title={t('overview.upcomingLessons')}
             tabLink="schedule"
             actions={
-              isTutor ? (
+              isTutor && canEditSchedule ? (
                 <Button
                   type="button"
                   variant="primary"
@@ -210,7 +253,7 @@ export const UpcomingLessonsSection = () => {
               <EmptySchedule className={sectionEmptyStateIllustrationClass} aria-hidden />
             }
             actions={
-              isTutor ? (
+              isTutor && canEditSchedule ? (
                 <Button
                   type="button"
                   variant="none"
@@ -227,12 +270,15 @@ export const UpcomingLessonsSection = () => {
         ) : (
           <WidgetCardsCarousel>
             {lessons.map(({ lesson, item }, index) => (
-              <div key={`${lesson.id}`} className="flex w-[300px] shrink-0 flex-col sm:w-[320px]">
+              <div
+                key={upcomingLessonKey(item)}
+                className="flex w-[300px] shrink-0 flex-col sm:w-[320px]"
+              >
                 <UpcomingLessonCard
                   lesson={lesson}
                   classroomId={classroomId}
                   isNearest={index === 0}
-                  showActions={isTutor}
+                  showActions={isTutor && canEditSchedule}
                   onReschedule={() => setMoveItem(item)}
                   onEdit={() => setEditItem(item)}
                   onDelete={() => setDeleteItem(item)}
@@ -250,14 +296,14 @@ export const UpcomingLessonsSection = () => {
           }}
           formKey={`${moveItem.eventId}-${moveItem.startsAt}`}
           lessonKind={moveItem.instanceKind === 'repeated_virtual' ? 'recurring' : 'one-off'}
-          initialDate={new Date(moveItem.startsAt)}
-          initialStartTime={formatTimeHm(new Date(moveItem.startsAt))}
-          initialEndTime={formatTimeHm(new Date(moveItem.endsAt))}
+          initialDate={instantToWallClock(moveItem.startsAt)}
+          initialStartTime={formatTimeHm(instantToWallClock(moveItem.startsAt))}
+          initialEndTime={formatTimeHm(instantToWallClock(moveItem.endsAt))}
           classroomId={moveItem.classroomId ?? undefined}
           fallbackName={moveItem.title}
           lessonTitle={moveItem.title}
           lessonDescription={moveItem.description ?? undefined}
-          seriesWeekdayIndex={jsWeekdayToSeriesIndex(new Date(moveItem.startsAt))}
+          seriesWeekdayIndex={jsWeekdayToSeriesIndex(instantToWallClock(moveItem.startsAt))}
           weeklyBitmask={
             moveItem.repetitionMode?.kind === 'weekly'
               ? (moveItem.repetitionMode.weekly_starting_bitmask ?? undefined)
@@ -287,8 +333,19 @@ export const UpcomingLessonsSection = () => {
           }}
           hideClassroomAndSubject
           classroomName=""
-          defaultTitle={editItem.title}
-          defaultDescription={editItem.description ?? ''}
+          repeating={editMetadata.repeating}
+          metadataLoading={editMetadata.loading}
+          metadataError={editMetadata.error}
+          onRetryMetadata={editMetadata.retry}
+          defaultTitle={editMetadata.repeating ? editMetadata.seriesTitle : editItem.title}
+          defaultDescription={
+            editMetadata.repeating ? editMetadata.seriesDescription : (editItem.description ?? '')
+          }
+          defaultInstanceTitle={editMetadata.instanceTitle}
+          defaultInstanceDescription={editMetadata.instanceDescription}
+          seriesRepetition={editMetadata.seriesRepetition}
+          instanceStartsAt={editMetadata.occurrenceStart}
+          instanceEndsAt={editMetadata.occurrenceEnd}
           onSave={handleEditSave}
         />
       ) : null}

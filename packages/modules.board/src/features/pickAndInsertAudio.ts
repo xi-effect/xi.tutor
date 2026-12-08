@@ -1,7 +1,7 @@
 import { nanoid } from 'nanoid';
 import { Editor, DrShapeId } from '@ibodr/draw';
 import { toast } from 'sonner';
-import { uploadFileRequest } from 'common.services';
+import { uploadFileIdRequest } from 'common.services';
 import {
   AUDIO_SHAPE_WIDTH,
   AUDIO_SHAPE_HEIGHT,
@@ -10,9 +10,17 @@ import {
 } from '../shapes/audio';
 import { ALLOWED_AUDIO_MIME_TYPES } from '../constants/mimeTypes';
 import { resolveShapeCoordinates } from '../utils';
+import { runWithoutHistory } from '../utils/runWithoutHistory';
+import { toastBoardUploadError } from '../utils/boardUploadError';
+import { assertBoardUploadAllowed } from '../utils/planUploadLimit';
+import { getMaxFileBytes } from 'common.subscription';
+import {
+  beginFileUploadAttempt,
+  rejectFileUploadFromError,
+  trackBoardObjectsLimitReached,
+} from 'common.utils';
 import i18n from 'i18next';
 
-const MAX_AUDIO_SIZE_BYTES = 5 * 1024 * 1024; // 5 MiB
 const MAX_AUDIO_SHAPES = 20;
 
 /** Строка для input.accept (из whitelist MIME). */
@@ -41,7 +49,10 @@ async function getAudioDuration(file: File): Promise<number> {
 }
 
 export async function insertAudio(editor: Editor, file: File, token: string) {
+  const attempt = beginFileUploadAttempt('board', file);
+
   if (!ALLOWED_AUDIO_MIME_TYPES.has(file.type)) {
+    attempt.reject('unsupported_type');
     toast.error(i18n.t('toast.unsupportedFormat', { ns: 'board' }), {
       description: i18n.t('toast.audioFormatDesc', { ns: 'board' }),
       duration: 5000,
@@ -51,6 +62,7 @@ export async function insertAudio(editor: Editor, file: File, token: string) {
 
   const signatureValid = await checkAudioMagicBytes(file);
   if (!signatureValid) {
+    attempt.reject('unsupported_type');
     toast.error(i18n.t('toast.audioInvalidFormat', { ns: 'board' }), {
       description: i18n.t('toast.audioInvalidFormatDesc', { ns: 'board' }),
       duration: 5000,
@@ -58,20 +70,15 @@ export async function insertAudio(editor: Editor, file: File, token: string) {
     return;
   }
 
-  if (file.size > MAX_AUDIO_SIZE_BYTES) {
-    toast.error(i18n.t('toast.fileTooLarge', { ns: 'board' }), {
-      description: i18n.t('toast.audioSizeDesc', {
-        ns: 'board',
-        size: (file.size / 1024 / 1024).toFixed(2),
-      }),
-      duration: 5000,
-    });
+  if (!assertBoardUploadAllowed(file, 'other', attempt)) {
     return;
   }
 
   const existingCount = editor.getCurrentPageShapes().filter((s) => s.type === 'audio').length;
 
   if (existingCount >= MAX_AUDIO_SHAPES) {
+    trackBoardObjectsLimitReached('audio');
+    attempt.reject('unknown');
     toast.error(i18n.t('toast.audioLimitTitle', { ns: 'board' }), {
       description: i18n.t('toast.audioLimitDesc', { ns: 'board', max: MAX_AUDIO_SHAPES }),
       duration: 5000,
@@ -104,6 +111,11 @@ export async function insertAudio(editor: Editor, file: File, token: string) {
     },
   ]);
 
+  if (!editor.getShape(shapeId)) {
+    attempt.reject('unknown');
+    return;
+  }
+
   editor.setSelectedShapes([shapeId]);
   Promise.resolve().then(() => {
     editor.zoomToSelection({ animation: { duration: 200 } });
@@ -111,22 +123,31 @@ export async function insertAudio(editor: Editor, file: File, token: string) {
 
   (async () => {
     try {
-      const serverUrl = await uploadFileRequest({ file, token });
+      const serverUrl = await uploadFileIdRequest({ file, token });
 
-      editor.updateShape<AudioShape>({
-        id: shapeId,
-        type: 'audio',
-        props: { src: serverUrl },
+      runWithoutHistory(editor, () => {
+        editor.updateShape<AudioShape>({
+          id: shapeId,
+          type: 'audio',
+          props: { src: serverUrl },
+        });
       });
+      attempt.succeed();
     } catch (err) {
       console.error('[insertAudio] Upload failed:', err);
-      const msg =
-        err instanceof Error ? err.message : i18n.t('toast.audioUploadFailed', { ns: 'board' });
-      toast.error(i18n.t('toast.audioUploadError', { ns: 'board' }), {
-        description: msg,
-        duration: 5000,
+      rejectFileUploadFromError(attempt, err, {
+        fileSize: file.size,
+        maxBytes: getMaxFileBytes(),
       });
-      editor.deleteShapes([shapeId]);
+      toastBoardUploadError(err, file, getMaxFileBytes(), {
+        sizeDescKey: 'toast.audioSizeDesc',
+        failedTitleKey: 'toast.audioUploadError',
+        failedDescKey: 'toast.audioUploadFailed',
+        formatDescKey: 'toast.audioFormatDesc',
+      });
+      runWithoutHistory(editor, () => {
+        editor.deleteShapes([shapeId]);
+      });
     }
   })();
 }

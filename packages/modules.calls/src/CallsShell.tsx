@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useMemo } from 'react';
+import * as CallsPackage from '@xipkg/calls';
 import {
   CallsNavigationProvider,
   CallsSessionProvider,
@@ -16,14 +17,40 @@ import { createCallsRuntimeConfig } from './createCallsRuntimeConfig';
 import { useCallsDeps } from './useCallsDeps';
 import { ProductCallAnalyticsTracker } from './productAnalytics/ProductCallAnalyticsTracker';
 import { BoardCallStorageWarmup } from './boardWarmup/BoardCallStorageWarmup';
+import { NativeShareOverlayBridge } from './useNativeShareOverlay';
+import { ShareAnnotationPublisher } from './shareAnnotations/useShareAnnotationPublisher';
+import { ShareAnnotationsOverlay } from './shareAnnotations/ShareAnnotationsOverlay';
+import { ElectronShareAnnotations } from './shareAnnotations/ElectronShareAnnotations';
+import { ElectronScreenCapturePrompt } from './shareAnnotations/ElectronScreenCapturePrompt';
+import { ElectronShareSourcePicker } from './shareAnnotations/ElectronShareSourcePicker';
+import { RemoteControlViewer } from './remoteControl/RemoteControlViewer';
+import {
+  RemoteControlHostControls,
+  RemoteControlHostProvider,
+} from './remoteControl/RemoteControlHost';
+import { ElectronCallKeepAwake } from './ElectronCallKeepAwake';
+import { ElectronPermissionsHydrate } from './ElectronPermissionsHydrate';
+import { LiveKitDeadRoomGuard } from './LiveKitDeadRoomGuard';
+import { NativeCallPipBridge } from './useNativeCallPip';
 import { installMediaPermissionRequestAnalytics } from './productAnalytics/installMediaPermissionRequestAnalytics';
+import { LessonRecordingHost } from './lessonRecording/LessonRecordingHost';
+import { CallShortcutBridge } from './shortcuts/CallShortcutBridge';
+import { createCallShortcutHost } from './shortcuts/callShortcutHost';
+import { installNativeWebApiBridges } from 'common.platform';
 
 import '@xipkg/calls-ui/video-security.css';
 import '@xipkg/calls-ui/driver.css';
 import '@xipkg/calls-ui/grid.css';
 
-// До монтирования PreJoin: перехват getUserMedia для media_permission_requested.
+// Native OS permission preflight, then analytics around getUserMedia.
+installNativeWebApiBridges();
 installMediaPermissionRequestAnalytics();
+
+const CallCommandsProvider = (
+  CallsPackage as {
+    CallCommandsProvider?: (props: { children?: ReactNode }) => ReactNode;
+  }
+).CallCommandsProvider;
 
 type CallsShellPropsT = {
   children: ReactNode;
@@ -67,9 +94,29 @@ const CallsShellProviders = ({ children }: CallsShellPropsT) => {
         <LiveKitProvider>
           <ModeSyncProvider>
             <ProductCallAnalyticsTracker />
+            <ElectronCallKeepAwake />
+            <ElectronPermissionsHydrate />
+            <LiveKitDeadRoomGuard />
+            <NativeCallPipBridge />
+            <NativeShareOverlayBridge />
+            <ShareAnnotationPublisher />
+            <ShareAnnotationsOverlay />
+            <RemoteControlHostProvider>
+              <ElectronShareAnnotations />
+              <RemoteControlHostControls />
+            </RemoteControlHostProvider>
+            <ElectronShareSourcePicker />
+            <ElectronScreenCapturePrompt />
+            <RemoteControlViewer />
             <BoardCallStorageWarmup />
+            <LessonRecordingHost />
+            <CallShortcutBridge />
+            {CallCommandsProvider ? (
+              <CallCommandsProvider>{children}</CallCommandsProvider>
+            ) : (
+              children
+            )}
             <CallsShellInit />
-            {children}
           </ModeSyncProvider>
         </LiveKitProvider>
       </RoomProvider>
@@ -78,7 +125,11 @@ const CallsShellProviders = ({ children }: CallsShellPropsT) => {
 };
 
 export const CallsShell = ({ children }: CallsShellPropsT) => {
-  const runtimeConfig = useMemo(() => createCallsRuntimeConfig(), []);
+  const shortcutHost = useMemo(() => createCallShortcutHost('call'), []);
+  const runtimeConfig = useMemo(
+    () => ({ ...createCallsRuntimeConfig(), shortcuts: shortcutHost }),
+    [shortcutHost],
+  );
 
   return (
     <CallsRuntimeConfigProvider config={runtimeConfig}>

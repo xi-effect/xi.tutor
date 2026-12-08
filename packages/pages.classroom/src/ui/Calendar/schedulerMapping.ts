@@ -1,34 +1,11 @@
 import type { GetEventInstanceDetailsResponseDto } from 'common.api';
-import { extractInstanceSlot } from 'common.services';
+import { extractInstanceSlot, normalizeEventInstanceDetailsResponse } from 'common.services';
 import { getDateLocale } from 'common.ui';
-import type { FormData as AddingLessonFormData } from 'features.lesson.add';
-import { durationBetweenMinutes } from 'features.lesson.add';
-import type {
-  CreateClassroomEventRequestDto,
-  ICalendarEvent,
-  ScheduleItem,
-  ScheduleLessonRow,
-} from 'modules.calendar';
+import { instantToWallClock } from 'common.utils';
+import type { ICalendarEvent, ScheduleItem, ScheduleLessonRow } from 'modules.calendar';
 import { resolveSchedulerStartsAt } from 'modules.calendar';
-import { startOfDay } from 'date-fns';
 
-const MS_PER_SECOND = 1000;
-const WEEKDAY_TO_BIT = [1, 2, 4, 8, 16, 32, 64] as const;
-
-const parseTimeParts = (time: string): [number, number] => {
-  const [hours = '0', minutes = '0'] = time.split(':');
-  return [Number(hours), Number(minutes)];
-};
-
-const combineDateAndTime = (date: Date, time: string): Date => {
-  const [hours, minutes] = parseTimeParts(time);
-  const result = new Date(date);
-  result.setHours(hours, minutes, 0, 0);
-  return result;
-};
-
-const durationBetweenToSeconds = (startTime: string, endTime: string): number =>
-  durationBetweenMinutes(startTime, endTime) * 60;
+export { getScheduleQueryRange } from 'modules.calendar';
 
 const getCalendarEventId = (item: ScheduleItem): string => {
   const instance = item.eventInstance;
@@ -40,11 +17,14 @@ const getCalendarEventId = (item: ScheduleItem): string => {
   return `${item.eventId}:${item.instanceKind}:${item.instanceIndex ?? 'unknown'}:${item.startsAt}`;
 };
 
-export const mapScheduleItemToCalendarEvent = (item: ScheduleItem): ICalendarEvent => ({
+export const mapScheduleItemToCalendarEvent = (
+  item: ScheduleItem,
+  timeZone?: string,
+): ICalendarEvent => ({
   id: getCalendarEventId(item),
   title: item.title,
-  start: new Date(item.startsAt),
-  end: new Date(item.endsAt),
+  start: instantToWallClock(item.startsAt, timeZone),
+  end: instantToWallClock(item.endsAt, timeZone),
   type: 'lesson',
   isCancelled: item.cancelledAt != null,
   lessonInfo: {
@@ -72,14 +52,14 @@ export const mapScheduleItemToCalendarEvent = (item: ScheduleItem): ICalendarEve
   },
 });
 
-export const mapScheduleItemsToCalendarEvents = (items: ScheduleItem[]): ICalendarEvent[] =>
-  items.map(mapScheduleItemToCalendarEvent);
+export const mapScheduleItemsToCalendarEvents = (
+  items: ScheduleItem[],
+  timeZone?: string,
+): ICalendarEvent[] => items.map((item) => mapScheduleItemToCalendarEvent(item, timeZone));
 
 /**
- * Событие для модалки из реального ответа GET event-instances/{id}/.
- *
- * API возвращает вложенную структуру:
- *   { event: { name, id, ... }, kind, persisted_event_instance: { id, starts_at, ... } }
+ * Событие для модалки из GET инстанса.
+ * Название карточки — override, если он задан, иначе event.name.
  */
 export const mapInstanceDetailsToCalendarEvent = (
   details: GetEventInstanceDetailsResponseDto,
@@ -87,6 +67,7 @@ export const mapInstanceDetailsToCalendarEvent = (
 ): ICalendarEvent => {
   const event = details.event;
   const slot = extractInstanceSlot(details);
+  const normalized = normalizeEventInstanceDetailsResponse(details);
 
   if (slot == null || event == null) {
     const fallbackStart = new Date();
@@ -103,27 +84,36 @@ export const mapInstanceDetailsToCalendarEvent = (
 
   let repetitionModeId: string | undefined;
   let instanceIndex: number | null = null;
+  let repetitionKind: 'daily' | 'weekly' | null = details.kind === 'sole' ? null : 'weekly';
 
   if (details.kind === 'repeated_virtual') {
     repetitionModeId = details.repetition_mode_id;
     instanceIndex = details.instance_index;
+    if (details.repetition_mode?.kind != null) repetitionKind = details.repetition_mode.kind;
+  }
+
+  if (details.kind === 'repeated_persisted') {
+    repetitionModeId = details.repetition_mode_id ?? details.repetition_mode?.id;
+    instanceIndex = details.instance_index ?? null;
+    if (details.repetition_mode?.kind != null) repetitionKind = details.repetition_mode.kind;
   }
 
   const { startsAt, endsAt, instanceId, cancelledAt } = slot;
-  const title = event.name ?? '';
+  const title = normalized?.name || event.name || '';
+  const description = normalized?.description ?? event.description ?? undefined;
   const effectiveClassroomId = event.classroom_id ?? classroomId;
 
   return {
     id: instanceId ?? `${event.id}:${details.kind}:${instanceIndex ?? 'unknown'}:${startsAt}`,
     title,
-    start: new Date(startsAt),
-    end: new Date(endsAt),
+    start: instantToWallClock(startsAt),
+    end: instantToWallClock(endsAt),
     type: 'lesson',
     isCancelled: cancelledAt != null,
     lessonInfo: {
       studentName: title,
       lessonType: 'individual',
-      description: event.description ?? undefined,
+      description: description ?? undefined,
       classroomId: effectiveClassroomId ?? undefined,
     },
     scheduler: {
@@ -131,7 +121,7 @@ export const mapInstanceDetailsToCalendarEvent = (
       startsAt,
       eventInstanceId: instanceId,
       instanceKind: details.kind,
-      repetitionKind: details.kind !== 'sole' ? 'weekly' : null,
+      repetitionKind,
       repetitionModeId,
       instanceIndex: instanceIndex ?? undefined,
       cancelledAt,
@@ -169,58 +159,3 @@ export const mapCalendarEventsToDayLessons = (events: ICalendarEvent[]): Schedul
         }
       : undefined,
   }));
-
-export const buildCreateClassroomEventRequest = (
-  data: AddingLessonFormData,
-): CreateClassroomEventRequestDto => {
-  const startsAt = combineDateAndTime(data.startDate, data.startTime);
-  const durationSeconds = durationBetweenToSeconds(data.startTime, data.endTime);
-  const descriptionTrimmed = data.description?.trim() ?? '';
-  const event = {
-    name: data.title,
-    description: descriptionTrimmed.length > 0 ? descriptionTrimmed : null,
-  };
-
-  if (data.repeatMode === 'none') {
-    return {
-      kind: 'single',
-      event,
-      sole_instance: {
-        starts_at: startsAt.toISOString(),
-        duration_seconds: durationSeconds,
-      },
-    };
-  }
-
-  const selectedDays = data.repeatDays.length > 0 ? data.repeatDays : [(startsAt.getDay() + 6) % 7];
-  const weeklyBitmask = selectedDays.reduce((mask, day) => mask | WEEKDAY_TO_BIT[day], 0);
-
-  return {
-    kind: 'repeating',
-    event,
-    repetition_mode: {
-      kind: 'weekly',
-      starts_at: startsAt.toISOString(),
-      duration_seconds: durationSeconds,
-      weekly_bitmask: weeklyBitmask,
-    },
-  };
-};
-
-export const getScheduleQueryRange = (
-  days: Date[],
-): { happensAfter: string; happensBefore: string } => {
-  const today = startOfDay(new Date());
-  const firstVisible = startOfDay(days[0] ?? today);
-  const lastVisible = startOfDay(days[days.length - 1] ?? firstVisible);
-  const happensAfter = new Date(Math.min(firstVisible.getTime(), today.getTime()));
-  happensAfter.setHours(0, 0, 0, 0);
-
-  const happensBefore = new Date(Math.max(lastVisible.getTime(), today.getTime()));
-  happensBefore.setHours(23, 59, 59, 999);
-
-  return {
-    happensAfter: happensAfter.toISOString(),
-    happensBefore: new Date(happensBefore.getTime() + MS_PER_SECOND).toISOString(),
-  };
-};

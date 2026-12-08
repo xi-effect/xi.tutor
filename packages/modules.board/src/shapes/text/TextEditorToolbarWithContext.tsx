@@ -5,9 +5,14 @@ import { Ul } from '@xipkg/icons';
 import { textFormatterElements } from './textFormatterElements';
 import { NavbarButton } from '../../ui/components/shared';
 import { LinkNavbarButton } from './LinkNavbarButton';
-import { useToggleFormat } from './hooks';
-import { ActiveFormatesMapT, MarkFormatT } from './types';
+import { MathFormatToolbar } from './MathFormatToolbar';
+import { TextFormattingBar } from './HighlightStyleMenu';
+import { useHighlightStyleMenu, useToggleFormat } from './hooks';
+import { activeHighlightStyle } from '../../store/useTextHighlightStore';
+import { MarkFormatT } from './types';
 import { hasFormat } from './utils/textEditorUtils';
+import { FontFamilyMenu } from './FontFamilyMenu';
+import { applyHighlightToSelection, readEditorHighlightStyle } from './highlightStyle';
 
 export const TextEditorToolbarWithContext = () => {
   const [link, setLink] = useState('');
@@ -18,7 +23,7 @@ export const TextEditorToolbarWithContext = () => {
   ]);
   const { toggleFormatHandler } = useToggleFormat(textEditor);
 
-  const editorState: ActiveFormatesMapT | null = useEditorState({
+  const editorState = useEditorState({
     editor: textEditor,
     selector: (ctx) => {
       return {
@@ -28,19 +33,32 @@ export const TextEditorToolbarWithContext = () => {
         strike: hasFormat(ctx.editor, 'strike'),
         underline: hasFormat(ctx.editor, 'underline'),
         highlight: hasFormat(ctx.editor, 'highlight'),
+        highlightStyle: readEditorHighlightStyle(ctx.editor),
+        selectionKey: ctx.editor
+          ? `${ctx.editor.state.selection.from}:${ctx.editor.state.selection.to}`
+          : 'none',
         link: hasFormat(ctx.editor, 'link'),
+        superscript: hasFormat(ctx.editor, 'superscript'),
+        subscript: hasFormat(ctx.editor, 'subscript'),
 
         // Node types
         bulletList: hasFormat(ctx.editor, 'bulletList'),
       };
     },
   });
+  const {
+    open: highlightMenuOpen,
+    toggle: toggleHighlightMenu,
+    close: closeHighlightMenu,
+  } = useHighlightStyleMenu(editorState?.selectionKey ?? 'none');
 
   const changeLinkHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
     setLink(e.target.value);
   };
 
   const toggleLinkHandler = useCallback(() => {
+    closeHighlightMenu();
+
     if (open) {
       setOpen(false);
       setLink('');
@@ -53,33 +71,66 @@ export const TextEditorToolbarWithContext = () => {
     } else {
       setOpen(true);
     }
-  }, [open, textEditor, toggleFormatHandler]);
+  }, [closeHighlightMenu, open, textEditor, toggleFormatHandler]);
 
   const setLinkHandler = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!textEditor) return;
 
     if (e.key === 'Enter') {
+      closeHighlightMenu();
       toggleFormatHandler('link', link);
       setLink('');
       setOpen(false);
     }
   };
 
+  const toggleHighlightHandler = () => {
+    const opened = toggleHighlightMenu();
+    if (!opened) return;
+
+    if (open) {
+      setOpen(false);
+      setLink('');
+    }
+
+    if (!textEditor || hasFormat(textEditor, 'highlight')) return;
+    applyHighlightToSelection(textEditor, activeHighlightStyle());
+  };
+
   const toggleFormat = (format: MarkFormatT) => () => {
+    closeHighlightMenu();
     toggleFormatHandler(format);
   };
 
   return (
     <DefaultRichTextToolbar>
-      <div className="bg-gray-0 flex gap-1 p-1">
+      <TextFormattingBar
+        highlightValue={editorState?.highlightStyle ?? null}
+        highlightSourceId={editorState?.selectionKey ?? 'none'}
+        highlightMenuOpen={highlightMenuOpen}
+        onHighlightMenuClose={closeHighlightMenu}
+        onHighlightChange={(style) => {
+          if (!textEditor) return;
+          applyHighlightToSelection(textEditor, style);
+        }}
+      >
+        <FontFamilyMenu textEditor={textEditor} />
         {textFormatterElements.map((element) => {
+          const isHighlight = element.type === 'highlight';
+
           return (
             <NavbarButton
               key={element.type}
               icon={element.icon}
               title={element.title}
-              isActive={!!editorState?.[element.type]}
-              onClick={toggleFormat(element.type)}
+              isActive={
+                isHighlight
+                  ? !!editorState?.highlight || highlightMenuOpen
+                  : !!editorState?.[element.type]
+              }
+              aria-expanded={isHighlight ? highlightMenuOpen : undefined}
+              data-text-highlight-trigger={isHighlight ? '' : undefined}
+              onClick={isHighlight ? toggleHighlightHandler : toggleFormat(element.type)}
             />
           );
         })}
@@ -98,7 +149,14 @@ export const TextEditorToolbarWithContext = () => {
           onClick={toggleLinkHandler}
           isActive={!!editorState?.link}
         />
-      </div>
+        <MathFormatToolbar
+          textEditor={textEditor}
+          isSuperscript={!!editorState?.superscript}
+          isSubscript={!!editorState?.subscript}
+          onToggleSuperscript={toggleFormat('superscript')}
+          onToggleSubscript={toggleFormat('subscript')}
+        />
+      </TextFormattingBar>
     </DefaultRichTextToolbar>
   );
 };

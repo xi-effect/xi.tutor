@@ -1,23 +1,36 @@
 {
-  "settingsTitle": "User settings",
+  "settingsTitle": "Settings",
   "menu": {
     "personalInfo": "Personal data",
+    "subscription": "Plan and subscription",
     "personalisation": "Customization",
+    "schedule": "Schedule",
     "security": "Security",
     "notifications": "Notifications",
     "soundAndVideo": "Sound and video",
     "effects": "Effects",
+    "tags": "Tags",
+    "board": "Board",
+    "shortcuts": "Shortcuts",
     "report": "Report",
+    "about": "About",
     "logout": "Log out",
     "logoutConfirmTitle": "Sign out?",
     "logoutConfirmDescription": "You will be signed out and returned to the login screen",
     "logoutConfirmCancel": "Cancel",
-    "logoutConfirmAction": "Sign out"
+    "logoutConfirmAction": "Sign out",
+    "back": "Back",
+    "close": "Close"
+  },
+  "role": {
+    "label": "Role",
+    "tutor": "Tutor",
+    "student": "Student",
+    "changed": "You are now a {{role}}"
   },
   "personalData": {
     "title": "Personal data",
-    "displayName": "Display name",
-    "username": "Username",
+    "displayName": "Name",
     "save": "Save"
   },
   "userPreview": {
@@ -40,10 +53,24 @@
     "support": "support",
     "language": "Interface language",
     "languageRu": "Русский",
-    "languageEn": "English",
-    "schedule": "Schedule",
+    "languageEn": "English"
+  },
+  "schedule": {
+    "title": "Schedule",
+    "view": "Display",
     "showAllDays": "Show all 7 days",
-    "showAllDaysHint": "All weekdays (Mon–Sun) with horizontal scrolling"
+    "showAllDaysHint": "All weekdays (Mon–Sun) with horizontal scrolling",
+    "workingHours": "Lesson hours",
+    "period": "Working hours",
+    "periodHint": "Time suggestions when creating or rescheduling a lesson",
+    "lessonDuration": "Lesson duration",
+    "typicalDuration": "Usual duration",
+    "lessonDurationHint": "Schedule gaps that can fit at least one such lesson are highlighted in green",
+    "from": "From",
+    "to": "To",
+    "timezone": "Time zone",
+    "timezoneHint": "Dates and times in the app follow this time zone",
+    "timezoneAuto": "Same as this device"
   },
   "security": {
     "title": "Security",
@@ -123,12 +150,54 @@
     "userJoinHint": "Plays when a participant joins the video conference",
     "userLeft": "Participant left",
     "userLeftHint": "Plays when a participant leaves the video conference",
+    "platform": "Platform",
+    "notification": "New notification",
+    "notificationHint": "Plays when a new notification appears in the bell",
     "board": "Whiteboard",
     "boardTimerEnd": "Timer ended",
     "boardTimerEndHint": "Plays when the whiteboard timer reaches zero",
     "boardTimerWarn": "Timer warning",
     "boardTimerWarnHint": "Plays when 45 seconds remain on the whiteboard timer",
     "playPreview": "Preview sound"
+  },
+  "board": {
+    "title": "Board",
+    "pointerDevice": "Board navigation",
+    "pointerDeviceShared": "The same setting as in the board menu. It stays on this device and does not move anyone else's camera.",
+    "cameraReset": "Restore defaults",
+    "pencil": "Pencil",
+    "autoCloseDrawShapes": "Close pencil strokes into shapes",
+    "autoCloseDrawShapesHint": "If a stroke almost closes, the pencil turns it into a filled shape. On a tablet with a stylus this often happens by accident",
+    "newBoard": "New board",
+    "newBoardHint": "Background type and color used when a new board is created. Existing boards stay as they are",
+    "backgroundType": "Background type",
+    "backgroundColor": "Background color",
+    "toolbar": "Toolbar",
+    "toolbarPosition": "Position",
+    "toolbarHint": "Where the tools and undo sit. At the top, the header moves to the bottom and zoom moves up",
+    "toolbarBottom": "Bottom",
+    "toolbarLeft": "Left",
+    "toolbarTop": "Top",
+    "toolbarRight": "Right"
+  },
+  "tags": {
+    "searchPlaceholder": "Find tag",
+    "empty": "No tags found",
+    "loading": "Loading...",
+    "tagManage": {
+      "title": "Manage tags",
+      "create": "Create tag",
+      "empty": "No tags yet",
+      "edit": "Edit",
+      "delete": "Delete",
+      "actions": "Tag actions"
+    },
+    "tagDelete": {
+      "title": "Delete tag \"{{name}}\"?",
+      "description": "The tag will be removed from all materials. The materials themselves will remain unchanged",
+      "confirm": "Delete",
+      "cancel": "Cancel"
+    }
   },
   "report": {
     "title": "Report",
@@ -207,9 +276,38 @@
       "disabled": "disabled"
     }
   },
+  "about": {
+    "name": "sovlium Desktop",
+    "beta": "Beta",
+    "version": "Version",
+    "build": "Build",
+    "updates": "Updates",
+    "links": "Links",
+    "downloadPage": "Download page",
+    "support": "Support",
+    "restart": "Restart and update",
+    "later": "Later",
+    "downloadUpdate": "Download update",
+    "retry": "Try again",
+    "check": "Check for updates",
+    "manualUpdate": "A new version of sovlium is available. On Mac, updates are installed manually for now.",
+    "available": "Version {{version}} is available",
+    "downloading": "Downloading the update",
+    "downloadingProgress": "Version {{version}} · {{percent}}%",
+    "readyTitle": "Update is ready",
+    "ready": "The new version of sovlium is already downloaded. It will install quietly when you close the app.",
+    "readyVersion": "Version {{version}} is ready. The new version is already downloaded. It will install quietly when you close the app.",
+    "downloadFailed": "The update could not be downloaded",
+    "callTitle": "A lesson is in progress",
+    "callBody": "Installing the update restarts sovlium. The lesson will end.",
+    "continueLesson": "Continue the lesson",
+    "checking": "Checking for updates…",
+    "checkFailed": "Could not check for updates. Try again later."
+  },
   "validation": {
     "required": "Required field",
     "minLength": "Minimum {{count}} characters",
+    "maxLength": "Maximum {{count}} characters",
     "emailFormat": "Invalid data format",
     "passwordsMismatch": "Passwords do not match"
   }

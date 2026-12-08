@@ -33,6 +33,22 @@ describe('createFormSchema', () => {
     }
   });
 
+  it('отклоняет title из одних пробелов', () => {
+    const result = schema.safeParse({ ...validBase, title: ' ' });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((i) => i.path.join('.') === 'title')).toBe(true);
+    }
+  });
+
+  it('обрезает пробелы вокруг title', () => {
+    const result = schema.safeParse({ ...validBase, title: '  Алгебра  ' });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.title).toBe('Алгебра');
+    }
+  });
+
   it('требует startTime и endTime', () => {
     const result = schema.safeParse({ ...validBase, startTime: '', endTime: '' });
     expect(result.success).toBe(false);
@@ -86,6 +102,39 @@ describe('createFormSchema', () => {
       repeatDays: [0, 2],
     });
     expect(result.success).toBe(true);
+  });
+
+  it('для repeating пустая дата окончания означает серию без конца', () => {
+    const withoutUntil = schema.safeParse({
+      ...validBase,
+      repeatMode: 'weekly',
+      repeatDays: [0],
+      repeatUntil: null,
+    });
+    expect(withoutUntil.success).toBe(true);
+  });
+
+  it('для repeating дата окончания не может быть раньше начала', () => {
+    const beforeStart = schema.safeParse({
+      ...validBase,
+      repeatMode: 'weekly',
+      repeatDays: [0],
+      repeatUntil: new Date('2026-04-20T00:00:00'),
+    });
+    expect(beforeStart.success).toBe(false);
+    if (!beforeStart.success) {
+      expect(
+        beforeStart.error.issues.some((i) => i.message === 'validation.repeatUntilBeforeStart'),
+      ).toBe(true);
+    }
+
+    const sameDay = schema.safeParse({
+      ...validBase,
+      repeatMode: 'weekly',
+      repeatDays: [0],
+      repeatUntil: new Date('2026-04-21T18:00:00'),
+    });
+    expect(sameDay.success).toBe(true);
   });
 
   it('отклоняет невалидный формат времени', () => {

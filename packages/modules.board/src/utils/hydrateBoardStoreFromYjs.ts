@@ -13,6 +13,8 @@ import {
   isDocumentRecord,
   normalizeRecordForYjsPersistence,
 } from './yjsStoreRecords';
+import { pruneBoardRecordsForPersistence } from './boardAssetHygiene';
+import { writePreferredBoardBackground } from './preferredBoardBackground';
 
 type HydrateBoardStoreArgs = {
   store: DrStore;
@@ -46,6 +48,7 @@ export function hydrateBoardStoreFromYjs({
       }
       meta.set('schema', docSnapshot.schema);
       meta.set('schemaVersion', BOARD_SCHEMA_VERSION);
+      writePreferredBoardBackground(yDoc);
     }, 'init');
 
     return 'seeded';
@@ -101,6 +104,7 @@ export function hydrateBoardStoreFromYjs({
       normalizeRecordForYjsPersistence(record),
     ]),
   ) as Record<string, DrRecord>;
+  migratedStore = pruneBoardRecordsForPersistence(migratedStore);
 
   const shouldWriteBack = prepared.wasLegacy || recordsNeedWriteBack(records, migratedStore);
 
@@ -119,7 +123,11 @@ export function hydrateBoardStoreFromYjs({
     }, 'init');
   }
 
-  loadSnapshot(store, { store: migratedStore, schema: ourSchema });
+  // Загрузка документа — чужое состояние, не жест пользователя. Иначе первый undo
+  // сотрёт доску и уйдёт на сервер одним большим откатом.
+  store.mergeRemoteChanges(() => {
+    loadSnapshot(store, { store: migratedStore, schema: ourSchema });
+  });
   return 'hydrated';
 }
 

@@ -23,14 +23,37 @@ export type {
   NotificationSearchRequest,
 } from './notifications';
 export type {
+  MaterialId,
+  YDocContentKind,
+  ClassroomContentKind,
   MaterialT,
+  PersonalMaterialResponse,
+  ClassroomMaterialResponse,
+  MaterialCursor,
+  PersonalMaterialScope,
+  ClassroomMaterialScope,
+  MaterialScope,
+  AnyMaterialFilters,
+  AnyMaterialSearchRequest,
+  ClassroomMaterialFilters,
+  ClassroomMaterialSearchRequest,
   UpdateMaterialDataT,
   ClassroomMaterialsT,
   AccessModeT,
-  StorageItemT,
+  ContentYDocItem,
   MaterialActionsMenuPropsT,
+  MaterialDuplicateTarget,
   MaterialPropsT,
   ModalEditMaterialNamePropsT,
+} from './materials';
+export {
+  serializeMaterialScope,
+  serializeMaterialTagIds,
+  serializeMaterialSearch,
+  getMaterialTagIds,
+  PERSONAL_MATERIAL_SCOPE,
+  buildAnyMaterialFilters,
+  buildClassroomMaterialFilters,
 } from './materials';
 export type {
   TemplateT,

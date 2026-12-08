@@ -6,7 +6,7 @@ import { Input } from '@xipkg/input';
 import { Link } from '@xipkg/link';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@xipkg/form';
 
-import { LinkTanstack, Logo } from 'common.ui';
+import { AUTH_FLOW_LOGO_SIZE, LinkTanstack, Logo } from 'common.ui';
 import { useSyncAutofillOnSubmit } from 'common.utils';
 
 import { usePasswordReset } from '../hooks';
@@ -16,14 +16,15 @@ export const ResetPassword = () => {
   const navigate = useNavigate();
   const { t } = useTranslation('resetPassword');
 
-  const { form, onSubmit, isSubmitSuccessful, submittedEmail } = usePasswordReset();
+  const { form, onSubmit, onResend, isLoading, isSubmitSuccessful, submittedEmail } =
+    usePasswordReset();
   const syncAutofillAndSubmit = useSyncAutofillOnSubmit(form);
 
   return (
     <Form<FormDataEmail> {...form}>
       <form onSubmit={syncAutofillAndSubmit(onSubmit)} className="flex flex-1 flex-col gap-4">
         <div className="self-center">
-          <Logo height={22} width={180} />
+          <Logo width={AUTH_FLOW_LOGO_SIZE.width} height={AUTH_FLOW_LOGO_SIZE.height} />
         </div>
 
         <h1 className="text-text-primary flex justify-center text-2xl font-semibold">
@@ -69,7 +70,11 @@ export const ResetPassword = () => {
                 size="l"
                 theme="brand"
                 variant="hover"
-                onClick={() => form.handleSubmit(onSubmit)()}
+                onClick={() => {
+                  if (isLoading) return;
+                  void onResend();
+                }}
+                disabled={isLoading}
                 data-umami-event="auth-reset-password-resend"
               >
                 {t('resend')}
@@ -93,6 +98,7 @@ export const ResetPassword = () => {
               onClick={() => navigate({ to: '/signin' })}
               className="rounded-xl px-6 py-3"
               data-umami-event="auth-reset-password-signin"
+              disabled={isLoading}
             >
               {t('sign_in_button')}
             </Button>
@@ -100,7 +106,7 @@ export const ResetPassword = () => {
             <Button
               variant="primary"
               type="submit"
-              loading={form.formState.isSubmitting}
+              loading={isLoading}
               className="rounded-xl px-6 py-3"
               data-umami-event="auth-reset-password-send"
             >

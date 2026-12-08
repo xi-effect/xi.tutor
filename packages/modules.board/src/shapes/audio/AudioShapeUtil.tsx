@@ -1,4 +1,5 @@
 import { BaseBoxShapeUtil, HTMLContainer, DrResizeInfo, resizeBox } from '@ibodr/draw';
+import { cardLodStyle } from '../../utils/resolveLodStyle';
 import {
   AUDIO_MIN_WIDTH,
   AUDIO_SHAPE_HEIGHT,
@@ -10,10 +11,16 @@ import { AudioPlayer } from './AudioPlayer';
 import type { AudioShape } from './AudioShape';
 import { formatFileSize, formatTime } from './utils/format';
 import { SVG_CARD, truncateForSvg } from '../../utils/shapeSvgExport';
+import { audioShapeMigrations } from './audioShapeMigrations';
 
 export class AudioShapeUtil extends BaseBoxShapeUtil<AudioShape> {
   static override type = 'audio' as const;
   static override props = audioShapeProps;
+  static override migrations = audioShapeMigrations;
+
+  override getLodStyle() {
+    return cardLodStyle();
+  }
 
   override getDefaultProps(): AudioShape['props'] {
     return {
@@ -44,15 +51,10 @@ export class AudioShapeUtil extends BaseBoxShapeUtil<AudioShape> {
   }
 
   override onResize(shape: AudioShape, info: DrResizeInfo<AudioShape>) {
-    const h = computeAudioShapeHeight(shape.props.timecodes.length);
-    const next = resizeBox(shape, info, {
+    return resizeBox(shape, info, {
       minWidth: AUDIO_MIN_WIDTH,
-      minHeight: h,
+      minHeight: computeAudioShapeHeight(shape.props.timecodes.length),
     });
-    return {
-      ...next,
-      props: { ...next.props, h },
-    };
   }
 
   override component(shape: AudioShape) {

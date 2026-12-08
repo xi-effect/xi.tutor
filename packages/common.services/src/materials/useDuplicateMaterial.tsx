@@ -1,23 +1,26 @@
-import { materialsApiConfig, MaterialsQueryKey } from 'common.api';
+import { ClassroomMaterialsQueryKey, materialsApiConfig, MaterialsQueryKey } from 'common.api';
 import { getAxiosInstance } from 'common.config';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { handleError, showSuccess } from 'common.services';
-import { AccessModeT } from 'common.types';
+import { handleError, showSuccess } from '../utils';
+import { invalidateStorageUsage, preventStorageWrite } from '../storageLimit/storageLimitReached';
+import { AccessModeT, MaterialId } from 'common.types';
 import i18n from 'i18next';
 
 interface DuplicateMaterialParams {
   classroomId: string;
-  name: string;
-  student_access_mode: AccessModeT;
-  source_id: number;
+  name?: string;
+  student_access_mode?: AccessModeT;
+  source_id: MaterialId;
+  should_copy_tags?: boolean;
 }
 
 interface DuplicateMaterialResponse {
   data: {
     id: string;
-    name: string;
+    name?: string;
     content_kind: 'note' | 'board';
-    createdAt: string;
+    updated_at: string;
+    tag_ids?: number[] | null;
   };
 }
 
@@ -35,15 +38,22 @@ export const useDuplicateMaterial = () => {
     MutationContext
   >({
     mutationFn: async (params: DuplicateMaterialParams) => {
+      preventStorageWrite();
+
       try {
         const axiosInst = await getAxiosInstance();
         const response = await axiosInst({
           method: materialsApiConfig[MaterialsQueryKey.MaterialDuplicates].method,
-          url: materialsApiConfig[MaterialsQueryKey.MaterialDuplicates].getUrl(params.classroomId),
+          url: materialsApiConfig[MaterialsQueryKey.MaterialDuplicates].getUrl(
+            params.classroomId,
+            params.should_copy_tags ?? true,
+          ),
           data: {
-            name: params.name,
-            student_access_mode: params.student_access_mode,
             source_id: params.source_id,
+            ...(params.name ? { name: params.name } : {}),
+            ...(params.student_access_mode
+              ? { student_access_mode: params.student_access_mode }
+              : {}),
           },
           headers: {
             'Content-Type': 'application/json',
@@ -56,10 +66,12 @@ export const useDuplicateMaterial = () => {
         throw err;
       }
     },
-    onMutate: async () => {
-      // Отменяем все queries для материалов кабинета
+    onMutate: async (params) => {
       await queryClient.cancelQueries({
         queryKey: [MaterialsQueryKey.Materials],
+      });
+      await queryClient.cancelQueries({
+        queryKey: [ClassroomMaterialsQueryKey.ClassroomMaterials, params.classroomId],
       });
 
       return { previousQueries: [] };
@@ -67,11 +79,14 @@ export const useDuplicateMaterial = () => {
     onError: (err) => {
       handleError(err, 'materials');
     },
-    onSuccess: (response) => {
+    onSuccess: (response, params) => {
+      invalidateStorageUsage();
       if (response.data) {
-        // Инвалидируем queries для материалов
         queryClient.invalidateQueries({
           queryKey: [MaterialsQueryKey.Materials],
+        });
+        queryClient.invalidateQueries({
+          queryKey: [ClassroomMaterialsQueryKey.ClassroomMaterials, params.classroomId],
         });
       }
 

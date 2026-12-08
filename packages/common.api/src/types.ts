@@ -1,25 +1,30 @@
+import type { TagSchema } from './tags';
+
 export type MaterialsKindT = 'note' | 'board';
+export type YDocContentKind = MaterialsKindT;
 
 export type OnboardingStageT =
-  | 'email-confirmation'
-  | 'user-information'
-  | 'default-layout'
-  | 'notifications'
-  | 'training'
-  | 'completed';
+  'email-confirmation' | 'user-information' | 'default-layout' | 'training' | 'completed';
 
 export type OnboardingTransitionModeT = 'forwards' | 'backwards';
 
 export type ClassroomStatusT = 'active' | 'paused' | 'locked' | 'finished';
+
+export const isClassroomInactive = (status?: ClassroomStatusT | string | null): boolean =>
+  Boolean(status) && status !== 'active';
+
+/** Кабинет вне статуса «Учится»: пауза, архив и завершённые. */
+export const isClassroomOnPause = isClassroomInactive;
 
 export type UserRoleT = 'tutor' | 'student';
 
 // Базовые типы для пользователей
 export interface UserProfileSchema {
   id: number;
-  first_name: string;
-  last_name: string;
-  email: string;
+  first_name?: string;
+  last_name?: string;
+  display_name?: string | null;
+  email?: string;
   avatar?: string;
 }
 
@@ -38,10 +43,8 @@ export interface TutorshipSchema {
   created_at: string;
 }
 
-// Типы для предметов
-export interface SubjectSchema {
-  id: number;
-  name: string;
+/** Предмет кабинета как бизнес-сущность. По данным совпадает с Tag. */
+export interface SubjectSchema extends TagSchema {
   description?: string;
 }
 
@@ -59,6 +62,7 @@ export interface IndividualClassroomT extends BaseClassroomT {
   kind: 'individual';
   student_id?: number;
   tutor_id?: number;
+  name_override?: string | null;
 }
 
 export interface GroupClassroomT extends BaseClassroomT {
@@ -83,6 +87,7 @@ export interface IndividualClassroomTutorResponseSchema {
   tutor_id?: number;
   subject_id: number | null;
   name?: string;
+  name_override?: string | null;
 }
 
 export interface GroupClassroomTutorResponseSchema {

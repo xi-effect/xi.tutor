@@ -15,6 +15,7 @@ export type ToolType =
   | 'sticker'
   | 'text'
   | 'eraser'
+  | 'laser'
   | 'rectangle'
   | 'image'
   | 'select'
@@ -24,6 +25,7 @@ export type ToolType =
   | 'geo'
   | 'frame'
   | 'xi-geo'
+  | 'math-figure'
   | 'emoji'
   | 'file';
 

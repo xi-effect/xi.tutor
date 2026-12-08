@@ -1,0 +1,11 @@
+Unmodified woff2 subsets of the families below. Copyright lines live in the font files.
+Licenses: OFL.txt (SIL Open Font License 1.1) and UFL.txt (Ubuntu Font Licence 1.0).
+
+OFL: Arimo, Comfortaa, Cousine, JetBrains Mono, Literata, Manrope, Merriweather,
+Montserrat, Noto Serif, Nunito, Open Sans, Oswald, Playfair Display, PT Sans,
+PT Serif, Roboto, Rubik, Tinos.
+
+UFL: Ubuntu. Copyright 2011 Canonical Ltd.
+
+The files are not modified, so Reserved Font Names are unchanged.
+Documents typed with these fonts are not covered by the font licenses.

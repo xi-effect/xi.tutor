@@ -3,6 +3,7 @@ import type { CoordinateAxesShape } from './CoordinateAxesShape';
 import { buildCoordinateAxesGeometry } from './utils/buildCoordinateAxesGeometry';
 import type { CoordinateAxesGeometry } from './utils/buildCoordinateAxesGeometry';
 import { COORDINATE_AXES_VISUAL } from './utils/visualStyles';
+import { SvgStaticText } from '../labels/SvgStaticText';
 
 function AxisArrowHead({
   x,
@@ -30,7 +31,9 @@ type AxesSvgContentProps = {
   showLabels: boolean;
   axisColor: string;
   plotStrokeColor: string;
+  extraPlotColors: string[];
   gridColor: string;
+  gridOpacity: number;
   errorColor: string;
   labelColor: string;
 };
@@ -42,11 +45,13 @@ export function CoordinateAxesSvgContent({
   showLabels,
   axisColor,
   plotStrokeColor,
+  extraPlotColors,
   gridColor,
+  gridOpacity,
   errorColor,
   labelColor,
 }: AxesSvgContentProps) {
-  const { axisStrokeWidth, plotStrokeWidth, gridStrokeWidth, gridOpacity } = COORDINATE_AXES_VISUAL;
+  const { axisStrokeWidth, plotStrokeWidth, gridStrokeWidth } = COORDINATE_AXES_VISUAL;
   const { plot } = geometry;
 
   return (
@@ -113,56 +118,78 @@ export function CoordinateAxesSvgContent({
           strokeLinecap="round"
         />
       )}
+      {geometry.extraPlotPaths?.map((path, index) => (
+        <path
+          key={`extra-plot-${index}`}
+          d={path}
+          fill="none"
+          stroke={extraPlotColors[index % extraPlotColors.length]}
+          strokeWidth={plotStrokeWidth}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      ))}
 
       {geometry.plotError && equation.trim() && (
-        <text
+        <SvgStaticText
           x={plot.x + plot.width / 2}
           y={plot.y + plot.height / 2}
-          textAnchor="middle"
-          fill={errorColor}
+          text={geometry.plotError}
           fontSize={12}
-          fontFamily="sans-serif"
-        >
-          {geometry.plotError}
-        </text>
+          fill={errorColor}
+          anchor="middle"
+          dy="0.35em"
+        />
       )}
 
       {showLabels && (
-        <g fontFamily="sans-serif" fill={labelColor}>
+        <g fill={labelColor}>
           {geometry.xLabels.map((label) => (
-            <text
+            <SvgStaticText
               key={`label-x-${label.text}-${label.x}`}
               x={label.x}
               y={label.y + 11}
-              textAnchor="middle"
+              text={label.text}
               fontSize={11}
-            >
-              {label.text}
-            </text>
+              fill={labelColor}
+              anchor="middle"
+            />
           ))}
           {geometry.yLabels.map((label) => (
-            <text
+            <SvgStaticText
               key={`label-y-${label.text}-${label.y}`}
               x={label.x}
               y={label.y}
-              textAnchor="end"
-              dominantBaseline="middle"
+              text={label.text}
               fontSize={11}
-            >
-              {label.text}
-            </text>
+              fill={labelColor}
+              anchor="end"
+              dy="0.35em"
+            />
           ))}
           {geometry.originLabel && (
-            <text x={geometry.originLabel.x} y={geometry.originLabel.y + 11} fontSize={11}>
-              0
-            </text>
+            <SvgStaticText
+              x={geometry.originLabel.x}
+              y={geometry.originLabel.y + 11}
+              text="0"
+              fontSize={11}
+              fill={labelColor}
+            />
           )}
-          <text x={geometry.xName.x} y={geometry.xName.y + 12} fontSize={12} fill={axisColor}>
-            x
-          </text>
-          <text x={geometry.yName.x} y={geometry.yName.y + 12} fontSize={12} fill={axisColor}>
-            y
-          </text>
+          <SvgStaticText
+            x={geometry.xName.x}
+            y={geometry.xName.y + 12}
+            text="x"
+            fontSize={12}
+            fill={axisColor}
+          />
+          <SvgStaticText
+            x={geometry.yName.x}
+            y={geometry.yName.y + 12}
+            text="y"
+            fontSize={12}
+            fill={axisColor}
+          />
         </g>
       )}
     </g>
@@ -184,6 +211,7 @@ export function buildCoordinateAxesSvgProps(shape: CoordinateAxesShape, editor: 
     yDivisions,
     showLabels,
     equation,
+    extraEquations,
     color,
     plotColor,
   } = shape.props;
@@ -199,7 +227,14 @@ export function buildCoordinateAxesSvgProps(shape: CoordinateAxesShape, editor: 
     yDivisions,
     showLabels,
     equation,
+    extraEquations,
   });
+
+  const extraPlotColors = (['red', 'green', 'orange', 'violet'] as const).map((name) =>
+    getColorValue(colors, name, 'solid'),
+  );
+
+  const isDark = colorMode === 'dark';
 
   return {
     geometry,
@@ -207,7 +242,11 @@ export function buildCoordinateAxesSvgProps(shape: CoordinateAxesShape, editor: 
     showLabels,
     axisColor: getColorValue(colors, color, 'solid'),
     plotStrokeColor: getColorValue(colors, plotColor, 'solid'),
-    gridColor: getColorValue(colors, 'grey', 'semi'),
+    extraPlotColors,
+    gridColor: getColorValue(colors, 'grey', isDark ? 'semi' : 'solid'),
+    gridOpacity: isDark
+      ? COORDINATE_AXES_VISUAL.gridOpacityDark
+      : COORDINATE_AXES_VISUAL.gridOpacityLight,
     errorColor: getColorValue(colors, 'red', 'solid'),
     labelColor: getColorValue(colors, 'grey', 'solid'),
   };

@@ -2,16 +2,39 @@ import type { PRODUCT_ANALYTICS_EVENTS } from './events';
 import type {
   ActivationHelpReason,
   ActivationHelpScreen,
+  ProductAnalyticsFeedbackEligibility,
+  ProductAnalyticsFeedbackPromptSource,
+  ProductAnalyticsFeedbackScore,
+  ProductAnalyticsFeedbackSupportSource,
+  ProductAnalyticsFeedbackType,
+  ProductAnalyticsFeedbackUsageDurationBucket,
   CallFailureReason,
   CommonActivationProperties,
   EmailConfirmationFailureReason,
   EmailConfirmationSource,
   HttpStatusGroup,
   InviteAnalyticsSource,
+  InviteAcceptFailureReason,
   InviteFailureReason,
+  InviteFunnelStep,
+  InviteFunnelTrack,
   LessonCreateFailureReason,
   LessonDurationThreshold,
   LessonFinishReason,
+  LessonRecordingFailureReason,
+  DesktopRemoteControlAction,
+  DesktopRemoteControlSurface,
+  DesktopRemoteControlEndReason,
+  DesktopRemoteControlBlocker,
+  DesktopCallWindowAction,
+  DesktopCallWindowSource,
+  DesktopScreenShareAction,
+  DesktopScreenShareKind,
+  DesktopScreenShareSurface,
+  DesktopAnnotationAction,
+  DesktopAnnotationTool,
+  DesktopAppAction,
+  DesktopAnalyticsShell,
   MediaType,
   OnboardingSkipReason,
   OnboardingStepFailReason,
@@ -19,6 +42,22 @@ import type {
   PermissionFailureReason,
   ProductAnalyticsActorRole,
   ProductAnalyticsBoardTrigger,
+  MathBankAnalyticsSource,
+  MathBankFavoriteAction,
+  TaskReportCommentLengthBucket,
+  TaskReportFailureReason,
+  ProductLimitBlockedOn,
+  ProductLimitFileCategory,
+  ProductLimitObjectKind,
+  ProductLimitSizeBucket,
+  ProductLimitSource,
+  ProductLimitType,
+  FileUploadFileCategory,
+  FileUploadRejectReason,
+  FileUploadSizeBucket,
+  FileUploadSource,
+  FileUploadSurface,
+  LimitExceededBy,
   ProductAnalyticsDurationBucket,
   ProductAnalyticsInviteKind,
   ProductAnalyticsLessonType,
@@ -30,6 +69,15 @@ import type {
   SignupValidationFailureReason,
   SigninAnalyticsSource,
   SigninFailureReason,
+  SubscriptionActivationType,
+  SubscriptionAnalyticsSource,
+  SubscriptionBillingPeriod,
+  SubscriptionCheckoutFailureReason,
+  SubscriptionDowngradeReason,
+  SubscriptionPaymentReturnResult,
+  SubscriptionPaywallLimitType,
+  SubscriptionPromoFailureReason,
+  SubscriptionRenewalFailureReason,
 } from './types';
 
 type BaseProps = CommonActivationProperties;
@@ -44,6 +92,19 @@ type EventName = (typeof PRODUCT_ANALYTICS_EVENTS)[keyof typeof PRODUCT_ANALYTIC
 type InviteFlowV2Props = BaseProps & {
   invite_flow_version: 2;
   invite_tracking_id?: string;
+  has_invite?: boolean;
+  invite_progress_track?: InviteFunnelTrack;
+  invite_progress_step?: InviteFunnelStep;
+  invite_progress_current?: number;
+  invite_progress_total?: number;
+};
+
+type InviteFunnelProps = {
+  has_invite?: boolean;
+  invite_progress_track?: InviteFunnelTrack;
+  invite_progress_step?: InviteFunnelStep;
+  invite_progress_current?: number;
+  invite_progress_total?: number;
 };
 
 export type ProductAnalyticsEventMap = {
@@ -51,65 +112,73 @@ export type ProductAnalyticsEventMap = {
     entry_point: SignupEntryPoint;
     has_invite?: boolean;
     invite_tracking_id?: string;
+    invite_progress_track?: InviteFunnelTrack;
+    invite_progress_step?: InviteFunnelStep;
+    invite_progress_current?: number;
+    invite_progress_total?: number;
   };
-  auth_signup_submit: BaseProps & {
-    attempt_id: string;
-    entry_point: string;
-    attempt_number?: number;
-    has_invite?: boolean;
-    invite_tracking_id?: string;
-  };
-  auth_signup_validation_failed: BaseProps & {
-    failed_fields: SignupValidationFailedField[];
-    /** @deprecated используйте failed_fields */
-    reason?: SignupValidationFailureReason;
-    /** @deprecated используйте failed_fields */
-    field?: 'name' | 'email' | 'password' | 'terms' | 'multiple';
-    entry_point?: string;
-    has_invite?: boolean;
-    invite_tracking_id?: string;
-  };
-  auth_signup_succeeded: BaseProps & {
-    attempt_id: string;
-    entry_point: string;
-    duration_ms: number;
-    confirmation_required: boolean;
-    attempt_number?: number;
-    has_invite?: boolean;
-    invite_tracking_id?: string;
-  };
-  auth_signup_failed: BaseProps & {
-    attempt_id: string;
-    reason: SignupFailureReason;
-    duration_ms: number;
-    http_status_group: HttpStatusGroup;
-    entry_point?: string;
-    attempt_number?: number;
-    has_invite?: boolean;
-    invite_tracking_id?: string;
-  };
-  auth_signin_submit: BaseProps & {
-    source: SigninAnalyticsSource;
-    invite_tracking_id?: string;
-  };
-  auth_signin_failed: BaseProps & {
-    reason: SigninFailureReason;
-    source: SigninAnalyticsSource;
-    invite_tracking_id?: string;
-  };
-  auth_signin_succeeded: BaseProps & {
-    source: SigninAnalyticsSource;
-    invite_tracking_id?: string;
-  };
+  auth_signup_submit: BaseProps &
+    InviteFunnelProps & {
+      attempt_id: string;
+      entry_point: string;
+      attempt_number?: number;
+      invite_tracking_id?: string;
+    };
+  auth_signup_validation_failed: BaseProps &
+    InviteFunnelProps & {
+      failed_fields: SignupValidationFailedField[];
+      /** @deprecated используйте failed_fields */
+      reason?: SignupValidationFailureReason;
+      /** @deprecated используйте failed_fields */
+      field?: 'name' | 'email' | 'password' | 'terms' | 'multiple';
+      entry_point?: string;
+      invite_tracking_id?: string;
+    };
+  auth_signup_succeeded: BaseProps &
+    InviteFunnelProps & {
+      attempt_id: string;
+      entry_point: string;
+      duration_ms: number;
+      confirmation_required: boolean;
+      attempt_number?: number;
+      invite_tracking_id?: string;
+    };
+  auth_signup_failed: BaseProps &
+    InviteFunnelProps & {
+      attempt_id: string;
+      reason: SignupFailureReason;
+      duration_ms: number;
+      http_status_group: HttpStatusGroup;
+      entry_point?: string;
+      attempt_number?: number;
+      invite_tracking_id?: string;
+    };
+  auth_signin_submit: BaseProps &
+    InviteFunnelProps & {
+      source: SigninAnalyticsSource;
+      invite_tracking_id?: string;
+    };
+  auth_signin_failed: BaseProps &
+    InviteFunnelProps & {
+      reason: SigninFailureReason;
+      source: SigninAnalyticsSource;
+      invite_tracking_id?: string;
+    };
+  auth_signin_succeeded: BaseProps &
+    InviteFunnelProps & {
+      source: SigninAnalyticsSource;
+      invite_tracking_id?: string;
+    };
   auth_first_authenticated_session: BaseProps & {
-    user_role: 'tutor' | 'student';
+    user_role: 'tutor' | 'student' | 'unknown';
     source: 'signup' | 'login' | 'invite';
   };
 
-  email_confirmation_viewed: BaseProps & {
-    source?: EmailConfirmationSource;
-    onboarding_stage?: string;
-  };
+  email_confirmation_viewed: BaseProps &
+    InviteFunnelProps & {
+      source?: EmailConfirmationSource;
+      onboarding_stage?: string;
+    };
   email_confirmation_resend_submit: BaseProps & {
     attempt_id: string;
     attempt_number?: number;
@@ -153,18 +222,26 @@ export type ProductAnalyticsEventMap = {
   onboarding_started: BaseProps & {
     user_role: 'tutor' | 'student' | 'unknown';
   };
-  onboarding_step_viewed: BaseProps & {
-    step: OnboardingStepName | string;
-    step_index: number;
-    total_steps: number;
-    user_role: 'tutor' | 'student' | 'unknown';
+  onboarding_role_selected: BaseProps & {
+    role: 'tutor' | 'student';
+    user_role: 'tutor' | 'student';
+    /** Distinct id. Разрешён только здесь: signup identify ещё не знает роль. */
+    user_id?: number;
   };
-  onboarding_step_completed: BaseProps & {
-    step: OnboardingStepName | string;
-    step_index: number;
-    total_steps: number;
-    user_role: 'tutor' | 'student' | 'unknown';
-  };
+  onboarding_step_viewed: BaseProps &
+    InviteFunnelProps & {
+      step: OnboardingStepName | string;
+      step_index: number;
+      total_steps: number;
+      user_role: 'tutor' | 'student' | 'unknown';
+    };
+  onboarding_step_completed: BaseProps &
+    InviteFunnelProps & {
+      step: OnboardingStepName | string;
+      step_index: number;
+      total_steps: number;
+      user_role: 'tutor' | 'student' | 'unknown';
+    };
   onboarding_step_skipped: BaseProps & {
     step: OnboardingStepName | string;
     step_index: number;
@@ -190,6 +267,47 @@ export type ProductAnalyticsEventMap = {
     user_role: 'tutor' | 'student' | 'unknown';
     duration_ms?: number;
     completion_path?: 'tour_done' | 'skipped' | 'auto_no_steps' | 'unknown';
+  };
+  first_steps_screen_viewed: BaseProps & {
+    screen: 'welcome' | 'checklist' | 'ready';
+    user_role: 'tutor' | 'student' | 'unknown';
+    steps_resolved?: number;
+    steps_total?: number;
+  };
+  first_steps_action: BaseProps & {
+    action:
+      | 'start'
+      | 'open_step'
+      | 'start_step'
+      | 'review'
+      | 'finish'
+      | 'finish_early'
+      | 'board_hint_home'
+      | 'invite_hint_home';
+    user_role: 'tutor' | 'student' | 'unknown';
+    step?: string;
+  };
+  first_steps_step_resolved: BaseProps & {
+    step: string;
+    mark: 'done' | 'skipped';
+    source: 'skip' | 'auto' | 'tour' | 'copy';
+    user_role: 'tutor' | 'student' | 'unknown';
+  };
+  first_steps_tour: BaseProps & {
+    action: 'started' | 'advanced' | 'finished' | 'closed';
+    step: string;
+    user_role: 'tutor' | 'student' | 'unknown';
+    anchor?: string;
+    step_index?: number;
+    total_steps?: number;
+  };
+  first_steps_call_phase: BaseProps & {
+    phase: string;
+    user_role: 'tutor' | 'student' | 'unknown';
+  };
+  first_steps_demo_cabinet: BaseProps & {
+    status: 'ready' | 'removed' | 'failed';
+    user_role: 'tutor';
   };
 
   student_invite_viewed: BaseProps & {
@@ -241,46 +359,61 @@ export type ProductAnalyticsEventMap = {
 
   student_invite_opened: {
     event_version?: number;
-    invite_id: string;
-    tutor_id?: string;
     student_authenticated: boolean;
     invite_flow_version?: number;
     invite_tracking_id?: string;
+    has_invite?: boolean;
+    invite_progress_track?: InviteFunnelTrack;
+    invite_progress_step?: InviteFunnelStep;
+    invite_progress_current?: number;
+    invite_progress_total?: number;
   };
   student_invite_accept_submit: {
     event_version?: number;
-    invite_id: string;
-    tutor_id?: string;
     attempt_id: string;
     student_authenticated: boolean;
     invite_flow_version?: number;
     invite_tracking_id?: string;
+    has_invite?: boolean;
+    invite_progress_track?: InviteFunnelTrack;
+    invite_progress_step?: InviteFunnelStep;
+    invite_progress_current?: number;
+    invite_progress_total?: number;
   };
   invite_accepted_success: {
     event_version?: number;
-    invite_id?: string;
-    tutor_id?: string;
     attempt_id?: string;
     student_authenticated?: boolean;
     role?: ProductAnalyticsRole;
     invite_kind?: ProductAnalyticsInviteKind;
     invite_flow_version?: number;
     invite_tracking_id?: string;
+    classroom_created?: boolean;
+    has_invite?: boolean;
+    invite_progress_track?: InviteFunnelTrack;
+    invite_progress_step?: InviteFunnelStep;
+    invite_progress_current?: number;
+    invite_progress_total?: number;
   };
   student_invite_accept_failed: {
     event_version?: number;
-    invite_id: string;
-    tutor_id?: string;
     attempt_id: string;
     student_authenticated: boolean;
-    reason: InviteFailureReason;
-    duration_ms: number;
+    reason: InviteAcceptFailureReason;
+    duration_ms?: number;
     invite_flow_version?: number;
     invite_tracking_id?: string;
+    has_invite?: boolean;
+    invite_progress_track?: InviteFunnelTrack;
+    invite_progress_step?: InviteFunnelStep;
+    invite_progress_current?: number;
+    invite_progress_total?: number;
   };
 
   // Новая форма приглашения (страница ученика) — invite_flow_version: 2, см. ТЗ п.11
-  student_invite_page_viewed: InviteFlowV2Props;
+  student_invite_page_viewed: InviteFlowV2Props & {
+    student_authenticated?: boolean;
+  };
   student_invite_signup_clicked: InviteFlowV2Props & {
     source: InviteAnalyticsSource | 'invite';
   };
@@ -346,6 +479,14 @@ export type ProductAnalyticsEventMap = {
     source: ProductAnalyticsSource | string;
     lesson_type?: ProductAnalyticsLessonType;
     students_count?: number;
+  };
+  lesson_student_joined: {
+    event_version?: number;
+    lesson_id?: string;
+    actor_role: 'tutor';
+    role?: ProductAnalyticsRole;
+    students_count: number;
+    lesson_type?: ProductAnalyticsLessonType;
   };
 
   media_permission_requested: {
@@ -423,11 +564,52 @@ export type ProductAnalyticsEventMap = {
     duration_min?: number;
     students_count?: number;
     student_joined?: boolean;
+    /** connection — часы tutor; with_student — совместное присутствие. */
+    duration_basis?: 'connection' | 'with_student';
     board_used?: boolean;
     screen_share_used?: boolean;
     used_board?: boolean;
     used_screenshare?: boolean;
     lesson_type?: ProductAnalyticsLessonType;
+  };
+  lesson_real_duration_reached: {
+    event_version?: number;
+    lesson_id?: string;
+    actor_role: 'tutor';
+    role?: ProductAnalyticsRole;
+    duration_threshold: 5 | 15;
+    overlap_seconds: number;
+    students_count: number;
+    student_joined: true;
+    duration_basis: 'with_student';
+    lesson_type?: ProductAnalyticsLessonType;
+  };
+  lesson_recording_started: {
+    event_version?: number;
+    lesson_id?: string;
+    actor_role?: ProductAnalyticsActorRole;
+    role?: ProductAnalyticsRole;
+    participants_count?: number;
+    format?: string;
+  };
+  lesson_recording_completed: {
+    event_version?: number;
+    lesson_id?: string;
+    actor_role?: ProductAnalyticsActorRole;
+    role?: ProductAnalyticsRole;
+    duration_seconds?: number;
+    participants_count?: number;
+    format?: string;
+    size_bucket?: FileUploadSizeBucket;
+  };
+  lesson_recording_failed: {
+    event_version?: number;
+    lesson_id?: string;
+    actor_role?: ProductAnalyticsActorRole;
+    role?: ProductAnalyticsRole;
+    reason: LessonRecordingFailureReason;
+    duration_seconds?: number;
+    format?: string;
   };
   lesson_finished: {
     event_version?: number;
@@ -463,6 +645,377 @@ export type ProductAnalyticsEventMap = {
     widget_types?: string;
     miro_host?: string;
   };
+  math_element_created: { action?: string };
+  math_element_edited: { action?: string };
+  math_toolbar_used: { action?: string };
+  math_latex_mode_opened: { action?: string };
+  math_virtual_keyboard_opened: { action?: string };
+
+  math_bank_open: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id: string;
+    subject?: string;
+  };
+  math_bank_search: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id?: string;
+    subject?: string;
+    query_length?: number;
+    grade?: number[];
+    topic?: string[];
+    difficulty?: string[];
+    exam?: string;
+    exam_task_numbers?: number[];
+    task_type?: string[];
+    favorites_only?: boolean;
+  };
+  math_task_open: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id?: string;
+    task_id: string;
+    subject: string;
+    grade: number;
+    topic_id?: string;
+    task_type?: string;
+    difficulty?: number;
+  };
+  math_task_insert_board: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id?: string;
+    task_id: string;
+    subject: string;
+    grade: number;
+    topic_id?: string;
+    task_type?: string;
+    difficulty?: number;
+    time_to_insert_ms?: number;
+  };
+  math_task_insert_note: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id?: string;
+    task_id: string;
+    subject: string;
+    grade: number;
+    topic_id?: string;
+    task_type?: string;
+    difficulty?: number;
+    time_to_insert_ms?: number;
+  };
+  math_task_copy: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id?: string;
+    task_id: string;
+    subject: string;
+    grade: number;
+    topic_id?: string;
+    task_type?: string;
+    difficulty?: number;
+  };
+  math_task_solution_open: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id?: string;
+    task_id: string;
+    subject: string;
+    grade: number;
+    topic_id?: string;
+    task_type?: string;
+    difficulty?: number;
+  };
+  math_task_answer_open: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id?: string;
+    task_id: string;
+    subject: string;
+    grade: number;
+    topic_id?: string;
+    task_type?: string;
+    difficulty?: number;
+  };
+  math_task_hint_open: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id?: string;
+    task_id: string;
+    subject: string;
+    grade: number;
+    topic_id?: string;
+    task_type?: string;
+    difficulty?: number;
+  };
+  math_task_favorite_toggle: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id?: string;
+    task_id: string;
+    action: MathBankFavoriteAction;
+  };
+  math_task_next_variant: {
+    event_version?: number;
+    source: MathBankAnalyticsSource;
+    session_id?: string;
+    task_id: string;
+    subject: string;
+    grade: number;
+    topic_id?: string;
+    task_type?: string;
+    difficulty?: number;
+  };
+  task_report_opened: {
+    event_version?: number;
+    task_id: string;
+    subject: string;
+    grade?: string | number;
+    topic_id?: string;
+    task_type?: string;
+    source?: string;
+  };
+  task_report_submitted: {
+    event_version?: number;
+    task_id: string;
+    subject: string;
+    grade?: string | number;
+    topic_id?: string;
+    task_type?: string;
+    source?: string;
+    has_comment: boolean;
+    comment_length_bucket?: TaskReportCommentLengthBucket;
+  };
+  task_report_failed: {
+    event_version?: number;
+    task_id: string;
+    subject: string;
+    reason: TaskReportFailureReason;
+  };
+
+  product_limit_reached: {
+    event_version?: number;
+    limit_type: ProductLimitType;
+    source: ProductLimitSource;
+    file_category?: ProductLimitFileCategory;
+    size_bucket?: ProductLimitSizeBucket;
+    limit_exceeded_by?: LimitExceededBy;
+    object_kind?: ProductLimitObjectKind;
+    blocked_on?: ProductLimitBlockedOn;
+  };
+
+  file_upload_attempted: {
+    event_version?: number;
+    source: FileUploadSource;
+    surface?: FileUploadSurface;
+    file_category: FileUploadFileCategory;
+    size_bucket: FileUploadSizeBucket;
+  };
+  file_upload_succeeded: {
+    event_version?: number;
+    source: FileUploadSource;
+    surface?: FileUploadSurface;
+    file_category: FileUploadFileCategory;
+    size_bucket: FileUploadSizeBucket;
+  };
+  file_upload_rejected:
+    | {
+        event_version?: number;
+        source: FileUploadSource;
+        surface?: FileUploadSurface;
+        reason: 'file_too_large';
+        file_category: FileUploadFileCategory;
+        size_bucket: FileUploadSizeBucket;
+        limit_exceeded_by?: LimitExceededBy;
+      }
+    | {
+        event_version?: number;
+        source: FileUploadSource;
+        surface?: FileUploadSurface;
+        reason: Exclude<FileUploadRejectReason, 'file_too_large'>;
+        file_category: FileUploadFileCategory;
+        size_bucket: FileUploadSizeBucket;
+      };
+
+  subscription_pricing_viewed: {
+    event_version?: number;
+    source: SubscriptionAnalyticsSource;
+    current_plan?: string;
+  };
+  subscription_plan_selected: {
+    event_version?: number;
+    subscription_flow_id: string;
+    source: SubscriptionAnalyticsSource;
+    current_plan?: string;
+    target_plan: string;
+    billing_period: SubscriptionBillingPeriod;
+  };
+  subscription_billing_period_changed: {
+    event_version?: number;
+    billing_period: SubscriptionBillingPeriod;
+    previous_billing_period: SubscriptionBillingPeriod;
+  };
+  subscription_checkout_started: {
+    event_version?: number;
+    subscription_flow_id: string;
+    source: SubscriptionAnalyticsSource;
+    current_plan?: string;
+    target_plan: string;
+    billing_period: SubscriptionBillingPeriod;
+  };
+  subscription_payment_redirected: {
+    event_version?: number;
+    subscription_flow_id: string;
+    target_plan: string;
+    billing_period: SubscriptionBillingPeriod;
+  };
+  subscription_checkout_failed: {
+    event_version?: number;
+    subscription_flow_id: string;
+    target_plan: string;
+    billing_period: SubscriptionBillingPeriod;
+    reason: SubscriptionCheckoutFailureReason;
+  };
+  subscription_payment_returned: {
+    event_version?: number;
+    subscription_flow_id?: string;
+    target_plan?: string;
+    billing_period?: SubscriptionBillingPeriod;
+    result: SubscriptionPaymentReturnResult;
+  };
+  subscription_activated: {
+    event_version?: number;
+    subscription_flow_id?: string;
+    plan: string;
+    billing_period: SubscriptionBillingPeriod;
+    activation_type: SubscriptionActivationType;
+  };
+  subscription_management_opened: {
+    event_version?: number;
+    plan: string;
+    billing_period?: SubscriptionBillingPeriod;
+  };
+  subscription_auto_renew_disabled: {
+    event_version?: number;
+    plan: string;
+    billing_period: SubscriptionBillingPeriod;
+  };
+  subscription_auto_renew_enabled: {
+    event_version?: number;
+    plan: string;
+    billing_period: SubscriptionBillingPeriod;
+  };
+  subscription_cancelled: {
+    event_version?: number;
+    plan: string;
+    billing_period?: SubscriptionBillingPeriod;
+  };
+  subscription_renewal_succeeded: {
+    event_version?: number;
+    plan: string;
+    billing_period: SubscriptionBillingPeriod;
+  };
+  subscription_renewal_failed: {
+    event_version?: number;
+    plan: string;
+    billing_period: SubscriptionBillingPeriod;
+    reason?: SubscriptionRenewalFailureReason;
+  };
+  subscription_expired: {
+    event_version?: number;
+    plan: string;
+    billing_period?: SubscriptionBillingPeriod;
+  };
+  subscription_downgraded: {
+    event_version?: number;
+    previous_plan: string;
+    new_plan: string;
+    reason: SubscriptionDowngradeReason;
+  };
+  subscription_expiry_notice_shown: {
+    event_version?: number;
+    hours_left: number;
+  };
+  subscription_expiry_notice_renew_clicked: {
+    event_version?: number;
+    hours_left: number;
+  };
+  subscription_expiry_notice_dismissed: {
+    event_version?: number;
+    hours_left: number;
+  };
+  subscription_paywall_shown: {
+    event_version?: number;
+    source: 'product_limit';
+    limit_type: SubscriptionPaywallLimitType;
+    current_plan?: string;
+  };
+  subscription_paywall_upgrade_clicked: {
+    event_version?: number;
+    source: 'product_limit';
+    limit_type: SubscriptionPaywallLimitType;
+    current_plan?: string;
+  };
+  subscription_promo_code_submitted: {
+    event_version?: number;
+  };
+  subscription_promo_code_applied: {
+    event_version?: number;
+  };
+  subscription_promo_code_failed: {
+    event_version?: number;
+    reason: SubscriptionPromoFailureReason;
+  };
+  payment_confirmed: {
+    event_version?: number;
+    revenue: number;
+    currency: 'RUB';
+    confirmation: 'receiver' | 'unilateral';
+  };
+
+  feedback_prompt_shown: {
+    event_version?: number;
+    feedback_type: ProductAnalyticsFeedbackType;
+    eligibility: ProductAnalyticsFeedbackEligibility;
+    usage_duration_bucket: ProductAnalyticsFeedbackUsageDurationBucket;
+    source: ProductAnalyticsFeedbackPromptSource;
+  };
+  feedback_prompt_opened: {
+    event_version?: number;
+    feedback_type: ProductAnalyticsFeedbackType;
+    source: ProductAnalyticsFeedbackPromptSource;
+  };
+  feedback_prompt_dismissed: {
+    event_version?: number;
+    feedback_type: ProductAnalyticsFeedbackType;
+    source: ProductAnalyticsFeedbackPromptSource;
+  };
+  feedback_submitted:
+    | {
+        event_version?: number;
+        feedback_type: 'call';
+        connection_quality: ProductAnalyticsFeedbackScore;
+        stability: ProductAnalyticsFeedbackScore;
+        media_quality: ProductAnalyticsFeedbackScore;
+        comment?: string;
+        source: ProductAnalyticsFeedbackPromptSource;
+      }
+    | {
+        event_version?: number;
+        feedback_type: 'board';
+        usability: ProductAnalyticsFeedbackScore;
+        stability: ProductAnalyticsFeedbackScore;
+        responsiveness: ProductAnalyticsFeedbackScore;
+        comment?: string;
+        source: ProductAnalyticsFeedbackPromptSource;
+      };
+  feedback_support_clicked: {
+    event_version?: number;
+    feedback_type: ProductAnalyticsFeedbackType;
+    source: ProductAnalyticsFeedbackSupportSource;
+  };
 
   activation_help_opened: BaseProps & {
     screen: ActivationHelpScreen;
@@ -481,6 +1034,69 @@ export type ProductAnalyticsEventMap = {
     screen: ActivationHelpScreen;
     reason: ActivationHelpReason | string;
   };
+  campaign_visit: BaseProps & {
+    campaign_id: string;
+  };
+
+  desktop_remote_control: {
+    event_version?: number;
+    action: DesktopRemoteControlAction;
+    surface?: DesktopRemoteControlSurface;
+    reason?: DesktopRemoteControlEndReason;
+    blocker?: DesktopRemoteControlBlocker;
+    shell?: DesktopAnalyticsShell;
+    role?: ProductAnalyticsRole;
+  };
+  desktop_call_window: {
+    event_version?: number;
+    action: DesktopCallWindowAction;
+    source: DesktopCallWindowSource;
+    shell?: DesktopAnalyticsShell;
+  };
+  desktop_screen_share: {
+    event_version?: number;
+    action: DesktopScreenShareAction;
+    kind?: DesktopScreenShareKind;
+    surface?: DesktopScreenShareSurface;
+    shell?: DesktopAnalyticsShell;
+  };
+  desktop_annotation: {
+    event_version?: number;
+    action: DesktopAnnotationAction;
+    tool?: DesktopAnnotationTool;
+    shell?: DesktopAnalyticsShell;
+  };
+  desktop_app: {
+    event_version?: number;
+    action: DesktopAppAction;
+    shell?: DesktopAnalyticsShell;
+  };
+
+  shortcut_settings_opened: ShortcutAnalyticsProps;
+  shortcut_binding_changed: ShortcutAnalyticsProps;
+  shortcut_binding_added: ShortcutAnalyticsProps;
+  shortcut_binding_removed: ShortcutAnalyticsProps;
+  shortcut_binding_disabled: ShortcutAnalyticsProps;
+  shortcut_binding_reset: ShortcutAnalyticsProps;
+  shortcut_settings_reset: ShortcutAnalyticsProps;
+  shortcut_conflict_detected: ShortcutAnalyticsProps & { conflict_type?: string };
+  shortcut_conflict_resolved: ShortcutAnalyticsProps & { resolution_type?: string };
+  shortcut_action_triggered: ShortcutAnalyticsProps & {
+    context?: string;
+    input_type?: 'keyboard' | 'mouse' | 'mixed';
+    is_custom?: boolean;
+    is_system_global?: boolean;
+    trigger_mode?: 'press' | 'hold';
+  };
+  shortcut_global_registration_failed: ShortcutAnalyticsProps;
+};
+
+type ShortcutAnalyticsProps = {
+  event_version?: number;
+  action_id?: string;
+  category?: string;
+  platform?: string;
+  app_type?: 'web' | 'electron';
 };
 
 /** Совместимость со старым enum причин ошибки звонка. */

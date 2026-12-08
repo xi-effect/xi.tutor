@@ -2,9 +2,8 @@ import { OnboardingStageT } from 'common.api';
 
 export const onboardingStageToPath: Record<OnboardingStageT, string> = {
   'email-confirmation': '/welcome/email',
-  'user-information': '/welcome/user',
+  'user-information': '/welcome/role',
   'default-layout': '/welcome/role',
-  notifications: '/welcome/socials',
   training: '/',
   completed: '/',
 };

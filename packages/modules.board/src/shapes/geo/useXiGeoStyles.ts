@@ -1,56 +1,65 @@
 import { useMemo } from 'react';
-import { useEditor } from '@ibodr/draw';
-import type { XiGeoShape } from './type';
+import { useEditor, useValue } from '@ibodr/draw';
 import {
-  borderColorOptions,
-  colorOptions,
   DEFAULT_BG_COLOR,
   DEFAULT_BORDER_COLOR,
-  TColorOption,
-} from '../../utils/customConfig';
+  getBoardColorOption,
+  type TColorOption,
+} from '../../utils/boardColors';
+
+type GeoStyleProps = {
+  color?: string;
+  fill?: string;
+  size?: string;
+  borderColor?: string;
+};
 
 export const useXiGeoStyles = () => {
   const editor = useEditor();
-  const selectedShapes = editor.getSelectedShapes();
-  const shapeProps = useMemo(() => {
-    const shape = selectedShapes[0];
-    return shape?.type === 'xi-geo' ? (shape as XiGeoShape).props : undefined;
-  }, [selectedShapes]);
+  // useValue, а не getSelectedShapes() в рендере: React Compiler мемоизирует
+  // вызов по стабильному editor, и слайдер толщины залипает на первом значении.
+  const shapeProps = useValue(
+    'xi-geo-style-props',
+    (): GeoStyleProps | undefined => {
+      const shape = editor.getSelectedShapes()[0] as
+        { type?: string; props?: GeoStyleProps } | undefined;
+      if (shape?.type !== 'xi-geo' && shape?.type !== 'xi-polygon') return undefined;
+      return shape.props;
+    },
+    [editor],
+  );
 
-  const bgCurrentColorClass = useMemo((): string => {
-    try {
-      if (shapeProps?.color) {
-        const colorOption = colorOptions.find((opt) => opt.name === shapeProps.color);
+  const bgColorOption = useMemo(
+    () => (shapeProps?.color ? getBoardColorOption(shapeProps.color) : undefined),
+    [shapeProps],
+  );
 
-        if (colorOption) return colorOption.class;
-      }
-    } catch (error) {
-      console.warn('Error getting shape color:', error);
-    }
+  const bgCurrentColorClass = bgColorOption?.class ?? DEFAULT_BG_COLOR;
+  const bgCurrentColorCss = bgColorOption?.cssVar;
 
-    return DEFAULT_BG_COLOR;
-  }, [shapeProps]);
+  const isBorderNone = shapeProps?.borderColor === 'none';
 
   const currentBorderColorOption = useMemo((): TColorOption | undefined => {
-    if (shapeProps?.borderColor)
-      return borderColorOptions.find((opt) => opt.name === shapeProps.borderColor);
+    if (!shapeProps?.borderColor || shapeProps.borderColor === 'none') return undefined;
+    return getBoardColorOption(shapeProps.borderColor);
   }, [shapeProps]);
 
-  const borderCurrentColorClass = useMemo((): string => {
-    if (shapeProps?.borderColor && currentBorderColorOption) return currentBorderColorOption.class;
-
-    return DEFAULT_BORDER_COLOR;
-  }, [currentBorderColorOption, shapeProps]);
+  const borderCurrentColorClass = currentBorderColorOption?.class ?? DEFAULT_BORDER_COLOR;
+  const borderCurrentColorCss = currentBorderColorOption
+    ? getBoardColorOption(currentBorderColorOption.name)?.cssVar
+    : undefined;
 
   const currentBorderThickness = shapeProps?.size || 'm';
-
   const currentFillType = shapeProps?.fill || 'semi';
 
   return {
     bgCurrentColorClass,
+    bgCurrentColorCss,
     currentBorderColorOption,
     borderCurrentColorClass,
+    borderCurrentColorCss,
     currentBorderThickness,
     currentFillType,
+    isBorderNone,
   };
 };

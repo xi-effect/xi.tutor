@@ -1,22 +1,30 @@
 import { classroomMaterialsApiConfig, ClassroomMaterialsQueryKey } from 'common.api';
 import { useFetching } from 'common.config';
-import { ClassroomMaterialsT } from 'common.types';
+import {
+  buildClassroomMaterialFilters,
+  ClassroomMaterialsT,
+  serializeMaterialSearch,
+  serializeMaterialTagIds,
+  YDocContentKind,
+} from 'common.types';
 
 interface ClassroomMaterialsListParams {
   classroomId: string;
-  content_type?: string | null;
+  content_kind?: YDocContentKind | null;
+  search?: string | null;
+  tag_ids?: number[] | null;
   disabled?: boolean;
 }
 
-/**
- * Упрощенный хук для получения первых 50 материалов кабинета
- * Автоматически устанавливает limit=50 и не требует передачи cursor
- */
 export const useGetClassroomMaterialsListStudent = ({
   classroomId,
-  content_type = null,
+  content_kind = null,
+  search = null,
+  tag_ids = null,
   disabled = false,
 }: ClassroomMaterialsListParams) => {
+  const filters = buildClassroomMaterialFilters({ content_kind, search, tag_ids });
+
   const { data, isError, isLoading, ...rest } = useFetching({
     apiConfig: {
       method:
@@ -31,15 +39,15 @@ export const useGetClassroomMaterialsListStudent = ({
     },
     data: {
       limit: 50,
-      filters: {
-        content_type,
-      },
+      filters,
     },
     disabled: disabled || !classroomId,
     queryKey: [
       ClassroomMaterialsQueryKey.ClassroomMaterialsStudent,
       classroomId,
-      content_type || 'all',
+      content_kind || 'all',
+      serializeMaterialTagIds(filters.tag_ids),
+      serializeMaterialSearch(filters.search),
       'list',
     ],
   });

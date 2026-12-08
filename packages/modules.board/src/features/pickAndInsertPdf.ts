@@ -1,15 +1,23 @@
 import { nanoid } from 'nanoid';
 import { Editor, DrShapeId } from '@ibodr/draw';
 import { toast } from 'sonner';
-import { uploadFileRequest } from 'common.services';
+import { uploadFileIdRequest } from 'common.services';
 import { fileTypeFromBuffer } from 'file-type';
 import * as pdfjsLib from 'pdfjs-dist';
 import { getFileExtension, isPdfMime } from '../constants/mimeTypes';
 import { PDF_MAX_SIZE, PDF_MIN_SIZE, type PdfShape } from '../shapes/pdf';
 import { resolveShapeCoordinates } from '../utils';
+import { runWithoutHistory } from '../utils/runWithoutHistory';
+import { toastBoardUploadError } from '../utils/boardUploadError';
+import { assertBoardUploadAllowed } from '../utils/planUploadLimit';
+import { getMaxFileBytes } from 'common.subscription';
+import {
+  beginFileUploadAttempt,
+  rejectFileUploadFromError,
+  trackBoardObjectsLimitReached,
+} from 'common.utils';
 import i18n from 'i18next';
 
-const MAX_PDF_SIZE_BYTES = 5 * 1024 * 1024; // 5 MiB
 const MAX_PDF_SHAPES = 50;
 const DEFAULT_PDF_WIDTH = 400;
 const PDF_MIME = 'application/pdf';
@@ -37,7 +45,10 @@ function withPdfMimeType(file: File): File {
 }
 
 export async function insertPdf(editor: Editor, file: File, token: string) {
+  const attempt = beginFileUploadAttempt('board', file);
+
   if (!isPdfFile(file) && !(await sniffIsPdf(file))) {
+    attempt.reject('unsupported_type');
     toast.error(i18n.t('toast.unsupportedFormat', { ns: 'board' }), {
       description: i18n.t('toast.pdfFormatDesc', { ns: 'board' }),
       duration: 5000,
@@ -47,20 +58,15 @@ export async function insertPdf(editor: Editor, file: File, token: string) {
 
   file = withPdfMimeType(file);
 
-  if (file.size > MAX_PDF_SIZE_BYTES) {
-    toast.error(i18n.t('toast.fileTooLarge', { ns: 'board' }), {
-      description: i18n.t('toast.pdfSizeDesc', {
-        ns: 'board',
-        size: (file.size / 1024 / 1024).toFixed(2),
-      }),
-      duration: 5000,
-    });
+  if (!assertBoardUploadAllowed(file, 'other', attempt)) {
     return;
   }
 
   const existingPdfCount = editor.getCurrentPageShapes().filter((s) => s.type === 'pdf').length;
 
   if (existingPdfCount >= MAX_PDF_SHAPES) {
+    trackBoardObjectsLimitReached('pdf');
+    attempt.reject('unknown');
     toast.error(i18n.t('toast.pdfLimitTitle', { ns: 'board' }), {
       description: i18n.t('toast.pdfLimitDesc', { ns: 'board', max: MAX_PDF_SHAPES }),
       duration: 5000,
@@ -128,6 +134,11 @@ export async function insertPdf(editor: Editor, file: File, token: string) {
     },
   ]);
 
+  if (!editor.getShape(shapeId)) {
+    attempt.reject('unknown');
+    return;
+  }
+
   editor.setSelectedShapes([shapeId]);
   Promise.resolve().then(() => {
     editor.zoomToSelection({ animation: { duration: 200 } });
@@ -136,22 +147,31 @@ export async function insertPdf(editor: Editor, file: File, token: string) {
   // Upload in background
   (async () => {
     try {
-      const serverUrl = await uploadFileRequest({ file, token });
+      const serverUrl = await uploadFileIdRequest({ file, token });
 
-      editor.updateShape<PdfShape>({
-        id: shapeId,
-        type: 'pdf',
-        props: { src: serverUrl },
+      runWithoutHistory(editor, () => {
+        editor.updateShape<PdfShape>({
+          id: shapeId,
+          type: 'pdf',
+          props: { src: serverUrl },
+        });
       });
+      attempt.succeed();
     } catch (err) {
       console.error('[insertPdf] Upload failed:', err);
-      const msg =
-        err instanceof Error ? err.message : i18n.t('toast.pdfUploadFailed', { ns: 'board' });
-      toast.error(i18n.t('toast.pdfUploadError', { ns: 'board' }), {
-        description: msg,
-        duration: 5000,
+      rejectFileUploadFromError(attempt, err, {
+        fileSize: file.size,
+        maxBytes: getMaxFileBytes(),
       });
-      editor.deleteShapes([shapeId]);
+      toastBoardUploadError(err, file, getMaxFileBytes(), {
+        sizeDescKey: 'toast.pdfSizeDesc',
+        failedTitleKey: 'toast.pdfUploadError',
+        failedDescKey: 'toast.pdfUploadFailed',
+        formatDescKey: 'toast.pdfFormatDesc',
+      });
+      runWithoutHistory(editor, () => {
+        editor.deleteShapes([shapeId]);
+      });
     }
   })();
 }

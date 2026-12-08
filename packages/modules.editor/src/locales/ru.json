@@ -7,19 +7,41 @@
     "bulletList": "Список",
     "orderedList": "Нумерованный список",
     "taskList": "Чекбоксы",
+    "file": "Файл",
     "image": "Изображение",
+    "embed": "Вставить с сайта",
+    "fromComputer": "С устройства",
+    "fromCloud": "Из облака",
+    "fromMathBank": "Из банка заданий",
+    "mathBankAddToNote": "Добавить в заметку",
+    "mathBankDescription": "Выберите задание из банка. В заметку попадёт упражнение с ответом, подсказками и ходом рассуждения",
+    "mathBankInsertFailed": "Не удалось добавить задание в заметку",
+    "fromLink": "По ссылке",
+    "cloudAddToNote": "Добавить в заметку",
+    "cloudFilesDescription": "Выберите файл из библиотеки материалов, чтобы добавить его в заметку",
     "insertCode": "Вставить код",
+    "exercise": "Упражнение",
+    "insertHint": "Выберите тип блока — он появится ниже текущего",
     "duplicate": "Дублировать",
     "moveUp": "Переместить вверх",
     "moveDown": "Переместить вниз",
     "delete": "Удалить"
   },
+  "noteMenu": "Меню заметки",
+  "noteActivitiesScope": "Управление всеми упражнениями",
+  "noteActivitiesEmpty": "В заметке нет упражнений",
   "bubbleMenu": {
     "bold": "Жирный",
     "italic": "Курсив",
     "underline": "Подчеркивание",
     "strike": "Зачеркивание",
-    "link": "Ссылка"
+    "link": "Ссылка",
+    "comment": "Комментарий",
+    "align": "Выравнивание",
+    "alignLeft": "По левому краю",
+    "alignCenter": "По центру",
+    "alignRight": "По правому краю",
+    "alignJustify": "По ширине"
   },
   "image": {
     "download": "Скачать",
@@ -35,7 +57,81 @@
     "add": "Добавить",
     "invalidLink": "Некорректная ссылка на изображение",
     "fileNameTooLong": "Название файла слишком длинное",
-    "fileNameTooLongDesc": "Максимум {{max}} символов в названии файла."
+    "fileNameTooLongDesc": "Максимум {{max}} символов в названии файла.",
+    "audioTitle": "Загрузить аудио",
+    "pdfTitle": "Загрузить PDF",
+    "presentationTitle": "Загрузить презентацию"
+  },
+  "media": {
+    "download": "Скачать",
+    "downloadStarted": "Загрузка началась...",
+    "moveUp": "Выше",
+    "moveDown": "Ниже",
+    "duplicate": "Дублировать",
+    "delete": "Удалить",
+    "extractPage": "Извлечь как изображение",
+    "draw": "Рисовать",
+    "comment": "Комментировать"
+  },
+  "file": {
+    "loading": "Загрузка...",
+    "untitled": "Файл"
+  },
+  "pdf": {
+    "loading": "Загрузка...",
+    "renderError": "Не удалось отобразить PDF",
+    "extractPage": "Извлечь страницу как изображение"
+  },
+  "presentation": {
+    "loading": "Загрузка...",
+    "renderError": "Не удалось отобразить презентацию",
+    "extractPage": "Извлечь слайд как изображение"
+  },
+  "audio": {
+    "label": "Аудио",
+    "loading": "Загрузка...",
+    "play": "Воспроизвести",
+    "pause": "Пауза",
+    "together": "Вместе",
+    "tutorControls": "Управление у репетитора",
+    "descriptionPlaceholder": "Описание...",
+    "hideFromStudents": "Скрыть от учеников",
+    "showToStudents": "Показать ученикам",
+    "delete": "Удалить",
+    "loadError": "Не удалось загрузить аудио",
+    "localPlayback": "Локальное воспроизведение",
+    "syncPlayback": "Синхронное воспроизведение",
+    "forbidStudentTimecodes": "Запретить ученикам добавлять таймкоды",
+    "allowStudentTimecodes": "Разрешить ученикам добавлять таймкоды",
+    "hideNewTimecodes": "Скрывать новые таймкоды от учеников",
+    "showNewTimecodes": "Показывать новые таймкоды всем",
+    "forbidControl": "Запретить управление",
+    "allowControl": "Разрешить управление"
+  },
+  "toast": {
+    "unsupportedFormat": "Неподдерживаемый формат",
+    "fileTooLarge": "Файл слишком большой",
+    "uploadFailed": "Не удалось загрузить файл",
+    "imageUploadError": "Ошибка загрузки изображения",
+    "unsupportedFileFormat": "Неподдерживаемый формат файла",
+    "fileCannotUpload": "Файл «{{name}}» нельзя добавить в заметку.",
+    "cloudInsertFailed": "Не удалось добавить файл из облака",
+    "audioFormatDesc": "Выберите аудиофайл (MP3, OGG, WAV, M4A).",
+    "audioInvalidFormat": "Неверный формат файла",
+    "audioInvalidFormatDesc": "Содержимое файла не соответствует заявленному типу аудио.",
+    "audioLimitTitle": "Лимит аудиофайлов",
+    "audioLimitDesc": "В заметке может быть не более {{max}} аудиоблоков.",
+    "pdfFormatDesc": "Выберите файл в формате PDF.",
+    "pdfLimitTitle": "Лимит PDF-файлов",
+    "pdfLimitDesc": "В заметке может быть не более {{max}} PDF-блоков.",
+    "presentationFormatDesc": "Выберите файл в формате PPTX.",
+    "presentationLimitTitle": "Лимит презентаций",
+    "presentationLimitDesc": "В заметке может быть не более {{max}} презентаций.",
+    "fileFormatDesc": "Выберите файл в одном из форматов: DOC, XLS, PPT, TXT, CSV, видео или OpenDocument.",
+    "fileLimitTitle": "Лимит файлов",
+    "fileLimitDesc": "В заметке может быть не более {{max}} файлов.",
+    "linkCopied": "Ссылка скопирована",
+    "linkCopyFailed": "Не удалось скопировать ссылку"
   },
   "codeBlock": {
     "copy": "Копировать",
@@ -43,7 +139,39 @@
     "copied": "Код скопирован в буфер обмена"
   },
   "dragHandle": {
+    "addBlock": "Добавить блок",
+    "blockActions": "Перетащить или действия с блоком",
     "dragBlock": "Перетащить блок"
+  },
+  "outline": {
+    "title": "Содержание",
+    "emptyHeading": "Заголовок",
+    "goTo": "Перейти к «{{heading}}»"
+  },
+  "mobileToolbar": {
+    "hideKeyboard": "Скрыть клавиатуру"
+  },
+  "embed": {
+    "title": "Вставка со стороннего сайта",
+    "hint": "Вставьте ссылку или код вставки (<iframe>). Из кода используется только адрес, остальное отбрасывается.",
+    "placeholder": "https://www.youtube.com/watch?v=… или <iframe src=\"…\"></iframe>",
+    "supported": "Поддерживаются",
+    "detected": "Распознано: {{provider}}",
+    "blocked": "Содержимое заблокировано: адрес не прошёл проверку безопасности",
+    "open": "Открыть в новой вкладке ↗",
+    "loading": "Загрузка…",
+    "cancel": "Отмена",
+    "insert": "Вставить",
+    "errors": {
+      "empty": "Введите ссылку или код вставки",
+      "too_long": "Слишком длинная ссылка или код",
+      "invalid_url": "Не удалось разобрать ссылку",
+      "insecure_protocol": "Разрешены только https-ссылки",
+      "forbidden_url_parts": "Ссылка содержит недопустимые части (логин, порт и т.п.)",
+      "unsupported_markup": "Допускается только один тег <iframe> без другого кода",
+      "unsupported_host": "Этот сайт не входит в список разрешённых",
+      "unsupported_link": "Ссылка не ведёт на встраиваемый контент (для VK используйте код вставки из «Поделиться → Экспорт»)"
+    }
   },
   "status": {
     "initializing": "Инициализация редактора...",
@@ -51,5 +179,29 @@
     "placeholder": "Начните писать здесь…",
     "participant": "Участник",
     "accessError": "Ошибка доступа к серверу совместного редактирования"
+  },
+  "comments": {
+    "title": "Комментарии",
+    "show": "Показать комментарии",
+    "hide": "Скрыть комментарии",
+    "inDocument": "В документе",
+    "empty": "Комментариев пока нет",
+    "comment": "Комментарий",
+    "resolved": "Решён",
+    "copyLink": "Скопировать ссылку",
+    "markResolved": "Отметить как решённый",
+    "reopen": "Открыть снова",
+    "deleteComment": "Удалить комментарий",
+    "close": "Закрыть",
+    "deleteMessage": "Удалить сообщение",
+    "replyPlaceholder": "Ответить…",
+    "reply": "Ответить",
+    "writePlaceholder": "Написать комментарий…",
+    "send": "Отправить",
+    "cancel": "Отмена",
+    "hideComments": "Скрыть комментарии",
+    "showComments": "Показать комментарии",
+    "inEditor": "Комментарии в заметке",
+    "notFound": "Комментарий не найден"
   }
 }

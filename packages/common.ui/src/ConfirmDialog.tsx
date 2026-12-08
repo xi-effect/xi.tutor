@@ -1,7 +1,28 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from '@xipkg/button';
-import { Close } from '@xipkg/icons';
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalTitle } from '@xipkg/modal';
+import { ModalCloseIcon } from './ModalCloseIcon';
+import {
+  modalBodyClass,
+  modalCancelButtonClass,
+  modalConfirmButtonClass,
+  modalContentClass,
+  modalDescriptionClass,
+  modalFooterClass,
+  modalHeaderRowClass,
+  modalTitleClass,
+} from './modalChrome';
+
+const cleanupBodyScrollLock = () => {
+  document.body.style.overflow = '';
+  document.body.style.pointerEvents = '';
+  document.body.removeAttribute('data-scroll-locked');
+  for (const className of [...document.body.classList]) {
+    if (className.startsWith('block-interactivity-')) {
+      document.body.classList.remove(className);
+    }
+  }
+};
 
 export type ConfirmDialogProps = {
   open: boolean;
@@ -26,35 +47,67 @@ export const ConfirmDialog = ({
   isPending = false,
   confirmVariant = 'error',
 }: ConfirmDialogProps) => {
+  const wasOpenRef = useRef(false);
+  const onConfirmRef = useRef(onConfirm);
+  const [portalKey, setPortalKey] = useState(0);
+  onConfirmRef.current = onConfirm;
+
+  useEffect(() => {
+    if (open) {
+      wasOpenRef.current = true;
+      return;
+    }
+    if (!wasOpenRef.current) return;
+
+    // Radix снимает слой после клика и может вернуть pointer-events: none,
+    // если меню уже заблокировало body до открытия этой модалки.
+    const unlockSoon = window.setTimeout(cleanupBodyScrollLock, 0);
+    const unlockAfterExit = window.setTimeout(cleanupBodyScrollLock, 300);
+    return () => {
+      window.clearTimeout(unlockSoon);
+      window.clearTimeout(unlockAfterExit);
+    };
+  }, [open]);
+
+  useEffect(() => cleanupBodyScrollLock, []);
+
+  const handleConfirm = () => {
+    onOpenChange(false);
+    // Новый ключ сразу размонтирует портал. Иначе выходная анимация зависает,
+    // когда очистка доски перерисовывает страницу, и невидимый оверлей ловит клики.
+    setPortalKey((key) => key + 1);
+    window.setTimeout(() => {
+      cleanupBodyScrollLock();
+      onConfirmRef.current();
+      window.requestAnimationFrame(cleanupBodyScrollLock);
+    }, 0);
+  };
+
   return (
-    <Modal open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="bg-background-surface w-full max-w-[480px] rounded-3xl shadow-[0px_24px_32px_0px_rgba(16,16,16,0.08),0px_16px_16px_0px_rgba(16,16,16,0.08)]">
-        <ModalBody className="flex flex-col gap-6 p-6">
-          <div className="flex items-center justify-between gap-4 overflow-hidden">
-            <ModalTitle className="font-playfair text-text-primary m-0 flex-1 text-2xl leading-normal font-medium">
+    <Modal key={portalKey} open={open} onOpenChange={onOpenChange}>
+      <ModalContent
+        className={modalContentClass}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          cleanupBodyScrollLock();
+        }}
+      >
+        <ModalBody className={modalBodyClass}>
+          <div className={modalHeaderRowClass}>
+            <ModalTitle className={modalTitleClass} title={title}>
               {title}
             </ModalTitle>
-            <button
-              type="button"
-              className="group flex size-6 shrink-0 items-center justify-center bg-transparent p-0"
-              onClick={() => onOpenChange(false)}
-              disabled={isPending}
-              aria-label="Close"
-            >
-              <Close className="fill-gray-60 group-hover:fill-gray-80 size-6 transition-colors" />
-            </button>
+            <ModalCloseIcon onClick={() => onOpenChange(false)} disabled={isPending} />
           </div>
 
-          <ModalDescription className="text-m-base text-text-primary m-0 line-clamp-3 leading-5">
-            {description}
-          </ModalDescription>
+          <ModalDescription className={modalDescriptionClass}>{description}</ModalDescription>
 
-          <div className="flex items-start justify-end gap-3 overflow-hidden pt-3">
+          <div className={modalFooterClass}>
             <Button
               type="button"
               variant="none"
               size="m"
-              className="bg-gray-5 text-text-secondary hover:bg-gray-10 hover:text-text-secondary focus:bg-gray-10 focus:text-text-secondary active:bg-gray-10 active:text-text-secondary h-auto rounded-xl px-5 py-2.5 font-medium"
+              className={modalCancelButtonClass}
               onClick={() => onOpenChange(false)}
               disabled={isPending}
             >
@@ -64,8 +117,8 @@ export const ConfirmDialog = ({
               type="button"
               variant={confirmVariant}
               size="m"
-              className="h-auto rounded-xl px-5 py-2.5 font-medium"
-              onClick={onConfirm}
+              className={modalConfirmButtonClass}
+              onClick={handleConfirm}
               disabled={isPending}
             >
               {confirmLabel}

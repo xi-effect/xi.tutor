@@ -5,7 +5,13 @@ import { PersonalData } from '../personal-data';
 import { Notifications } from '../notifications';
 import { SoundAndVideo } from '../sound-and-video';
 import { Effects } from '../effects';
+import { Board } from '../board';
+import { ShortcutSettings } from 'modules.shortcuts';
 import { TechnicalReport } from '../report';
+import { Schedule } from '../schedule';
+import { Tags } from '../tags';
+import { SubscriptionSettings } from 'features.subscription';
+import { DesktopAbout } from './DesktopAbout';
 
 type ComponentMapT = {
   [key: string]: ReactElement;
@@ -14,11 +20,17 @@ type ComponentMapT = {
 const componentMap: ComponentMapT = {
   personalInfo: <PersonalData />,
   personalisation: <Customization />,
+  schedule: <Schedule />,
   security: <Secure />,
   notifications: <Notifications />,
   soundAndVideo: <SoundAndVideo />,
   effects: <Effects />,
+  tags: <Tags />,
+  board: <Board />,
+  shortcuts: <ShortcutSettings />,
   report: <TechnicalReport />,
+  subscription: <SubscriptionSettings />,
+  about: <DesktopAbout />,
 };
 
 type ContentPropsT = {
@@ -28,9 +40,5 @@ type ContentPropsT = {
 export const Content = ({ activeQuery }: ContentPropsT) => {
   const activeItem = componentMap[activeQuery] || <PersonalData />;
 
-  return (
-    <div className="bg-background-surface h-full min-h-0 w-full min-w-0 overflow-y-auto overscroll-contain pr-4">
-      <div className="pb-4">{activeItem}</div>
-    </div>
-  );
+  return <div className="flex w-full min-w-0 flex-col gap-10 pb-8">{activeItem}</div>;
 };

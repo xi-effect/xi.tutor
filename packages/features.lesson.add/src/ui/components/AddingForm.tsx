@@ -6,18 +6,20 @@ import {
   FormControl,
   FormMessage,
   useFormState,
+  useWatch,
 } from '@xipkg/form';
 import { Input } from '@xipkg/input';
 import { Textarea } from '@xipkg/textarea';
-import { useMaskInput } from '@xipkg/inputmask';
-import { Clock, Account } from '@xipkg/icons';
 import { Toggle } from '@xipkg/toggle';
 import { cn } from '@xipkg/utils';
+import { ClassroomSelectAvatar } from 'common.ui';
+import { getClassroomDisplayName } from 'common.api';
 import { useTranslation } from 'react-i18next';
 import { useAddingForm } from '../../hooks';
 import { InputDate } from './InputDate';
 import { StudentSelector } from './StudentSelector';
-import { formatDurationBetween } from '../../utils';
+import { formatDurationBetween, resolveSyncedEndTime } from '../../utils';
+import { TimeInput } from './TimeInput';
 
 import { useEffect, useMemo } from 'react';
 import type { FC, PropsWithChildren } from 'react';
@@ -74,12 +76,10 @@ export const AddingForm: FC<AddingFormProps> = ({
     }
   }, [fixedClassroomId, form]);
 
-  const maskRefStartTime = useMaskInput('time');
-  const maskRefEndTime = useMaskInput('time');
-
-  const startTime = form.watch('startTime');
-  const endTime = form.watch('endTime');
-  const repeatMode = form.watch('repeatMode');
+  const startTime = useWatch({ control, name: 'startTime' });
+  const endTime = useWatch({ control, name: 'endTime' });
+  const repeatMode = useWatch({ control, name: 'repeatMode' });
+  const startDate = useWatch({ control, name: 'startDate' });
   const fixedClassroom = classrooms.find((classroom) => classroom.id === fixedClassroomId);
   const durationLabel = useMemo(
     () => formatDurationBetween(startTime, endTime, t),
@@ -163,18 +163,25 @@ export const AddingForm: FC<AddingFormProps> = ({
               <FormControl>
                 {fixedClassroomId != null ? (
                   <Input
-                    value={fixedClassroom?.name ?? t('form.currentClassroom')}
+                    value={
+                      fixedClassroom
+                        ? getClassroomDisplayName(fixedClassroom)
+                        : t('form.currentClassroom')
+                    }
                     disabled
                     variant="s"
                     className="border-border-default rounded-lg border"
-                    before={<Account className="fill-icon-primary h-4 w-4" />}
+                    before={
+                      fixedClassroom ? (
+                        <ClassroomSelectAvatar classroom={fixedClassroom} />
+                      ) : undefined
+                    }
                   />
                 ) : (
                   <StudentSelector
                     {...field}
                     classrooms={classrooms}
                     isLoading={isClassroomsLoading}
-                    before={<Account className="fill-icon-primary h-4 w-4" />}
                   />
                 )}
               </FormControl>
@@ -193,13 +200,45 @@ export const AddingForm: FC<AddingFormProps> = ({
                   {t('form.date')}
                 </FormLabel>
                 <FormControl>
-                  <InputDate {...field} />
+                  <InputDate
+                    value={field.value}
+                    onChange={(date) => {
+                      if (date) field.onChange(date);
+                    }}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
-          <div className="w-full" />
+          {repeatMode !== 'none' ? (
+            <FormField
+              control={control}
+              name="repeatUntil"
+              render={({ field }) => (
+                <FormItem className="flex w-full flex-col">
+                  <FormLabel className="text-text-primary text-[14px] font-normal">
+                    {t('form.repeatUntil')}
+                  </FormLabel>
+                  <FormControl>
+                    <InputDate
+                      value={field.value}
+                      onChange={(date) => {
+                        field.onChange(date);
+                        form.setValue('repeatEnds', date ? 'date' : 'never');
+                      }}
+                      minDate={startDate}
+                      allowEmpty
+                      placeholder={t('form.repeatUntilPlaceholder')}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ) : (
+            <div className="w-full" />
+          )}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -218,13 +257,18 @@ export const AddingForm: FC<AddingFormProps> = ({
               render={({ field }) => (
                 <FormItem className="w-full">
                   <FormControl>
-                    <Input
-                      {...field}
-                      ref={maskRefStartTime}
+                    <TimeInput
+                      name={field.name}
+                      value={field.value}
+                      onBlur={field.onBlur}
                       placeholder={t('form.startPlaceholder')}
-                      className="border-border-default rounded-lg border"
-                      after={<Clock className="fill-icon-brand h-4 w-4" />}
-                      variant="s"
+                      onChange={(nextStart) => {
+                        field.onChange(nextStart);
+                        const nextEnd = resolveSyncedEndTime(nextStart, form.getValues('endTime'));
+                        if (nextEnd) {
+                          form.setValue('endTime', nextEnd, { shouldValidate: true });
+                        }
+                      }}
                     />
                   </FormControl>
                   <FormMessage />
@@ -237,13 +281,13 @@ export const AddingForm: FC<AddingFormProps> = ({
               render={({ field }) => (
                 <FormItem className="w-full">
                   <FormControl>
-                    <Input
-                      {...field}
-                      ref={maskRefEndTime}
+                    <TimeInput
+                      name={field.name}
+                      value={field.value}
+                      onBlur={field.onBlur}
+                      onChange={field.onChange}
                       placeholder={t('form.endPlaceholder')}
-                      className="border-border-default rounded-lg border"
-                      after={<Clock className="fill-icon-brand h-4 w-4" />}
-                      variant="s"
+                      minTime={startTime}
                     />
                   </FormControl>
                   <FormMessage />
@@ -263,7 +307,13 @@ export const AddingForm: FC<AddingFormProps> = ({
                   <Toggle
                     id="repeat-mode"
                     checked={field.value !== 'none'}
-                    onCheckedChange={(checked) => field.onChange(checked ? 'custom' : 'none')}
+                    onCheckedChange={(checked) => {
+                      field.onChange(checked ? 'custom' : 'none');
+                      if (!checked) {
+                        form.setValue('repeatUntil', null);
+                        form.setValue('repeatEnds', 'never');
+                      }
+                    }}
                     size="s"
                   />
                 </FormControl>

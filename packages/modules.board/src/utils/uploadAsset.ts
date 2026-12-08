@@ -1,4 +1,4 @@
-import { Editor } from '@ibodr/draw';
+import { Editor, type VecLike } from '@ibodr/draw';
 import { fileTypeFromBuffer } from 'file-type';
 import { insertAudio, insertPdf, insertPresentation } from '../features';
 import { insertFile } from '../features/pickAndInsertFile';
@@ -10,9 +10,11 @@ import {
   ALLOWED_IMAGE_MIME_TYPES,
   getFileExtension,
   isPdfMime,
+  isPresentationFile,
 } from '../constants/mimeTypes';
 import { toast } from 'sonner';
 import i18n from 'i18next';
+import { beginFileUploadAttempt } from 'common.utils';
 
 export type AssetType = 'img' | 'pdf' | 'file' | 'audio' | 'presentation';
 
@@ -56,7 +58,7 @@ export function checkAssetType(asset: File): AssetType | null {
   if (ALLOWED_IMAGE_MIME_TYPES.has(asset.type)) return 'img';
   if (ALLOWED_AUDIO_MIME_TYPES.has(asset.type)) return 'audio';
   if (isPdfMime(asset.type) || getFileExtension(asset.name) === 'pdf') return 'pdf';
-  if (asset.name.toLowerCase().endsWith('.pptx')) return 'presentation';
+  if (isPresentationFile(asset)) return 'presentation';
   if (ALLOWED_FILE_MIME_TYPES.has(asset.type)) return 'file';
 
   // Android/Huawei/Яндекс часто отдают пустой type или application/octet-stream
@@ -88,8 +90,12 @@ export async function insertAsset(
   file: File,
   token: string,
   addToQueue: (request: Omit<RetryRequest, 'id' | 'timestamp'>) => void,
+  point?: VecLike,
 ) {
+  // Drop/paste: Safari может обнулить File после синхронного обработчика.
+  file = new File([file], file.name, { type: file.type, lastModified: file.lastModified });
   if (isFileNameTooLong(file.name)) {
+    beginFileUploadAttempt('board', file).reject('unknown');
     toast.error(i18n.t('toast.fileNameTooLong', { ns: 'board' }), {
       description: i18n.t('toast.fileNameTooLongDesc', {
         ns: 'board',
@@ -109,7 +115,7 @@ export async function insertAsset(
       await insertFile(editor, file, token, addToQueue);
       break;
     case 'img':
-      await insertImage(editor, file, token);
+      await insertImage(editor, file, token, undefined, point);
       break;
     case 'pdf':
       await insertPdf(editor, file, token);
@@ -118,6 +124,7 @@ export async function insertAsset(
       await insertPresentation(editor, file, token);
       break;
     default:
+      beginFileUploadAttempt('board', file).reject('unsupported_type');
       toast.error(i18n.t('toast.unsupportedFileFormat', { ns: 'board' }), {
         description: i18n.t('toast.fileCannotUpload', { ns: 'board', name: file.name }),
         duration: 5000,

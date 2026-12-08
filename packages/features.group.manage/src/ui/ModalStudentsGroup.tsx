@@ -147,7 +147,7 @@ export const ModalStudentsGroup = ({ children, open, onOpenChange }: ModalStuden
       <ModalContent aria-describedby={undefined}>
         <ModalHeader>
           <ModalCloseButton onClick={handleClose} />
-          <ModalTitle className="text-text-primary max-w-[calc(100%-48px)]">
+          <ModalTitle className="font-playfair text-text-primary m-0 max-w-[calc(100%-48px)] text-2xl leading-normal font-medium">
             {t('title')}
           </ModalTitle>
         </ModalHeader>
@@ -189,7 +189,7 @@ export const ModalStudentsGroup = ({ children, open, onOpenChange }: ModalStuden
                   >
                     <Checkbox checked={selectedStudents.has(student.tutorship.student_id)} />
                     <UserProfile
-                      text={student.user.display_name || student.user.username}
+                      text={student.user.display_name || undefined}
                       userId={student.tutorship.student_id}
                     />
                   </div>

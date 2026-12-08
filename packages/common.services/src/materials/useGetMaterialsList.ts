@@ -1,20 +1,34 @@
 import { materialsApiConfig, MaterialsQueryKey } from 'common.api';
 import { useFetching } from 'common.config';
-import { ClassroomMaterialsT } from 'common.types';
+import {
+  buildAnyMaterialFilters,
+  MaterialScope,
+  MaterialT,
+  serializeMaterialScope,
+  serializeMaterialSearch,
+  serializeMaterialTagIds,
+  YDocContentKind,
+} from 'common.types';
+
+type YDocMaterialT = MaterialT & { content_kind: YDocContentKind };
 
 interface MaterialsListParams {
-  content_type?: string | null;
+  content_kind?: YDocContentKind | null;
+  search?: string | null;
+  scope?: MaterialScope | null;
+  tag_ids?: number[] | null;
   disabled?: boolean;
 }
 
-/**
- * Упрощенный хук для получения первых 50 материалов кабинета
- * Автоматически устанавливает limit=50 и не требует передачи cursor
- */
 export const useGetMaterialsList = ({
-  content_type = null,
+  content_kind = null,
+  search = null,
+  scope,
+  tag_ids = null,
   disabled = false,
 }: MaterialsListParams) => {
+  const filters = buildAnyMaterialFilters({ content_kind, search, scope, tag_ids });
+
   const { data, isError, isLoading, ...rest } = useFetching({
     apiConfig: {
       method: materialsApiConfig[MaterialsQueryKey.Materials].method,
@@ -25,16 +39,21 @@ export const useGetMaterialsList = ({
     },
     data: {
       limit: 50,
-      filters: {
-        content_type,
-      },
+      filters,
     },
     disabled: disabled,
-    queryKey: [MaterialsQueryKey.Materials, content_type || 'all', 'list'],
+    queryKey: [
+      MaterialsQueryKey.Materials,
+      content_kind || 'all',
+      serializeMaterialScope(filters.scope),
+      serializeMaterialTagIds(filters.tag_ids),
+      serializeMaterialSearch(filters.search),
+      'list',
+    ],
   });
 
   return {
-    data: data as ClassroomMaterialsT[],
+    data: data as YDocMaterialT[],
     isError,
     isLoading,
     ...rest,

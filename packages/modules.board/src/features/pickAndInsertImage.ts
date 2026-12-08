@@ -1,12 +1,22 @@
+import { prepareContentUpload } from 'common.services';
 import { nanoid } from 'nanoid';
-import { Editor, DrAssetId, DrShapeId } from '@ibodr/draw';
+import { Editor, DrAssetId, DrShapeId, type VecLike } from '@ibodr/draw';
 import { toast } from 'sonner';
-import { myAssetStore } from './imageStore';
-import { resolveShapeCoordinates } from '../utils';
+import { getOversizedImageMessage, myAssetStore } from './imageStore';
+import { getRememberedInsertPoint } from '../utils/boardInsertPoint';
+import {
+  fitDisplaySize,
+  isPointInsideViewport,
+  placementAtPoint,
+  resolveShapeCoordinates,
+} from '../utils/resolveShapeCoordinates';
+import { runWithoutHistory } from '../utils/runWithoutHistory';
 import { waitForResolvedAssetUrl } from '../utils/resolveAssetUrl';
+import { toastBoardUploadError } from '../utils/boardUploadError';
+import { assertBoardUploadAllowed } from '../utils/planUploadLimit';
+import { getMaxImageBytes } from 'common.subscription';
+import { beginFileUploadAttempt, rejectFileUploadFromError } from 'common.utils';
 import i18n from 'i18next';
-
-const MAX_IMAGE_SIZE_BYTES = 1 * 1024 * 1024; // 1 MiB
 
 export type InsertImagePlacement = {
   /** Позиция и размер на доске (в координатах страницы). Если не задано — по центру вьюпорта с натуральными размерами. */
@@ -17,7 +27,7 @@ export type InsertImagePlacement = {
 };
 
 /**
- * Вставка изображения с мгновенным preview и последующей загрузкой
+ * Вставка изображения с мгновенным preview вне store и последующей загрузкой
  * @param placement — опционально: позиция (x, y) и размер (w, h) на доске
  */
 export async function insertImage(
@@ -25,33 +35,43 @@ export async function insertImage(
   file: File,
   token: string,
   placement?: InsertImagePlacement,
+  point?: VecLike,
 ) {
   // Клон: временный <input> могут убрать из DOM до чтения File (Safari / первый выбор).
-  file = new File([file], file.name, { type: file.type, lastModified: file.lastModified });
+  file = prepareContentUpload(
+    new File([file], file.name, { type: file.type, lastModified: file.lastModified }),
+  ).file;
 
   if (!file.size) {
     toast.error(i18n.t('toast.fileEmpty', { ns: 'board' }), {
       description: i18n.t('toast.fileEmptyDesc', { ns: 'board' }),
     });
+    beginFileUploadAttempt('board', file).reject('unknown');
     return;
   }
 
-  if (file.size > MAX_IMAGE_SIZE_BYTES) {
-    const message = i18n.t('toast.imageSizeDesc', {
-      ns: 'board',
-      size: (file.size / 1024 / 1024).toFixed(2),
-    });
+  const attempt = beginFileUploadAttempt('board', file);
+
+  if (!assertBoardUploadAllowed(file, 'image', attempt)) {
+    throw new Error(i18n.t('toast.fileTooLarge', { ns: 'board' }));
+  }
+
+  // До декодирования: файл с сотнями мегапикселей не должен дойти до createImageBitmap.
+  const oversizedMessage = await getOversizedImageMessage(file);
+  if (oversizedMessage) {
+    attempt.reject('unknown');
     toast.error(i18n.t('toast.imageUploadFailed', { ns: 'board' }), {
-      description: message,
+      description: oversizedMessage,
       duration: 5000,
     });
-    throw new Error(message);
+    throw new Error(oversizedMessage);
   }
 
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
   } catch (err) {
+    attempt.reject('upload_error');
     toast.error(i18n.t('toast.imageOpenError', { ns: 'board' }), {
       description: i18n.t('toast.imageReadFailed', { ns: 'board' }),
       duration: 8000,
@@ -62,24 +82,38 @@ export async function insertImage(
   const { width: w, height: h } = bitmap;
   bitmap.close();
 
-  // Создаём shape + asset с временным blob URL (без FileReader)
   const tempAssetId = `asset:${nanoid()}` as DrAssetId;
   const shapeId = `shape:${nanoid()}` as DrShapeId;
-  const previewUrl = URL.createObjectURL(file);
 
+  const viewport = editor.getViewportPageBounds();
+  const fitted = fitDisplaySize(w, h, viewport.w, viewport.h);
+  const requestedPoint = point ?? getRememberedInsertPoint();
+  const explicitPoint =
+    requestedPoint &&
+    isPointInsideViewport(requestedPoint, {
+      x: viewport.x,
+      y: viewport.y,
+      w: viewport.w,
+      h: viewport.h,
+    })
+      ? requestedPoint
+      : null;
   const position = placement
     ? { x: placement.x, y: placement.y }
-    : resolveShapeCoordinates(editor, w, h);
-  const shapeW = placement ? placement.w : w;
-  const shapeH = placement ? placement.h : h;
+    : explicitPoint
+      ? placementAtPoint(explicitPoint, fitted.w, fitted.h)
+      : resolveShapeCoordinates(editor, fitted.w, fitted.h);
+  const shapeW = placement ? placement.w : fitted.w;
+  const shapeH = placement ? placement.h : fitted.h;
 
+  editor.createTemporaryAssetPreview(tempAssetId, file);
   editor.createAssets([
     {
       id: tempAssetId,
       type: 'image',
       typeName: 'asset',
       props: {
-        src: previewUrl, // локальный preview
+        src: '',
         w,
         h,
         mimeType: file.type,
@@ -104,8 +138,18 @@ export async function insertImage(
     },
   ]);
 
+  if (!editor.getShape(shapeId)) {
+    editor.deleteAssets([tempAssetId]);
+    attempt.reject('unknown');
+    return;
+  }
+
+  editor.setCurrentTool('select');
   editor.setSelectedShapes([shapeId]);
+  const insertedId = shapeId;
   Promise.resolve().then(() => {
+    const bounds = editor.getShapePageBounds(insertedId);
+    if (!bounds || editor.getViewportPageBounds().collides(bounds)) return;
     editor.zoomToSelection({ animation: { duration: 200 } });
   });
 
@@ -129,36 +173,50 @@ export async function insertImage(
       const { src } = await myAssetStore(token).upload(uploadAsset, file);
       await waitForResolvedAssetUrl(src, token);
 
+      if (!editor.getAsset(tempAssetId) || !editor.getShape(shapeId)) {
+        if (editor.getAsset(tempAssetId)) {
+          runWithoutHistory(editor, () => {
+            editor.deleteAssets([tempAssetId]);
+          });
+        }
+        return;
+      }
+
       // Контракт персиста: только storage file id — см. utils/storedFileSrc.ts
-      editor.updateAssets([
-        {
-          id: tempAssetId,
-          type: 'image',
-          typeName: 'asset',
-          props: {
-            src,
-            w,
-            h,
-            mimeType: file.type,
-            name: file.name,
-            isAnimated: false,
+      runWithoutHistory(editor, () => {
+        editor.updateAssets([
+          {
+            id: tempAssetId,
+            type: 'image',
+            typeName: 'asset',
+            props: {
+              src,
+              w,
+              h,
+              mimeType: file.type,
+              name: file.name,
+              isAnimated: false,
+            },
+            meta: {},
           },
-          meta: {},
-        },
-      ]);
+        ]);
+      });
+      attempt.succeed();
     } catch (err) {
       console.error('Image upload failed:', err);
-      const errorMessage =
-        err instanceof Error ? err.message : i18n.t('toast.imageUploadFailed', { ns: 'board' });
-      toast.error(i18n.t('toast.imageUploadError', { ns: 'board' }), {
-        description: errorMessage,
-        duration: 5000,
+      rejectFileUploadFromError(attempt, err, {
+        fileSize: file.size,
+        maxBytes: getMaxImageBytes(),
       });
-      editor.deleteShapes([shapeId]);
-      editor.deleteAssets([tempAssetId]);
-    } finally {
-      // Даём <img> перейти с preview на резолвнутый blob, иначе серый «Не удалось загрузить».
-      setTimeout(() => URL.revokeObjectURL(previewUrl), 2_000);
+      toastBoardUploadError(err, file, getMaxImageBytes(), {
+        sizeDescKey: 'toast.imageSizeDesc',
+        failedTitleKey: 'toast.imageUploadError',
+        failedDescKey: 'toast.imageUploadFailed',
+      });
+      runWithoutHistory(editor, () => {
+        editor.deleteShapes([shapeId]);
+        editor.deleteAssets([tempAssetId]);
+      });
     }
   })();
 }

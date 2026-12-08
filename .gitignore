@@ -1,5 +1,9 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
+# Локальные исходники xi.calls и ibodr для горячих клавиш. Не коммитить.
+/packages/modules.calls/.local-source
+/packages/modules.board/.local-draw
+
 # Dependencies
 node_modules
 .pnpm-store
@@ -15,6 +19,12 @@ node_modules
 /apps/xi.web/.env.development.local
 /apps/xi.web/.env.test.local
 /apps/xi.web/.env.production.local
+/apps/xi.electron/.env.local
+/apps/xi.electron/.env.development.local
+/apps/xi.electron/.env.test.local
+/apps/xi.electron/.env.production.local
+/apps/xi.electron/out/
+/apps/xi.electron/release/
 
 /modules.calls/*
 
@@ -33,6 +43,14 @@ coverage
 # Turbo
 .turbo
 
+# Generated math-bank debug dumps (runtime uses gzip + catalog only)
+/packages/features.math.bank/artifacts/
+/packages/features.math.bank/public/math-bank/tasks.json
+/packages/features.math.bank/public/math-bank/tasks.jsonl
+/packages/features.math.bank/public/math-bank/tasks.json.gz
+/packages/features.math.bank/public/math-bank/search_documents.json
+/packages/features.math.bank/public/math-bank/generation_report.json
+
 # Vercel
 .vercel
 
@@ -40,6 +58,7 @@ coverage
 .next/
 out/
 build
+build-electron
 dist
 
 
@@ -65,3 +84,6 @@ yarn-error.log*
 /.idea/vcs.xml
 /.idea/xi.tutor.iml
 .idea/workspace.xml
+/sovlium_physics_bank_30000
+
+.rc-build-check

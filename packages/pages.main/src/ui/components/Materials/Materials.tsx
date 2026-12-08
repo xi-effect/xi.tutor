@@ -11,8 +11,11 @@ import { SwitcherAnimate } from '@xipkg/switcher-animate';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@xipkg/tooltip';
 import { useNavigate } from '@tanstack/react-router';
 import { useCurrentUser, useGetMaterialsList } from 'common.services';
-import { MaterialsDuplicateProvider, useMaterialsDuplicate } from 'pages.materials';
-import { MaterialsDuplicate } from 'features.materials.duplicate';
+import {
+  MaterialsDuplicateModal,
+  MaterialsDuplicateProvider,
+  useMaterialsDuplicate,
+} from 'pages.materials';
 import { MaterialsCard } from 'features.materials.card';
 import { useCreateMaterial } from 'features.materials.add';
 import {
@@ -39,7 +42,7 @@ const MaterialsContent = () => {
   const isMobile = useMediaQuery('(max-width: 960px)');
 
   const { createMaterial } = useCreateMaterial();
-  const { materialId, open, closeModal, openModal } = useMaterialsDuplicate();
+  const { openModal } = useMaterialsDuplicate();
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'note' | 'board'>('all');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const navigate = useNavigate();
@@ -63,7 +66,7 @@ const MaterialsContent = () => {
   };
 
   const { data: materials, isLoading: isMaterialsLoading } = useGetMaterialsList({
-    content_type: selectedFilter === 'all' ? null : selectedFilter === 'note' ? 'note' : 'board',
+    content_kind: selectedFilter === 'all' ? null : selectedFilter === 'note' ? 'note' : 'board',
   });
   const isLoading = FORCE_MAIN_LISTS_LOADING || isMaterialsLoading;
 
@@ -89,7 +92,7 @@ const MaterialsContent = () => {
   }, [selectedFilter, t]);
 
   const emptyActionButtonClass =
-    'bg-background-surface hover:bg-background-subtle text-xs-base h-8 rounded-lg px-4 font-medium text-text-primary';
+    'bg-background-page hover:bg-background-subtle text-xs-base-size flex h-8 items-center rounded-lg px-4 font-medium text-text-primary';
 
   const headerActions =
     isTutor && !isMobile ? (
@@ -230,17 +233,7 @@ const MaterialsContent = () => {
         )}
       </div>
 
-      {materialId !== null && (
-        <MaterialsDuplicate
-          materialId={materialId}
-          open={open}
-          onOpenChange={(isOpen) => {
-            if (!isOpen) {
-              closeModal();
-            }
-          }}
-        />
-      )}
+      <MaterialsDuplicateModal />
     </>
   );
 };

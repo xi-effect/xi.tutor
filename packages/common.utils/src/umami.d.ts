@@ -1,5 +1,5 @@
 /**
- * Типы для Umami Analytics v2
+ * Типы для Umami Analytics v3
  */
 declare global {
   interface Window {
@@ -9,6 +9,10 @@ declare global {
         (data: Record<string, unknown>): void;
         (uniqueId: string, data?: Record<string, unknown>): void;
       };
+    };
+    __sovliumFeedback?: {
+      show: (type?: 'call' | 'board') => 'call' | 'board';
+      resetCooldown: () => void;
     };
   }
 }

@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 import {
   HocuspocusProvider,
   HocuspocusProviderWebsocket,
@@ -9,7 +7,14 @@ import {
   type onStatusParameters,
   type onSyncedParameters,
 } from '@hocuspocus/provider';
-import { useCurrentUser } from 'common.services';
+import { queryClient } from 'common.config';
+import {
+  isRecoverableCollabAuthReason,
+  recoverCollabSocket,
+  shareCollabRecovery,
+  useCurrentUser,
+  type CollabRecovery,
+} from 'common.services';
 import { useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import {
@@ -38,17 +43,18 @@ import { createAssetTokenHolder, myAssetStore } from '../features/imageStore';
 import { boardStoreShapeUtils } from '../shapes/boardShapeUtils';
 import { commentCustomRecords } from '../comments/commentRecords';
 import { putCachedBoardDoc } from '../utils/boardDocCache';
+import { reportBoardProblem } from '../utils/boardProblem';
 import { hydrateBoardStoreFromYjs } from '../utils/hydrateBoardStoreFromYjs';
 import {
   deleteYjsRecordFully,
   isDocumentRecord,
   normalizeRecordForYjsPersistence,
+  shouldKeepBoardDocumentRemovals,
 } from '../utils/yjsStoreRecords';
 import { BOARD_SCHEMA_VERSION } from '../utils/yjsConstants';
 import { generateUserColor } from '../utils/userColor';
-import type { BoardBackgroundColorId } from '../config';
+import type { BoardBackgroundColorId, BoardBackgroundPattern } from '../config';
 import { parseBoardBackgroundFromYMap, type BoardBackgroundState } from '../utils/boardBackground';
-import type { DrBoardBackgroundType } from '@ibodr/draw';
 import i18n from 'i18next';
 
 type UseYjsStoreArgs = Partial<{
@@ -64,6 +70,8 @@ type UseYjsStoreArgs = Partial<{
   /** Идентификатор доски в UI — ключ клиентского кэша */
   cacheBoardId?: string;
   cacheUserId?: string;
+  /** Кабинет на паузе — доска только для просмотра, переключатель паузы доски скрыт */
+  forceReadonly?: boolean;
 }>;
 
 type ConnectionStatus = 'online' | 'offline';
@@ -83,11 +91,8 @@ export type ExtendedStoreStatus = {
   status: DrStoreWithStatus['status'];
   error?: Error;
   connectionStatus?: ConnectionStatus;
-  undo: () => void;
-  redo: () => void;
-  canUndo: boolean;
-  canRedo: boolean;
   isReadonly: boolean;
+  forceReadonly: boolean;
   toggleReadonly: () => void;
   /** ID своего presence (для фильтрации в списке коллабораторов). null до первой синхронизации. */
   myPresenceId: string | null;
@@ -104,7 +109,7 @@ export type ExtendedStoreStatus = {
   /** Общий фон доски: type — паттерн, color — preset цвета */
   boardBackgroundMap: Y.Map<string>;
   getBoardBackground: () => BoardBackgroundState;
-  setBoardBackgroundType: (type: DrBoardBackgroundType) => void;
+  setBoardBackgroundType: (type: BoardBackgroundPattern) => void;
   setBoardBackgroundColor: (color: BoardBackgroundColorId) => void;
   /** Hocuspocus-провайдер (awareness — эфемерное состояние, не в персисте Y.Doc) */
   provider: HocuspocusProvider;
@@ -162,8 +167,13 @@ type SharedEntry = {
   boardBackgroundMap: Y.Map<string>;
   /** Документ из Yjs уже загружен в store — повторный loadSnapshot сбрасывает выделение. */
   yjsDocumentHydrated: boolean;
+  /** Какой именно store получил снимок. Новый store после ремаунта нужно гидрировать заново. */
+  hydratedStore: DrStore | null;
   storageToken: string;
   releaseTimer: number | null;
+  /** Одно восстановление на отклонённый content_token, общее для всех потребителей сокета. */
+  tokenRecovery: CollabRecovery | null;
+  authFailureNotified: boolean;
 };
 
 const shared = new Map<ProviderKey, SharedEntry>();
@@ -224,8 +234,11 @@ function getOrCreateShared(
     commentReadsMap,
     boardBackgroundMap,
     yjsDocumentHydrated: false,
+    hydratedStore: null,
     storageToken,
     releaseTimer: null,
+    tokenRecovery: null,
+    authFailureNotified: false,
   };
 
   const websocketProvider = new HocuspocusProviderWebsocket({
@@ -238,6 +251,9 @@ function getOrCreateShared(
     document: yDoc,
     token: () => entry.storageToken,
     forceSyncInterval: 20_000,
+    // v4: клиент и сервер выкатываются вместе. Нужен, чтобы два провайдера
+    // с одним document name могли жить на одном WebSocket (иначе attach() бросит).
+    sessionAwareness: true,
     websocketProvider,
   });
 
@@ -297,6 +313,7 @@ export function useYjsStore({
   localYjsPreview = false,
   cacheBoardId,
   cacheUserId,
+  forceReadonly = false,
 }: UseYjsStoreArgs): ExtendedStoreStatus {
   const { data: currentUser } = useCurrentUser();
   const currentUserRef = useRef(currentUser);
@@ -314,11 +331,6 @@ export function useYjsStore({
       assets: myAssetStore(tokenHolderRef.current),
     });
   });
-
-  const undoManagerRef = useRef<Y.UndoManager | null>(null);
-  const suppressSyncRef = useRef(false);
-  const [canUndo, setCanUndo] = useState(false);
-  const [canRedo, setCanRedo] = useState(false);
 
   const [serverReadonly, setServerReadonly] = useState(false);
   const [localReadonly, setLocalReadonly] = useState(false);
@@ -383,9 +395,35 @@ export function useYjsStore({
 
     const unsubs: Array<() => void> = [];
 
-    const flushPendingChanges = () => {
+    const flushPendingChanges = (reason: 'change' | 'unmount' = 'change') => {
       const pending = pendingChangesRef.current;
       if (!pending) return;
+
+      if (reason === 'unmount') {
+        const removed = Object.values(pending.removed).filter((record) =>
+          isDocumentRecord(store, record),
+        );
+        const live = store.allRecords().filter((record) => isDocumentRecord(store, record)).length;
+        // Пачка при размонтировании — не очистка доски: её пишет таймер, пока редактор жив.
+        if (
+          !shouldKeepBoardDocumentRemovals({
+            reason,
+            removedCount: removed.length,
+            liveCount: live,
+          })
+        ) {
+          for (const record of removed) delete pending.removed[record.id];
+        }
+      }
+
+      if (
+        Object.keys(pending.added).length === 0 &&
+        Object.keys(pending.updated).length === 0 &&
+        Object.keys(pending.removed).length === 0
+      ) {
+        pendingChangesRef.current = null;
+        return;
+      }
 
       pendingChangesRef.current = null;
 
@@ -412,26 +450,64 @@ export function useYjsStore({
       }, FLUSH_MS);
     };
 
-    const handleAuthFailed = ({ reason }: onAuthenticationFailedParameters) => {
+    const reportAuthFailure = (reason: string) => {
+      const error = reportBoardProblem('yjs-auth', `Authentication failed: ${reason}`, {
+        ydocId,
+        reason,
+      });
       setStoreWithStatus({
         status: 'error',
         store,
-        error: new Error(`Authentication failed: ${reason}`),
+        error,
         connectionStatus: 'offline',
       });
+    };
 
-      if (reason === 'permission-denied') {
-        toast(i18n.t('toast.collabAccessError', { ns: 'board' }));
+    const handleAuthFailed = ({ reason }: onAuthenticationFailedParameters) => {
+      if (!isRecoverableCollabAuthReason(reason)) {
+        reportAuthFailure(reason);
+        return;
       }
+
+      const failedToken = sharedEntry.storageToken;
+      const socket = provider.configuration.websocketProvider;
+      // Ответ на уже заменённый токен не должен гасить новое соединение.
+      if (sharedEntry.tokenRecovery && sharedEntry.tokenRecovery.token !== failedToken) return;
+      // Повторный mount эффекта не должен оставлять сокет с тем же токеном.
+      socket.disconnect();
+      sharedEntry.tokenRecovery = shareCollabRecovery(sharedEntry.tokenRecovery, failedToken, () =>
+        recoverCollabSocket({
+          socket,
+          rejectedToken: failedToken,
+          ydocId,
+          queryClient,
+          applyToken: (token) => {
+            sharedEntry.storageToken = token;
+          },
+          shouldReconnect: () => sharedEntry.refs > 0,
+        }),
+      );
+
+      void sharedEntry.tokenRecovery.promise.then((outcome) => {
+        if (outcome === 'refreshed') {
+          sharedEntry.authFailureNotified = false;
+          return;
+        }
+        if (outcome === 'cancelled') return;
+
+        reportAuthFailure(reason);
+        if (sharedEntry.authFailureNotified) return;
+        sharedEntry.authFailureNotified = true;
+        toast(i18n.t('toast.collabAccessError', { ns: 'board' }));
+      });
     };
 
     const handleAuthenticated = ({ scope }: onAuthenticatedParameters) => {
-      const s = String(scope).toLowerCase();
-      setServerReadonly(s === 'read-only' || s === 'readonly' || s === 'read_only');
+      setServerReadonly(scope === 'readonly');
     };
 
-    provider.on('authenticationFailed', handleAuthFailed as any);
-    provider.on('authenticated', handleAuthenticated as any);
+    provider.on('authenticationFailed', handleAuthFailed);
+    provider.on('authenticated', handleAuthenticated);
 
     const handleStatus = ({ status }: onStatusParameters) => {
       if (status === WebSocketStatus.Disconnected) {
@@ -443,8 +519,8 @@ export function useYjsStore({
       }
     };
 
-    provider.on('status', handleStatus as any);
-    unsubs.push(() => provider.off('status', handleStatus as any));
+    provider.on('status', handleStatus);
+    unsubs.push(() => provider.off('status', handleStatus));
 
     /**
      * `synced` может прийти несколько раз (реконнект). Слушатели вешаем один раз на mount
@@ -516,8 +592,6 @@ export function useYjsStore({
       unsubs.push(
         store.listen(
           ({ changes }) => {
-            if (suppressSyncRef.current) return;
-
             if (!pendingChangesRef.current) {
               pendingChangesRef.current = { added: {}, updated: {}, removed: {} };
             }
@@ -612,18 +686,18 @@ export function useYjsStore({
         const yClientId = awareness.clientID.toString();
         const drawUserId = createUserId(yClientId);
         const userName =
-          currentUserRef.current?.display_name ||
-          currentUserRef.current?.username ||
-          defaultUserPreferences.name;
+          currentUserRef.current?.display_name?.trim() || defaultUserPreferences.name;
         const userColor = generateUserColor(currentUserRef.current?.id?.toString() || yClientId);
 
-        setUserPreferences({ id: drawUserId, name: userName, color: userColor });
+        // id здесь сырой: с 0.2.7 getRecordId() сам добавляет префикс `user:`.
+        // Если положить уже готовый drawUserId, свой presence не совпадёт с текущим
+        // пользователем и доска нарисует собственный курсор.
+        setUserPreferences({ id: yClientId, name: userName, color: userColor });
 
         const $boardUser = computed<DrUser | null>('boardUser', () => {
           const prefs = getUserPreferences();
           const name =
-            currentUserRef.current?.display_name ||
-            currentUserRef.current?.username ||
+            currentUserRef.current?.display_name?.trim() ||
             prefs.name ||
             defaultUserPreferences.name;
           const color = generateUserColor(currentUserRef.current?.id?.toString() || yClientId);
@@ -654,6 +728,14 @@ export function useYjsStore({
           };
         };
 
+        const putLocalPresence = (presence: DrInstancePresence) => {
+          // Presence — не правка доски. Иначе вход и обновление курсора становятся шагом Undo:
+          // откат снимает аватар, а следующая рассылка presence тут же возвращает его.
+          store.mergeRemoteChanges(() => {
+            store.put([presence]);
+          });
+        };
+
         const flushPresence = () => {
           presenceTimer = null;
 
@@ -661,7 +743,7 @@ export function useYjsStore({
 
           const presenceToSend = enrichPresenceWithBackendId(pendingPresence);
           awareness.setLocalStateField('presence', presenceToSend);
-          store.put([presenceToSend]);
+          putLocalPresence(presenceToSend);
           pendingPresence = null;
         };
 
@@ -682,7 +764,7 @@ export function useYjsStore({
         if (initialPresence) {
           const initialEnriched = enrichPresenceWithBackendId(initialPresence);
           awareness.setLocalStateField('presence', initialEnriched);
-          store.put([initialEnriched]);
+          putLocalPresence(initialEnriched);
         }
 
         // Повторная отправка presence через 2 с (когда currentUser уже мог подгрузиться), чтобы у других отображалась аватарка
@@ -691,7 +773,7 @@ export function useYjsStore({
           if (p) {
             const enriched = enrichPresenceWithBackendId(p);
             awareness.setLocalStateField('presence', enriched);
-            store.put([enriched]);
+            putLocalPresence(enriched);
           }
         }, 2000);
         unsubs.push(() => clearTimeout(retryPresenceTimer));
@@ -744,6 +826,28 @@ export function useYjsStore({
           rafId = requestAnimationFrame(flushRemotePresence);
         };
 
+        const prunePresencesNotInAwareness = () => {
+          const states = awareness.getStates() as Map<number, PresenceState>;
+          if (states.size === 0) return;
+
+          const live = new Set<string>([presenceId]);
+          for (const state of states.values()) {
+            const id = state?.presence?.id;
+            if (id) live.add(id);
+          }
+
+          const staleIds: DrInstancePresence['id'][] = [];
+          for (const record of store.allRecords()) {
+            if (record.typeName !== 'instance_presence') continue;
+            if (!live.has(record.id)) staleIds.push(record.id as DrInstancePresence['id']);
+          }
+          if (staleIds.length === 0) return;
+
+          store.mergeRemoteChanges(() => {
+            store.remove(staleIds);
+          });
+        };
+
         const onAwarenessChange = ({ added, updated, removed }: AwarenessChange) => {
           const states = awareness.getStates() as Map<number, PresenceState>;
 
@@ -770,9 +874,11 @@ export function useYjsStore({
           }
 
           scheduleFlushRemote();
+          if (added.length > 0 || removed.length > 0) prunePresencesNotInAwareness();
         };
 
         awareness.on('change', onAwarenessChange);
+        prunePresencesNotInAwareness();
         unsubs.push(() => awareness.off('change', onAwarenessChange));
 
         unsubs.push(() => {
@@ -784,45 +890,42 @@ export function useYjsStore({
         });
       }
 
-      /** 5) initial seed / migrate (один раз на комнату — повторный loadSnapshot сбрасывает выделение) */
-      if (!sharedEntry.yjsDocumentHydrated) {
-        const result = hydrateBoardStoreFromYjs({
-          store,
-          yDoc,
-          yStore,
-          meta,
-          ydocId,
-          seedIfEmpty: true,
-        });
+      /** 5) initial seed / migrate (один раз на этот store — повторный loadSnapshot сбрасывает выделение) */
+      if (sharedEntry.hydratedStore !== store) {
+        try {
+          const result = hydrateBoardStoreFromYjs({
+            store,
+            yDoc,
+            yStore,
+            meta,
+            ydocId,
+            seedIfEmpty: !sharedEntry.yjsDocumentHydrated,
+          });
 
-        if (result === 'migration-error') return;
-        sharedEntry.yjsDocumentHydrated = true;
-      }
-
-      /** 6) undo manager */
-      if (!undoManagerRef.current) {
-        undoManagerRef.current = new Y.UndoManager(yStore.yarray, {
-          captureTimeout: 300,
-          trackedOrigins: new Set(['user', null]),
-        });
-
-        const um = undoManagerRef.current;
-
-        const updateFlags = () => {
-          setCanUndo(um.canUndo());
-          setCanRedo(um.canRedo());
-        };
-
-        um.on('stack-item-added', updateFlags);
-        um.on('stack-item-popped', updateFlags);
-        um.on('stack-cleared', updateFlags);
-        updateFlags();
-
-        unsubs.push(() => {
-          um.off('stack-item-added', updateFlags);
-          um.off('stack-item-popped', updateFlags);
-          um.off('stack-cleared', updateFlags);
-        });
+          if (result === 'migration-error') {
+            const problem = reportBoardProblem('yjs-hydrate', 'Schema migration failed', {
+              ydocId,
+            });
+            setStoreWithStatus({
+              status: 'error',
+              store,
+              error: problem,
+              connectionStatus: 'offline',
+            });
+            return;
+          }
+          sharedEntry.hydratedStore = store;
+          sharedEntry.yjsDocumentHydrated = true;
+        } catch (error) {
+          const problem = reportBoardProblem('yjs-hydrate', error, { ydocId, source: 'sync' });
+          setStoreWithStatus({
+            status: 'error',
+            store,
+            error: problem,
+            connectionStatus: 'offline',
+          });
+          return;
+        }
       }
 
       setStoreWithStatus({
@@ -874,19 +977,28 @@ export function useYjsStore({
     yDoc.on('update', onYDocUpdate);
     unsubs.push(() => yDoc.off('update', onYDocUpdate));
 
+    const flushUserEditsThenPersist = () => {
+      if (flushTimeoutRef.current != null) {
+        clearTimeout(flushTimeoutRef.current);
+        flushTimeoutRef.current = null;
+      }
+      // Вкладка ещё жива: очистка доски должна попасть в Y.Doc до перезагрузки.
+      flushPendingChanges('change');
+      flushPersist();
+    };
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') flushPersist();
+      if (document.visibilityState === 'hidden') flushUserEditsThenPersist();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('pagehide', flushPersist);
+    window.addEventListener('pagehide', flushUserEditsThenPersist);
     unsubs.push(() => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('pagehide', flushPersist);
+      window.removeEventListener('pagehide', flushUserEditsThenPersist);
       flushPersist();
     });
 
-    provider.on('synced', handleSynced as any);
-    unsubs.push(() => provider.off('synced', handleSynced as any));
+    provider.on('synced', handleSynced);
+    unsubs.push(() => provider.off('synced', handleSynced));
 
     const hydrateFromCache = () => {
       if (sharedEntry.yjsDocumentHydrated) return true;
@@ -902,9 +1014,11 @@ export function useYjsStore({
           seedIfEmpty: false,
         });
         if (result !== 'hydrated') return false;
+        sharedEntry.hydratedStore = store;
         sharedEntry.yjsDocumentHydrated = true;
         return true;
-      } catch {
+      } catch (error) {
+        reportBoardProblem('yjs-hydrate', error, { ydocId, source: 'cache' });
         return false;
       }
     };
@@ -923,16 +1037,17 @@ export function useYjsStore({
     return () => {
       // Сначала дописываем pending в Y.Doc — иначе локальные удаления (ластик)
       // остаются только в store и не уходят в Hocuspocus.
+      // Пачку «сняли весь документ» при размонтировании не пишем: это не очистка доски.
       if (flushTimeoutRef.current != null) {
         clearTimeout(flushTimeoutRef.current);
         flushTimeoutRef.current = null;
       }
-      flushPendingChanges();
+      flushPendingChanges('unmount');
 
       unsubs.forEach((fn) => fn());
 
-      provider.off('authenticationFailed', handleAuthFailed as any);
-      provider.off('authenticated', handleAuthenticated as any);
+      provider.off('authenticationFailed', handleAuthFailed);
+      provider.off('authenticated', handleAuthenticated);
 
       // ВАЖНО: НЕТ provider.detach() здесь!
       // detach/destroy делаем только когда refs упадет в 0 (releaseShared).
@@ -961,39 +1076,8 @@ export function useYjsStore({
     connectSharedProvider(provider);
   }, [storageToken, sharedEntry, provider, localYjsPreview]);
 
-  function undo() {
-    const um = undoManagerRef.current;
-    if (!um?.canUndo()) return;
-
-    suppressSyncRef.current = true;
-
-    try {
-      um.undo();
-    } finally {
-      suppressSyncRef.current = false;
-    }
-
-    setCanUndo(um.canUndo());
-    setCanRedo(um.canRedo());
-  }
-
-  function redo() {
-    const um = undoManagerRef.current;
-    if (!um?.canRedo()) return;
-
-    suppressSyncRef.current = true;
-
-    try {
-      um.redo();
-    } finally {
-      suppressSyncRef.current = false;
-    }
-
-    setCanUndo(um.canUndo());
-    setCanRedo(um.canRedo());
-  }
-
   function toggleReadonly() {
+    if (forceReadonly) return;
     const newReadonly = !(readonlyMap.get('isReadonly') ?? false);
     setLocalReadonly(newReadonly);
 
@@ -1027,7 +1111,7 @@ export function useYjsStore({
   }, [boardBackgroundMap]);
 
   const setBoardBackgroundType = useCallback(
-    (type: DrBoardBackgroundType) => {
+    (type: BoardBackgroundPattern) => {
       yDoc.transact(() => {
         boardBackgroundMap.set('type', type);
       }, 'board-background');
@@ -1044,7 +1128,7 @@ export function useYjsStore({
     [yDoc, boardBackgroundMap],
   );
 
-  const finalIsReadonly = serverReadonly || localReadonly;
+  const finalIsReadonly = forceReadonly || serverReadonly || localReadonly;
 
   return {
     store,
@@ -1052,13 +1136,9 @@ export function useYjsStore({
     error: storeWithStatus.error,
     connectionStatus: storeWithStatus.connectionStatus,
 
-    undo,
-    redo,
-    canUndo,
-    canRedo,
-
     toggleReadonly,
     isReadonly: finalIsReadonly,
+    forceReadonly,
 
     myPresenceId,
     getUserCamera,

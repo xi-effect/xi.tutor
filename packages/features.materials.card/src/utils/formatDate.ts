@@ -1,22 +1,30 @@
-import dayjs from 'dayjs';
-import 'dayjs/locale/en';
-import 'dayjs/locale/ru';
 import i18n from 'i18next';
-import { getAppLanguage } from 'common.ui';
+import { formatInAppTimeZone, getAppCalendarDayDiff, getDateLocale } from 'common.ui';
+
+const tDate = (key: string, options?: Record<string, unknown>) =>
+  String(i18n.t(`date.${key}`, { ns: 'materialsCard', ...options }));
 
 export const formatToShortDate = (isoDate: string): string => {
-  return dayjs(isoDate).locale(getAppLanguage()).format('D MMMM');
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '';
+  return formatInAppTimeZone(date, { day: 'numeric', month: 'long' }, getDateLocale());
 };
 
-/** Относительная метка для карточки: сегодня / вчера / дата */
+/** Относительная метка: минуту назад / N часов назад / вчера / дата */
 export const formatUpdatedLabel = (isoDate: string): string => {
-  const date = dayjs(isoDate).locale(getAppLanguage());
-  const today = dayjs().startOf('day');
-  const target = date.startOf('day');
-  const diffDays = today.diff(target, 'day');
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '';
 
-  if (diffDays === 0) return String(i18n.t('date.today', { ns: 'materialsCard' }));
-  if (diffDays === 1) return String(i18n.t('date.yesterday', { ns: 'materialsCard' }));
+  const now = new Date();
+  const diffMinutes = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 60_000));
+  const diffHours = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 3_600_000));
+  const diffDays = Math.max(0, -getAppCalendarDayDiff(date, now));
 
-  return date.format('D MMMM');
+  if (diffMinutes < 1) return tDate('justNow');
+  if (diffMinutes < 60) return tDate('minutesAgo', { count: diffMinutes });
+  if (diffHours < 24 && diffDays === 0) return tDate('hoursAgo', { count: diffHours });
+  if (diffDays === 1) return tDate('yesterday');
+  if (diffDays < 7) return tDate('daysAgo', { count: diffDays });
+
+  return formatToShortDate(isoDate);
 };

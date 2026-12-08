@@ -9,7 +9,12 @@ import {
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '@xipkg/avatar';
 import { AvatarEditor } from 'features.avatar.editor';
-import { isFileNameTooLong, MAX_FILENAME_LENGTH, useCurrentUser } from 'common.services';
+import {
+  beginFileUploadAttempt,
+  isFileNameTooLong,
+  MAX_FILENAME_LENGTH,
+  useCurrentUser,
+} from 'common.services';
 import { env } from 'common.env';
 import { getAxiosInstance } from 'common.config';
 import { useTranslation } from 'react-i18next';
@@ -58,16 +63,24 @@ export const UserPreview = ({ className = '' }: UserPreviewPropsT) => {
     const file = event.target.files[0];
 
     if (!file.type.startsWith('image/')) {
+      beginFileUploadAttempt('profile_avatar', file, { surface: 'profile' }).reject(
+        'unsupported_type',
+      );
       toast(t('userPreview.uploadImage'));
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
+      beginFileUploadAttempt('profile_avatar', file, {
+        maxBytes: 5 * 1024 * 1024,
+        surface: 'profile',
+      }).reject('file_too_large');
       toast(t('userPreview.fileTooLarge'));
       return;
     }
 
     if (isFileNameTooLong(file.name)) {
+      beginFileUploadAttempt('profile_avatar', file, { surface: 'profile' }).reject('unknown');
       toast(t('userPreview.fileNameTooLong', { max: MAX_FILENAME_LENGTH }));
       return;
     }
@@ -108,11 +121,8 @@ export const UserPreview = ({ className = '' }: UserPreviewPropsT) => {
               src={`https://api.sovlium.ru/files/users/${user?.id}/avatar.webp`}
               alt="user avatar"
             />
-            <AvatarFallback
-              size="xl"
-              className="bg-background-page flex h-[64px] w-[64px] place-items-center justify-center rounded-[36px]"
-            >
-              <Camera className="fill-icon-secondary" />
+            <AvatarFallback size="xl">
+              <Camera theme="onBrand" />
             </AvatarFallback>
           </Avatar>
         </DropdownMenuTrigger>
@@ -128,11 +138,8 @@ export const UserPreview = ({ className = '' }: UserPreviewPropsT) => {
         </DropdownMenuContent>
       </DropdownMenu>
       <div className="ml-4 flex flex-col justify-center gap-0.5">
-        <span className="dark:text-text-primary text-2xl leading-[32px] font-semibold">
+        <span className="text-text-primary text-xl leading-7 font-medium">
           {user?.display_name}
-        </span>
-        <span className="text-text-primary dark:text-text-primary text-[16px] leading-[22px]">
-          {user?.username}
         </span>
       </div>
     </div>

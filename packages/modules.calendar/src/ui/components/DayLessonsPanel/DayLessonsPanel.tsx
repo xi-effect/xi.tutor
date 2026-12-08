@@ -2,16 +2,14 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@xipkg/button';
 import { Undo } from '@xipkg/icons';
-import { ScrollArea } from '@xipkg/scrollarea';
-import { EmptySchedule } from 'common.ui';
+import { EmptySchedule, useAppTimeZone } from 'common.ui';
+import { getAppNow, instantToWallClock } from 'common.utils';
 import type { DominantVisibleMonthInfo } from '../ScheduleDateCarousel';
 import { ScheduleDateCarousel } from '../ScheduleDateCarousel';
-import { DayLessonRow } from '../DayLessonRow';
+import { DayLessonFeed } from '../DayLessonFeed';
 import type { ChangeLessonFormData } from 'features.lesson.change';
 import type { ScheduleLessonRow } from '../../types';
-import { cn } from '@xipkg/utils';
 import { useScheduleLessonRowsForDay } from '../../../hooks/useScheduleLessonRowsForDay';
-import { DayLessonListMetaProvider } from '../../contexts/DayLessonListMetaContext';
 import { findNearestLessonIndex } from '../../../utils/findNearestLessonIndex';
 
 const SKELETON_COUNT = 4;
@@ -41,7 +39,7 @@ type DayLessonsPanelProps = {
 };
 
 const getTodayStart = () => {
-  const d = new Date();
+  const d = getAppNow();
   d.setHours(0, 0, 0, 0);
   return d;
 };
@@ -59,6 +57,7 @@ export const DayLessonsPanel = ({
   onReschedule,
 }: DayLessonsPanelProps) => {
   const { t } = useTranslation('calendar');
+  const timeZone = useAppTimeZone();
   const [visibleMonthInfo, setVisibleMonthInfo] = useState<DominantVisibleMonthInfo | null>(null);
   const [alignCarouselNonce, setAlignCarouselNonce] = useState(0);
   const [isTodayVisibleInCarousel, setIsTodayVisibleInCarousel] = useState(true);
@@ -72,8 +71,8 @@ export const DayLessonsPanel = ({
   const isLoading = lessonsProp === undefined && fetchEnabled && remote.isScheduleLoading;
 
   const nearestIndex = useMemo(
-    () => findNearestLessonIndex(lessons, new Date(), selectedDate),
-    [lessons, selectedDate],
+    () => findNearestLessonIndex(lessons, instantToWallClock(new Date(), timeZone), selectedDate),
+    [lessons, selectedDate, timeZone],
   );
 
   const monthLabelInToolbar = useMemo(() => {
@@ -104,109 +103,103 @@ export const DayLessonsPanel = ({
   );
 
   return (
-    <DayLessonListMetaProvider>
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
-        {scheduleHeadingTitle != null ? (
-          <div className="flex h-8 shrink-0 flex-row items-center gap-2 pr-3">
-            <div className="flex min-w-0 flex-1 flex-row items-center gap-3">
-              <h3 className="text-xl-base text-text-primary m-0 shrink-0 leading-none font-semibold">
-                {scheduleHeadingTitle}
-              </h3>
-              {monthLabelInToolbar ? (
-                <span className="text-m-base 2xl:text-l-base text-text-secondary truncate font-normal">
-                  {monthLabelInToolbar}
-                </span>
-              ) : null}
-            </div>
-            {!isTodayVisibleInCarousel ? (
-              <div className="ml-auto flex shrink-0 flex-row items-center gap-2">
-                {goToTodayButton}
-              </div>
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      {scheduleHeadingTitle != null ? (
+        <div className="flex h-8 shrink-0 flex-row items-center gap-2 pr-3">
+          <div className="flex min-w-0 flex-1 flex-row items-center gap-3">
+            <h3 className="font-playfair text-text-primary m-0 shrink-0 text-2xl leading-none font-medium">
+              {scheduleHeadingTitle}
+            </h3>
+            {monthLabelInToolbar ? (
+              <span className="text-m-base 2xl:text-l-base text-text-secondary truncate font-normal">
+                {monthLabelInToolbar}
+              </span>
             ) : null}
           </div>
-        ) : !isTodayVisibleInCarousel ? (
-          <div className="flex shrink-0 flex-row items-center justify-end gap-2 pr-3">
-            {goToTodayButton}
-          </div>
-        ) : null}
+          {!isTodayVisibleInCarousel ? (
+            <div className="ml-auto flex shrink-0 flex-row items-center gap-2">
+              {goToTodayButton}
+            </div>
+          ) : null}
+        </div>
+      ) : !isTodayVisibleInCarousel ? (
+        <div className="flex shrink-0 flex-row items-center justify-end gap-2 pr-3">
+          {goToTodayButton}
+        </div>
+      ) : null}
 
-        {subtitle ? (
-          <h3 className="text-l-base text-text-primary shrink-0 font-semibold">
-            {t('lessons_for_day')}
-          </h3>
-        ) : null}
+      {subtitle ? (
+        <h3 className="text-l-base text-text-primary shrink-0 font-semibold">
+          {t('lessons_for_day')}
+        </h3>
+      ) : null}
 
-        <ScheduleDateCarousel
-          className="pr-3"
-          selectedDate={selectedDate}
-          onSelectedDateChange={onSelectedDateChange}
-          alignCarouselNonce={alignCarouselNonce}
-          onDominantVisibleMonthChange={setVisibleMonthInfo}
-          onTodayVisibleInViewportChange={setIsTodayVisibleInCarousel}
-        />
+      <ScheduleDateCarousel
+        className="shrink-0 pr-3"
+        selectedDate={selectedDate}
+        onSelectedDateChange={onSelectedDateChange}
+        alignCarouselNonce={alignCarouselNonce}
+        onDominantVisibleMonthChange={setVisibleMonthInfo}
+        onTodayVisibleInViewportChange={setIsTodayVisibleInCarousel}
+      />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {isLoading ? (
-            <div className="flex flex-col pr-3">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {isLoading ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="flex flex-col gap-3 pr-3 pb-4">
               {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
                 <div
                   key={i}
-                  className={cn(
-                    'border-border-default relative flex min-h-[136px] shrink-0 flex-row gap-4 p-4',
-                    i < SKELETON_COUNT - 1 && 'border-b',
-                  )}
+                  className="bg-background-page relative flex shrink-0 flex-row gap-3 rounded-2xl border-2 border-transparent p-3"
                 >
-                  <div className="flex shrink-0 flex-col gap-2 pt-1">
-                    <div className="bg-background-subtle h-5 w-14 animate-pulse rounded" />
-                    <div className="bg-background-subtle h-4 w-10 animate-pulse rounded" />
+                  <div className="flex w-14 shrink-0 flex-col gap-1.5">
+                    <div className="bg-background-subtle h-4 w-12 animate-pulse rounded" />
+                    <div className="bg-background-subtle h-3.5 w-10 animate-pulse rounded" />
                   </div>
-                  <div className="flex flex-1 flex-col gap-3 pt-1">
-                    <div className="bg-background-subtle h-3 w-16 animate-pulse rounded" />
-                    <div className="bg-background-subtle h-6 w-32 animate-pulse rounded" />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <div className="bg-background-subtle size-6 shrink-0 animate-pulse rounded-full" />
+                      <div className="bg-background-subtle h-4 w-28 animate-pulse rounded" />
+                    </div>
+                    <div className="bg-background-subtle h-4 w-[70%] animate-pulse rounded" />
+                    <div className="bg-background-subtle h-3 w-full animate-pulse rounded" />
                   </div>
-                  <div className="absolute top-2 right-2 flex flex-1 flex-col gap-2 pt-1">
-                    <div className="bg-background-subtle h-8 w-8 animate-pulse rounded" />
-                    <div className="bg-background-subtle h-8 w-8 animate-pulse rounded" />
-                    <div className="bg-background-subtle h-8 w-8 animate-pulse rounded" />
-                  </div>
-                  <div className="bg-background-subtle absolute right-12 bottom-3 h-8 w-[280px] animate-pulse rounded" />
                 </div>
               ))}
             </div>
-          ) : lessons.length === 0 ? (
-            <div className="border-border-default bg-background-surface dark:border-border-strong mr-3 mb-3 flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-5 rounded-xl border border-dashed px-4 py-8 pr-3">
-              <EmptySchedule
-                className="mb-4 h-auto w-full max-w-[220px] shrink-0 object-contain"
-                aria-hidden
-              />
-              <div className="flex max-w-md flex-col gap-2 text-center">
-                <p className="text-m-base text-text-primary font-semibold">
-                  {t('no_lessons_on_date')}
-                </p>
-                <p className="text-s-base text-text-secondary dark:text-text-muted">
-                  {isTutorEmptyState ? t('empty_day_tutor_hint') : t('empty_day_student_hint')}
-                </p>
-              </div>
+          </div>
+        ) : lessons.length === 0 ? (
+          <div className="border-border-default bg-background-surface dark:border-border-strong mr-3 mb-3 flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-5 rounded-2xl border border-dashed px-4 py-8 pr-3">
+            <EmptySchedule
+              className="mb-4 h-auto w-full max-w-[220px] shrink-0 object-contain"
+              aria-hidden
+            />
+            <div className="flex max-w-md flex-col gap-2 text-center">
+              <p className="text-m-base text-text-primary font-semibold">
+                {isTutorEmptyState ? t('no_lessons_on_date') : t('no_lessons_on_date_student')}
+              </p>
+              <p className="text-s-base text-text-secondary dark:text-text-muted">
+                {isTutorEmptyState ? t('empty_day_tutor_hint') : t('empty_day_student_hint')}
+              </p>
             </div>
-          ) : (
-            <ScrollArea className="min-h-0 w-full flex-1">
-              <div className="flex flex-col pr-3">
-                {lessons.map((lesson, index) => (
-                  <DayLessonRow
-                    key={lesson.id}
-                    lesson={lesson}
-                    lessonDay={selectedDate}
-                    showActions={showLessonActions}
-                    isNearestLesson={nearestIndex >= 0 && index === nearestIndex}
-                    onReschedule={onReschedule}
-                    onSaveLesson={onSaveLesson}
-                  />
-                ))}
-              </div>
-            </ScrollArea>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="flex flex-col gap-3 pr-3 pb-4">
+              <DayLessonFeed
+                lessons={lessons}
+                dayDate={selectedDate}
+                variant="card"
+                appearance="muted"
+                nearestIndex={nearestIndex}
+                showActions={showLessonActions}
+                onReschedule={onReschedule}
+                onSaveLesson={onSaveLesson}
+              />
+            </div>
+          </div>
+        )}
       </div>
-    </DayLessonListMetaProvider>
+    </div>
   );
 };

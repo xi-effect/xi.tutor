@@ -1,12 +1,13 @@
 import { EmojiPickerPopup } from '@xipkg/emojipicker';
 import { cn } from '@xipkg/utils';
 import { useTranslation } from 'react-i18next';
-import { PopupItemT } from '../../../utils/navBarElements';
 import { boardDropdownZClass } from '../../boardTheme';
 import { OpacitySizeMenu } from '../popups/Pen/OpacitySizeMenu';
 import { ShapeSet } from '../popups/Shapes/ShapeSet';
 import { ColorSet } from '../popups/Sticker/ColorSet';
 import { ArrowSet } from '../popups/Arrows/ArrowSet';
+import { DicePicker } from '../dice/DicePicker';
+import { isVerticalToolbarDock, type BoardToolbarDock } from '../../../utils/boardToolbarDock';
 import { BoardDrawer, useBoardIsMobile } from '../shared';
 
 type ToolbarSticker = {
@@ -17,12 +18,19 @@ type ToolbarSticker = {
 
 type ToolbarOptionsPanelProps = {
   activePopup: string | null;
-  stickerPopupItems?: PopupItemT[];
+  dock?: BoardToolbarDock;
   recentEmojis: string[];
   stickers: ToolbarSticker[];
   onEmojiSelect: (emoji: string) => void;
   onEmojiStickerSelect: (sticker: ToolbarSticker) => void;
   onClose?: () => void;
+};
+
+const popupPositionClass: Record<BoardToolbarDock, string> = {
+  bottom: 'bottom-full left-1/2 mb-2 -translate-x-1/2',
+  top: 'top-full left-1/2 mt-2 -translate-x-1/2',
+  left: 'top-1/2 left-full ml-2 -translate-y-1/2',
+  right: 'top-1/2 right-full mr-2 -translate-y-1/2',
 };
 
 const drawerPanelClass = 'border-0 bg-transparent p-0 shadow-none';
@@ -39,7 +47,7 @@ const mobileEmojiPickerClass = cn(
 
 export const ToolbarOptionsPanel = ({
   activePopup,
-  stickerPopupItems,
+  dock = 'bottom',
   recentEmojis,
   stickers,
   onEmojiSelect,
@@ -57,21 +65,28 @@ export const ToolbarOptionsPanel = ({
     sticker: t('navbar.sticker'),
     arrow: t('navbar.arrow'),
     emoji: t('navbar.emoji'),
+    dice: t('navbar.dice'),
   };
+
+  const vertical = isVerticalToolbarDock(dock);
 
   const content = (
     <>
       {activePopup === 'pen' && (
-        <OpacitySizeMenu className={isMobile ? drawerPanelClass : undefined} />
+        <OpacitySizeMenu className={isMobile ? drawerPanelClass : undefined} vertical={vertical} />
       )}
-      {activePopup === 'shapes' && <ShapeSet className={isMobile ? drawerPanelClass : undefined} />}
+      {activePopup === 'shapes' && (
+        <ShapeSet className={isMobile ? drawerPanelClass : undefined} onClose={onClose} />
+      )}
       {activePopup === 'sticker' && (
-        <ColorSet
-          popupItems={stickerPopupItems}
-          className={isMobile ? drawerPanelClass : undefined}
-        />
+        <ColorSet className={isMobile ? drawerPanelClass : undefined} vertical={vertical} />
       )}
-      {activePopup === 'arrow' && <ArrowSet className={isMobile ? drawerPanelClass : undefined} />}
+      {activePopup === 'arrow' && (
+        <ArrowSet className={isMobile ? drawerPanelClass : undefined} vertical={vertical} />
+      )}
+      {activePopup === 'dice' && (
+        <DicePicker className={isMobile ? drawerPanelClass : undefined} onClose={onClose} />
+      )}
       {activePopup === 'emoji' && (
         <EmojiPickerPopup
           recentEmojis={recentEmojis}
@@ -110,7 +125,8 @@ export const ToolbarOptionsPanel = ({
       data-board-toolbar-ui
       className={cn(
         boardDropdownZClass,
-        'pointer-events-auto absolute bottom-full left-1/2 mb-2 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2',
+        'pointer-events-auto absolute w-max max-w-[calc(100vw-6rem)]',
+        popupPositionClass[dock],
       )}
     >
       {content}

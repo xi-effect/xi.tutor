@@ -1,11 +1,15 @@
-import { useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react';
 import { RouterProvider } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from 'common.auth';
 import { NetworkProvider, NotificationsProvider } from 'common.services';
 import { ThemeProvider } from 'common.theme';
 import { Toaster } from 'sonner';
+import { TooltipProvider } from '@xipkg/tooltip';
 import { router } from '../router';
 import { AuthSocketBridge } from './AuthSocketBridge';
+import { ElectronDeepLinkHost } from './ElectronDeepLinkHost';
+import { ElectronUpdateHost } from './ElectronUpdateHost';
 
 /** Маршруты с доской — тосты не должны перекрывать DrawZoomPanel (right/bottom). */
 const isBoardRoute = (pathname: string) =>
@@ -14,6 +18,25 @@ const isBoardRoute = (pathname: string) =>
 /** Чуть выше зума, ближе к правому краю (зум: right-4 / bottom-4). */
 const BOARD_TOAST_OFFSET = { bottom: 64, right: 16 } as const;
 const BOARD_TOAST_MOBILE_OFFSET = { bottom: 112, right: 16 } as const;
+
+function useBoardToastOffset(name: string, fallback: number) {
+  return useSyncExternalStore(
+    (onChange) => {
+      const observer = new MutationObserver(onChange);
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style'],
+      });
+      return () => observer.disconnect();
+    },
+    () => {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      const value = Number.parseFloat(raw);
+      return Number.isFinite(value) ? value : fallback;
+    },
+    () => fallback,
+  );
+}
 
 const useRouterPathname = () =>
   useSyncExternalStore(
@@ -62,6 +85,8 @@ const AppToaster = () => {
   const pathname = useRouterPathname();
   const onBoard = isBoardRoute(pathname);
   const theme = useDocumentTheme();
+  const toastBottom = useBoardToastOffset('--board-toast-bottom', BOARD_TOAST_OFFSET.bottom);
+  const toastRight = useBoardToastOffset('--board-toast-right', BOARD_TOAST_OFFSET.right);
 
   return (
     <Toaster
@@ -69,7 +94,7 @@ const AppToaster = () => {
       visibleToasts={3}
       expand
       closeButton
-      offset={onBoard ? BOARD_TOAST_OFFSET : undefined}
+      offset={onBoard ? { bottom: toastBottom, right: toastRight } : undefined}
       mobileOffset={onBoard ? BOARD_TOAST_MOBILE_OFFSET : undefined}
       style={SONNER_THEME_STYLE}
     />
@@ -78,23 +103,56 @@ const AppToaster = () => {
 
 const RouterWithAuthContext = () => {
   const auth = useAuth();
+  const queryClient = useQueryClient();
+  const wasAuthenticated = useRef(auth.isAuthenticated);
 
-  return <RouterProvider router={router} context={{ auth }} />;
+  useEffect(() => {
+    const hadSession = wasAuthenticated.current;
+    wasAuthenticated.current = auth.isAuthenticated;
+
+    if (!hadSession || auth.isAuthenticated) return;
+
+    // Radix Dialog может оставить pointer-events: none на body, если
+    // модалка размонтируется вместе с защищённым лейаутом, не закрывшись.
+    const unlockBody = () => {
+      document.body.style.overflow = '';
+      document.body.style.pointerEvents = '';
+      document.body.removeAttribute('data-scroll-locked');
+    };
+
+    unlockBody();
+    void router.navigate({ to: '/signin', replace: true }).finally(() => {
+      unlockBody();
+      queryClient.clear();
+    });
+  }, [auth.isAuthenticated, queryClient]);
+
+  return (
+    <>
+      <ElectronDeepLinkHost />
+      <ElectronUpdateHost />
+      <RouterProvider router={router} context={{ auth }} />
+    </>
+  );
 };
 
 export const RouterWithAuth = () => {
   return (
-    <AuthProvider>
-      <AuthSocketBridge>
-        <ThemeProvider>
-          <NetworkProvider>
-            <NotificationsProvider>
-              <RouterWithAuthContext />
-              <AppToaster />
-            </NotificationsProvider>
-          </NetworkProvider>
-        </ThemeProvider>
-      </AuthSocketBridge>
-    </AuthProvider>
+    <>
+      <AuthProvider>
+        <AuthSocketBridge>
+          <ThemeProvider>
+            <TooltipProvider delayDuration={200}>
+              <NetworkProvider>
+                <NotificationsProvider>
+                  <RouterWithAuthContext />
+                </NotificationsProvider>
+              </NetworkProvider>
+            </TooltipProvider>
+          </ThemeProvider>
+        </AuthSocketBridge>
+      </AuthProvider>
+      <AppToaster />
+    </>
   );
 };

@@ -6,7 +6,7 @@ describe('resolveWelcomeGuardAction', () => {
     expect(
       resolveWelcomeGuardAction({
         onboardingStage: 'completed',
-        pathname: '/welcome/user',
+        pathname: '/welcome/role',
         hasInvite: false,
       }),
     ).toEqual({ type: 'navigate', to: '/' });
@@ -14,7 +14,7 @@ describe('resolveWelcomeGuardAction', () => {
     expect(
       resolveWelcomeGuardAction({
         onboardingStage: 'training',
-        pathname: '/welcome/socials',
+        pathname: '/welcome/role',
         hasInvite: false,
       }),
     ).toEqual({ type: 'navigate', to: '/' });
@@ -40,11 +40,55 @@ describe('resolveWelcomeGuardAction', () => {
     ).toEqual({ type: 'none' });
   });
 
+  it('уводит с /welcome/email, если почта уже подтверждена', () => {
+    expect(
+      resolveWelcomeGuardAction({
+        onboardingStage: 'completed',
+        pathname: '/welcome/email',
+        hasInvite: false,
+      }),
+    ).toEqual({ type: 'navigate', to: '/' });
+
+    expect(
+      resolveWelcomeGuardAction({
+        onboardingStage: 'training',
+        pathname: '/welcome/email',
+        hasInvite: false,
+      }),
+    ).toEqual({ type: 'navigate', to: '/' });
+
+    expect(
+      resolveWelcomeGuardAction({
+        onboardingStage: 'user-information',
+        pathname: '/welcome/email',
+        hasInvite: false,
+      }),
+    ).toEqual({ type: 'navigate', to: '/welcome/role' });
+
+    expect(
+      resolveWelcomeGuardAction({
+        onboardingStage: 'default-layout',
+        pathname: '/welcome/email',
+        hasInvite: false,
+      }),
+    ).toEqual({ type: 'navigate', to: '/welcome/role' });
+  });
+
+  it('оставляет на /welcome/email, пока почта не подтверждена', () => {
+    expect(
+      resolveWelcomeGuardAction({
+        onboardingStage: 'email-confirmation',
+        pathname: '/welcome/email',
+        hasInvite: false,
+      }),
+    ).toEqual({ type: 'none' });
+  });
+
   it('редиректит на expected path стадии', () => {
     expect(
       resolveWelcomeGuardAction({
         onboardingStage: 'email-confirmation',
-        pathname: '/welcome/user',
+        pathname: '/welcome/role',
         hasInvite: false,
       }),
     ).toEqual({ type: 'navigate', to: '/welcome/email' });

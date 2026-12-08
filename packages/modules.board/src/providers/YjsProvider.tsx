@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { useYjsStore } from '../hooks/useYjsStore';
 import { YjsContext } from './YjsContext';
-import { StorageItemT } from 'common.types';
+import { ContentYDocItem } from 'common.types';
 import { LoadingScreen } from 'common.ui';
 import { DEMO_STORAGE_TOKEN, DEMO_YDOC_ID } from '../utils/yjsConstants';
 import { ydocIdFromBoardDumpFilename } from '../utils/parseYjsBoardDoc';
@@ -11,13 +11,14 @@ export { useYjsContext } from './YjsContext';
 
 type YjsProviderProps = {
   children: ReactNode;
-  storageItem?: StorageItemT;
+  storageItem?: ContentYDocItem;
   /** Если true — используются тестовые значения ydocId и storageToken */
   isDemo?: boolean;
   cachedYdocId?: string;
   initialYjsUpdate?: Uint8Array;
   cacheBoardId?: string;
   cacheUserId?: string;
+  forceReadonly?: boolean;
 };
 
 type LocalYjsPreviewState = {
@@ -44,6 +45,7 @@ export const YjsProvider = ({
   initialYjsUpdate,
   cacheBoardId,
   cacheUserId,
+  forceReadonly = false,
 }: YjsProviderProps) => {
   const localDumpUrl = import.meta.env.VITE_BOARD_LOCAL_YDOC_URL as string | undefined;
   const localDumpYdocIdEnv = import.meta.env.VITE_BOARD_LOCAL_YDOC_ID as string | undefined;
@@ -97,7 +99,7 @@ export const YjsProvider = ({
   }, [useLocalDump, localDumpUrl, localDumpYdocIdEnv, storageItem?.ydoc_id]);
 
   // Извлекаем примитивные значения для мемоизации
-  const storageToken = isDemo ? DEMO_STORAGE_TOKEN : storageItem?.storage_token || '';
+  const storageToken = isDemo ? DEMO_STORAGE_TOKEN : storageItem?.content_token || '';
   const ydocId =
     localDump?.ydocId ?? (isDemo ? DEMO_YDOC_ID : storageItem?.ydoc_id || cachedYdocId || '');
   const cacheUpdate =
@@ -139,8 +141,18 @@ export const YjsProvider = ({
       localYjsPreview: Boolean(localDump) || isDemo,
       cacheBoardId,
       cacheUserId,
+      forceReadonly,
     };
-  }, [storageToken, ydocId, isDemo, localDump, cacheUpdate, cacheBoardId, cacheUserId]);
+  }, [
+    storageToken,
+    ydocId,
+    isDemo,
+    localDump,
+    cacheUpdate,
+    cacheBoardId,
+    cacheUserId,
+    forceReadonly,
+  ]);
 
   if (useLocalDump && !localDump && !localDumpError) {
     return <LoadingScreen />;

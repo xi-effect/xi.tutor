@@ -11,7 +11,13 @@ export const FillTypePicker = () => {
   const { t } = useTranslation('board');
   const { setGeoFillType } = useDrawStore();
   const { setSelectedShapesFillType } = useDrawStyles();
-  const { bgCurrentColorClass, borderCurrentColorClass, currentFillType } = useXiGeoStyles();
+  const {
+    bgCurrentColorClass,
+    bgCurrentColorCss,
+    borderCurrentColorClass,
+    borderCurrentColorCss,
+    currentFillType,
+  } = useXiGeoStyles();
 
   const handleFillType = useCallback(
     (fillType: TFill) => {
@@ -19,6 +25,18 @@ export const FillTypePicker = () => {
       setGeoFillType(fillType);
     },
     [setGeoFillType, setSelectedShapesFillType],
+  );
+
+  const fillPreview = (opacity?: number) => (
+    <div className="border-border-default h-5 w-5 overflow-hidden rounded-full border-2">
+      <div
+        className={cn('h-full w-full', !bgCurrentColorCss && bgCurrentColorClass)}
+        style={{
+          backgroundColor: bgCurrentColorCss,
+          opacity,
+        }}
+      />
+    </div>
   );
 
   return (
@@ -34,8 +52,12 @@ export const FillTypePicker = () => {
         title={t('geo.noFill')}
       >
         <div
-          className={cn('h-5 w-5 rounded-full border-2', borderCurrentColorClass)}
+          className={cn(
+            'border-border-default h-5 w-5 rounded-full border-2',
+            !borderCurrentColorCss && borderCurrentColorClass,
+          )}
           style={{
+            borderColor: borderCurrentColorCss,
             backgroundImage: 'repeating-conic-gradient(rgba(0,0,0,0.3) 0% 25%, transparent 0% 50%)',
             backgroundSize: '10px 10px',
           }}
@@ -44,7 +66,6 @@ export const FillTypePicker = () => {
       <Button
         variant="none"
         size="s"
-        data-active={true}
         className={cn(
           currentFillType === 'semi' ? 'bg-background-subtle' : 'bg-transparent!',
           'hover:bg-status-info-background p-1',
@@ -52,7 +73,7 @@ export const FillTypePicker = () => {
         onClick={() => handleFillType('semi')}
         title={t('geo.semiTransparent')}
       >
-        <div className={cn('h-5 w-5 rounded-full opacity-25', bgCurrentColorClass)} />
+        {fillPreview(0.25)}
       </Button>
       <Button
         variant="none"
@@ -64,7 +85,7 @@ export const FillTypePicker = () => {
         onClick={() => handleFillType('solid')}
         title={t('geo.solid')}
       >
-        <div className={cn('h-5 w-5 rounded-full', bgCurrentColorClass)} />
+        {fillPreview()}
       </Button>
     </div>
   );

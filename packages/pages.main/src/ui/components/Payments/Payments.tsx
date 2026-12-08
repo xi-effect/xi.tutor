@@ -28,7 +28,7 @@ const PAYMENTS_PREVIEW_LIMIT = 10;
 const PAYMENTS_HELP_URL = 'https://support.sovlium.ru/payments';
 
 const galleryInvoiceCardClass =
-  'h-[156px] w-full min-w-0 flex-none bg-background-surface border-0 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.08)] hover:shadow-[0px_4px_12px_0px_rgba(0,0,0,0.1)] hover:border-transparent';
+  'h-[156px] w-full min-w-0 flex-none bg-background-surface border-0 hover:border-transparent';
 
 export const Payments = () => {
   const { t } = useTranslation('main');
@@ -71,7 +71,7 @@ export const Payments = () => {
   };
 
   const emptyActionButtonClass =
-    'bg-background-surface hover:bg-background-subtle text-xs-base h-8 rounded-lg px-4 font-medium text-text-primary';
+    'bg-background-page hover:bg-background-subtle text-xs-base-size flex h-8 items-center rounded-lg px-4 font-medium text-text-primary';
 
   const headerActions =
     isTutor && !isMobile ? (
@@ -163,7 +163,7 @@ export const Payments = () => {
         />
       ) : (
         <SectionEmptyState
-          title={t('payments.emptyTitle')}
+          title={t('payments.emptyStudentTitle')}
           description={t('payments.emptyStudentDescription')}
           minHeightClass="min-h-[160px]"
           illustration={<EmptyPayments className={sectionEmptyStateIllustrationClass} />}
@@ -172,7 +172,7 @@ export const Payments = () => {
               type="button"
               variant="none"
               className={emptyActionButtonClass}
-              onClick={handleMore}
+              onClick={openPaymentsHelp}
               data-umami-event="payments-empty-more"
             >
               {t('payments.moreAboutFinance')}

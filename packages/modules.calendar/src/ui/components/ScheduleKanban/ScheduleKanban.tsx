@@ -1,11 +1,14 @@
 import { FC, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { startOfDay } from 'date-fns';
-import { getDateLocale } from 'common.ui';
+import { getDateLocale, useAppTimeZone } from 'common.ui';
+import { getAppNow } from 'common.utils';
 import { Plus } from '@xipkg/icons';
 import { LessonCard } from './LessonCard';
 import { LessonCardSkeleton } from './LessonCardSkeleton';
 import { ScheduleEmptyState } from './ScheduleEmptyState';
+import { ScheduleFeedNote } from '../ScheduleFreeSlot';
+import { interleaveWithFreeTimeGaps } from '../../../utils/interleaveWithFreeTimeGaps';
 import {
   getDateKey,
   useCalendarEvents,
@@ -92,7 +95,8 @@ export const ScheduleKanban: FC<ScheduleKanbanProps> = ({
   const eventsByDate = useEventsByDate();
   const eventsLoading = useEventsLoading();
   const allEvents = useCalendarEvents();
-  const today = new Date();
+  useAppTimeZone();
+  const today = getAppNow();
   const todayStart = startOfDay(today);
   const { openLessonInfo, lessonInfoModal } = useLessonInfoModal({
     onReschedule: onLessonReschedule,
@@ -138,6 +142,28 @@ export const ScheduleKanban: FC<ScheduleKanbanProps> = ({
   const gridTemplateColumns =
     n > 0 ? `repeat(${n}, minmax(${Math.max(columnWidth, 0)}px, 1fr))` : '1fr';
 
+  const isFullyEmpty = !eventsLoading && visibleDays.length > 0 && hasEvents.every((has) => !has);
+
+  if (isFullyEmpty) {
+    const firstDay = visibleDays[0];
+    return (
+      <div
+        className={cn(
+          'flex h-full min-h-0 flex-1 flex-col',
+          allowHorizontalOverflow ? 'overflow-y-hidden' : 'min-w-0 overflow-hidden',
+        )}
+      >
+        <ScheduleEmptyState
+          withIllustration
+          days={visibleDays}
+          onScheduleClick={onAddLessonClick != null ? () => onAddLessonClick(firstDay) : undefined}
+          className="h-full w-full"
+        />
+        {lessonInfoModal}
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -147,7 +173,7 @@ export const ScheduleKanban: FC<ScheduleKanbanProps> = ({
     >
       {/* Заголовки дней — без скролла */}
       <div
-        className="grid shrink-0 gap-x-7 pr-3"
+        className="grid shrink-0 gap-x-7"
         style={{
           gridTemplateColumns,
         }}
@@ -200,12 +226,12 @@ export const ScheduleKanban: FC<ScheduleKanbanProps> = ({
       <div
         ref={scrollAreaRef}
         className={cn(
-          'flex min-h-0 flex-1 [scrollbar-gutter:stable] flex-col overflow-y-auto pr-3',
+          'flex min-h-0 flex-1 flex-col overflow-y-auto',
           allowHorizontalOverflow ? 'overflow-x-visible' : 'overflow-x-hidden',
         )}
       >
         <div className="box-border flex min-h-full min-w-0 flex-1 flex-col">
-          <div className="grid flex-1 items-stretch gap-x-7 pb-4" style={{ gridTemplateColumns }}>
+          <div className="grid flex-1 items-stretch gap-x-7" style={{ gridTemplateColumns }}>
             {eventsLoading
               ? visibleDays.map((day, colIndex) => {
                   const skeletonCount = getLessonCardSkeletonCountForDay(day);
@@ -231,17 +257,27 @@ export const ScheduleKanban: FC<ScheduleKanbanProps> = ({
                         className="flex min-h-0 min-w-0 flex-col gap-4 self-stretch"
                         style={{ gridColumn: seg.index + 1 }}
                       >
-                        {events.map((event) => (
-                          <LessonCard
-                            key={event.id}
-                            event={event}
-                            isPast={isPastDay(day, today)}
-                            isToday={isCurrentDay(day, todayStart)}
-                            isNearestLesson={event.id === nearestEventId}
-                            hideClassroomAndSubject={hideLessonCardClassroomAndSubject}
-                            onClick={() => openLessonInfo(event)}
-                          />
-                        ))}
+                        {interleaveWithFreeTimeGaps(events, (event) => ({
+                          start: event.start,
+                          end: event.end,
+                        })).map((entry, entryIndex) =>
+                          entry.kind === 'gap' || entry.kind === 'overlap' ? (
+                            <ScheduleFeedNote
+                              key={`${entry.kind}-${entry.start.getTime()}-${entry.end.getTime()}-${entryIndex}`}
+                              entry={entry}
+                            />
+                          ) : (
+                            <LessonCard
+                              key={entry.item.id}
+                              event={entry.item}
+                              isPast={isPastDay(day, today)}
+                              isToday={isCurrentDay(day, todayStart)}
+                              isNearestLesson={entry.item.id === nearestEventId}
+                              hideClassroomAndSubject={hideLessonCardClassroomAndSubject}
+                              onClick={() => openLessonInfo(entry.item)}
+                            />
+                          ),
+                        )}
                       </div>
                     );
                   }

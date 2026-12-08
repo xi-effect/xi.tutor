@@ -1,12 +1,8 @@
-import { useMemo } from 'react';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { SwitcherAnimate } from '@xipkg/switcher-animate';
-import { cn, useMediaQuery } from '@xipkg/utils';
-import {
-  pageSwitcherIndicatorClass,
-  pageSwitcherTabClass,
-  pageSwitcherTrackClass,
-} from 'common.ui';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Button } from '@xipkg/button';
+import { GridVirtualizer } from '@xipkg/gridvirtualizer';
+import { useParams, useSearch } from '@tanstack/react-router';
+import { useMediaQuery } from '@xipkg/utils';
 import {
   useCurrentUser,
   useGetClassroom,
@@ -14,32 +10,52 @@ import {
   useGetClassroomMaterialsListStudent,
 } from 'common.services';
 import { MaterialsCard } from 'features.materials.card';
+import { MaterialsAdd } from 'features.materials.add';
+import { LibraryTagsUiProvider } from 'features.tags';
 import { useTranslation } from 'react-i18next';
+import { ClassroomMaterialsT, YDocContentKind } from 'common.types';
+import { isClassroomOnPause } from 'common.api';
+import {
+  FilesFilteredEmpty,
+  FilesTagsFilter,
+  useMaterialsDuplicate,
+  type FilesTagOptionT,
+} from 'pages.materials';
 import { EmptyDataState } from './components/EmptyDataState';
 import { ErrorState } from './components/ErrorState';
 import { LoadingState } from './components/LoadingState';
-import { galleryShadowHeaderInsetClass, galleryShadowPadClass } from '../galleryShadowClass';
-import { sectionTitleClass } from '../sectionTitleClass';
+import { ClassroomFiles } from './ClassroomFiles';
 
-type MaterialTypeTab = 'boards' | 'notes';
+type MaterialTypeTab = 'boards' | 'notes' | 'files';
 
-export const Materials = () => {
+type MaterialsProps = {
+  filesUploadOpen?: boolean;
+  onFilesUploadOpenChange?: (open: boolean) => void;
+};
+
+const isMaterialTypeTab = (tab: unknown): tab is MaterialTypeTab =>
+  tab === 'boards' || tab === 'notes' || tab === 'files';
+
+const isYDocMaterial = (
+  material: ClassroomMaterialsT,
+): material is ClassroomMaterialsT & { content_kind: YDocContentKind } =>
+  material.content_kind === 'note' || material.content_kind === 'board';
+
+const ClassroomMaterialsGallery = ({
+  filesUploadOpen,
+  onFilesUploadOpenChange,
+}: MaterialsProps) => {
   const { t } = useTranslation('classroom');
+  const { t: tMaterials } = useTranslation('materials');
   const { classroomId } = useParams({ from: '/(app)/_layout/classrooms/$classroomId/' });
   const search = useSearch({ from: '/(app)/_layout/classrooms/$classroomId/' });
-  const navigate = useNavigate();
   const isMobile = useMediaQuery('(max-width: 960px)');
+  const parentRef = useRef<HTMLDivElement>(null);
+  const [materialTags, setMaterialTags] = useState<FilesTagOptionT[]>([]);
+  const tagIds = materialTags.map((tag) => tag.id);
 
-  const activeTab: MaterialTypeTab = search.tab === 'notes' ? 'notes' : 'boards';
+  const activeTab: MaterialTypeTab = isMaterialTypeTab(search.tab) ? search.tab : 'boards';
   const contentType = activeTab === 'notes' ? 'note' : 'board';
-
-  const typeTabs = useMemo(
-    () => [
-      { id: 'boards', label: t('materials.boards') },
-      { id: 'notes', label: t('materials.notes') },
-    ],
-    [t],
-  );
 
   const {
     data: classroom,
@@ -47,90 +63,116 @@ export const Materials = () => {
     isError: isClassroomError,
   } = useGetClassroom(Number(classroomId));
 
-  const { data: user } = useCurrentUser();
+  const { openModal } = useMaterialsDuplicate();
+  const { data: user, isLoading: isUserLoading } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
+  const isPaused = isClassroomOnPause(classroom?.status);
+  const roleReady = !isUserLoading && user != null;
+  const documentsEnabled = Boolean(classroomId) && roleReady && activeTab !== 'files';
 
-  const getList = isTutor ? useGetClassroomMaterialsList : useGetClassroomMaterialsListStudent;
+  const tutorList = useGetClassroomMaterialsList({
+    classroomId: classroomId || '',
+    content_kind: contentType,
+    tag_ids: tagIds,
+    disabled: !documentsEnabled || !isTutor,
+  });
+  const studentList = useGetClassroomMaterialsListStudent({
+    classroomId: classroomId || '',
+    content_kind: contentType,
+    tag_ids: tagIds,
+    disabled: !documentsEnabled || isTutor,
+  });
 
   const {
     data: materials,
     isLoading: isMaterialsLoading,
     isError: isMaterialsError,
-  } = getList({
-    classroomId: classroomId || '',
-    content_type: contentType,
-    disabled: !classroomId,
-  });
+  } = isTutor ? tutorList : studentList;
 
-  const handleTypeChange = (tabId: string) => {
-    if (tabId !== 'boards' && tabId !== 'notes') return;
-    navigate({
-      to: '/classrooms/$classroomId',
-      params: { classroomId },
-      search: (prev) => ({
-        ...prev,
-        tab: tabId,
-      }),
-    });
-  };
+  const ydocMaterials = useMemo(() => materials?.filter(isYDocMaterial) ?? [], [materials]);
+
+  const toolbar: ReactNode = (
+    <div className="flex min-w-0 flex-1 flex-row flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <FilesTagsFilter value={materialTags} onChange={setMaterialTags} />
+        {materialTags.length > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-s-base text-text-link hover:text-text-link h-auto px-2 py-1 font-medium"
+            onClick={() => setMaterialTags([])}
+          >
+            {tMaterials('files.resetAll')}
+          </Button>
+        ) : null}
+      </div>
+      {isTutor && !isMobile && !isPaused ? (
+        <div className="ml-auto shrink-0">
+          <MaterialsAdd kind={activeTab === 'notes' ? 'note' : 'board'} />
+        </div>
+      ) : null}
+    </div>
+  );
+
+  if (activeTab === 'files') {
+    return (
+      <ClassroomFiles
+        classroomId={classroomId}
+        uploadOpen={filesUploadOpen}
+        onUploadOpenChange={onFilesUploadOpenChange}
+      />
+    );
+  }
+
+  const emptyTitle =
+    activeTab === 'boards'
+      ? t(isTutor ? 'materials.noBoards' : 'materials.noBoardsStudent')
+      : t(isTutor ? 'materials.noNotes' : 'materials.noNotesStudent');
+  const emptyDescription =
+    activeTab === 'boards'
+      ? t(isTutor ? 'materials.noBoardsDescription' : 'materials.noBoardsStudentDescription')
+      : t(isTutor ? 'materials.noNotesDescription' : 'materials.noNotesStudentDescription');
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 pt-2">
-      <div className="shrink-0 pr-5 sm:pr-8 md:pr-10">
-        <div
-          className={cn(
-            'flex min-w-0 flex-row flex-wrap items-center gap-3 sm:gap-4',
-            galleryShadowHeaderInsetClass,
-          )}
-        >
-          <h2 className={sectionTitleClass}>{t('tabs.materials')}</h2>
-          <SwitcherAnimate
-            tabs={typeTabs}
-            activeTab={activeTab}
-            onChange={handleTypeChange}
-            className={cn(pageSwitcherTrackClass, 'w-auto')}
-            tabClassName={pageSwitcherTabClass}
-            indicatorClassName={pageSwitcherIndicatorClass}
-          />
-        </div>
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="shrink-0">
+        <div className="flex min-w-0 flex-row flex-wrap items-center gap-3 sm:gap-4">{toolbar}</div>
       </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="pr-5 pb-5 sm:pr-8 sm:pb-8 md:pr-10">
-          <div className={galleryShadowPadClass}>
-            {isClassroomError || isMaterialsError || (!isClassroomLoading && !classroom) ? (
-              <ErrorState />
-            ) : isClassroomLoading || isMaterialsLoading ? (
-              <LoadingState />
-            ) : !materials?.length ? (
-              <EmptyDataState
-                title={activeTab === 'boards' ? t('materials.noBoards') : t('materials.noNotes')}
-                description={
-                  activeTab === 'boards'
-                    ? t('materials.noBoardsDescription')
-                    : t('materials.noNotesDescription')
-                }
+      <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-0">
+        {isClassroomError || isMaterialsError || (!isClassroomLoading && !classroom) ? (
+          <ErrorState />
+        ) : isClassroomLoading || isMaterialsLoading || !roleReady ? (
+          <LoadingState />
+        ) : ydocMaterials.length === 0 && materialTags.length > 0 ? (
+          <FilesFilteredEmpty onReset={() => setMaterialTags([])} />
+        ) : ydocMaterials.length === 0 ? (
+          <EmptyDataState title={emptyTitle} description={emptyDescription} />
+        ) : (
+          <GridVirtualizer
+            parentRef={parentRef}
+            items={ydocMaterials}
+            defaultRowHeight={176}
+            minItemWidth={300}
+            gap={20}
+            maxColumns={4}
+            isSingleColumn={isMobile}
+            renderItem={(material) => (
+              <MaterialsCard
+                {...material}
+                onDuplicate={openModal}
+                layout="gallery"
+                className="w-full"
               />
-            ) : (
-              <div
-                className={cn(
-                  'grid gap-5',
-                  isMobile ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fill,minmax(300px,1fr))]',
-                )}
-              >
-                {materials.map((material) => (
-                  <MaterialsCard
-                    key={material.id}
-                    {...material}
-                    layout="gallery"
-                    className="h-40 w-full"
-                  />
-                ))}
-              </div>
             )}
-          </div>
-        </div>
+          />
+        )}
       </div>
     </div>
   );
 };
+
+export const Materials = (props: MaterialsProps) => (
+  <LibraryTagsUiProvider>
+    <ClassroomMaterialsGallery {...props} />
+  </LibraryTagsUiProvider>
+);

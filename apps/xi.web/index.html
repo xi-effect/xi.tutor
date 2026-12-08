@@ -10,9 +10,38 @@
         window.__beforeInstallPrompt = e;
       });
     </script>
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f7f8fa;
+      }
+      html[data-theme='dark'] #boot-splash {
+        background: #111318;
+      }
+      #boot-splash span {
+        box-sizing: border-box;
+        width: 24px;
+        height: 24px;
+        border: 3px solid #5c5fd1;
+        border-top-color: transparent;
+        border-radius: 999px;
+        animation: boot-spin 0.7s linear infinite;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      #root:not(:empty) ~ #boot-splash {
+        display: none;
+      }
+    </style>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no"
@@ -35,10 +64,14 @@
           }
         } catch (e) {}
 
+        var isNative = !!(window.__SOVLIUM_NATIVE__ || window.__SOVLIUM_ELECTRON__);
+        var injected = document.documentElement.getAttribute('data-theme');
         var preference =
           chosen && (stored === 'light' || stored === 'dark')
             ? stored
-            : 'light';
+            : isNative && (injected === 'light' || injected === 'dark')
+              ? injected
+              : 'light';
 
         document.documentElement.setAttribute('data-theme', preference);
         document.documentElement.setAttribute('data-theme-preference', preference);
@@ -50,23 +83,159 @@
     <meta name="apple-mobile-web-app-title" content="sovlium" />
     <link rel="canonical" href="https://sovlium.com" />
     <title>sovlium</title>
-    <script defer src="https://umami.sovlium.ru/script.js" data-website-id="5ae7f92f-b9ff-4533-9346-2e621d354220"></script>
+    <script>
+      (function () {
+        var allowed = {
+          'app.sovlium.ru': true,
+          'sovlium.ru': true,
+          'www.sovlium.ru': true,
+        };
+        var host = location.hostname;
+        var campaignIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+        var campaignTtlMs = 30 * 24 * 60 * 60 * 1000;
+        var readCampaignId = function () {
+          try {
+            var fromUrl = new URLSearchParams(location.search).get('campaign_id');
+            if (fromUrl && campaignIdPattern.test(fromUrl)) {
+              localStorage.setItem('sovlium_campaign_id', fromUrl);
+              localStorage.setItem('sovlium_campaign_at', String(Date.now()));
+              return fromUrl;
+            }
+            var stored = localStorage.getItem('sovlium_campaign_id');
+            var at = Number(localStorage.getItem('sovlium_campaign_at') || 0);
+            if (!stored || !campaignIdPattern.test(stored) || Date.now() - at > campaignTtlMs) {
+              return '';
+            }
+            return stored;
+          } catch (e) {
+            return '';
+          }
+        };
+        window.sovliumUmamiBeforeSend = function (_type, payload) {
+          if (!allowed[host]) return false;
+          if (!payload || typeof payload !== 'object') return payload;
+          var campaignId = readCampaignId();
+          if (campaignId) {
+            payload.data = Object.assign({}, payload.data || {}, { campaign_id: campaignId });
+          }
+          return payload;
+        };
+        if (!allowed[host]) return;
+        var recorder = document.createElement('script');
+        recorder.defer = true;
+        recorder.src = 'https://umami.sovlium.ru/recorder.js';
+        recorder.setAttribute('data-website-id', '5ae7f92f-b9ff-4533-9346-2e621d354220');
+        document.head.appendChild(recorder);
+      })();
+    </script>
+    <script
+      defer
+      src="https://umami.sovlium.ru/script.js"
+      data-website-id="5ae7f92f-b9ff-4533-9346-2e621d354220"
+      data-domains="app.sovlium.ru,sovlium.ru,www.sovlium.ru"
+      data-exclude-search="true"
+      data-performance="true"
+      data-before-send="sovliumUmamiBeforeSend"
+    ></script>
   </head>
   <body class="overflow-hidden">
     <div id="root"></div>
+    <div id="boot-splash" aria-hidden="true"><span></span></div>
+    <script>
+      // Если entry-чанк 404 (протухший index.html после деплоя), JS приложения
+      // не стартует и installStaleChunkReload не успевает. Ключ совпадает с
+      // STALE_CHUNK_RELOAD_KEY в common.utils.
+      (function () {
+        var key = 'stale-chunk-reload-at';
+        var cooldownMs = 15000;
+        var reloadOnce = function () {
+          try {
+            var now = Date.now();
+            var last = Number(sessionStorage.getItem(key) || 0);
+            if (last > 0 && now - last < cooldownMs) return;
+            sessionStorage.setItem(key, String(now));
+          } catch (e) {
+            return;
+          }
+          window.location.reload();
+        };
+        // Не по детям #root: Toaster и провайдеры рендерятся сразу, а роут
+        // может ещё висеть на lazy-чанке. Флаг ставит router.tsx.
+        var appHasPainted = function () {
+          return document.documentElement.dataset.appReady === '1';
+        };
+        window.addEventListener(
+          'error',
+          function (event) {
+            var el = event.target;
+            if (!el || el.tagName !== 'SCRIPT' || el.type !== 'module' || !el.src) return;
+            reloadOnce();
+          },
+          true,
+        );
+        window.addEventListener('unhandledrejection', function (event) {
+          var reason = event.reason;
+          var message = (reason && (reason.message || String(reason))) || '';
+          if (
+            /dynamically imported module|module script failed|failed to load module script|unable to preload css/i.test(
+              message,
+            )
+          ) {
+            reloadOnce();
+          }
+        });
+        // Смена service worker посреди загрузки на iOS обрывает модули
+        // и оставляет пустой экран часто без error.
+        if (navigator.serviceWorker) {
+          navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (appHasPainted()) return;
+            reloadOnce();
+          });
+        }
+        var isNative = !!(window.__SOVLIUM_NATIVE__ || window.__SOVLIUM_ELECTRON__);
+        if (!isNative) {
+          // Отдельный ключ и одна попытка за сессию: общий cooldown 15с
+          // короче этого таймера, и страница перезагружалась бы бесконечно.
+          var watchdogKey = 'boot-watchdog-reload';
+          window.setTimeout(function () {
+            if (appHasPainted()) {
+              try {
+                sessionStorage.removeItem(watchdogKey);
+              } catch (e) {}
+              return;
+            }
+            try {
+              if (sessionStorage.getItem(watchdogKey) === '1') return;
+              sessionStorage.setItem(watchdogKey, '1');
+            } catch (e) {
+              return;
+            }
+            window.location.reload();
+          }, 25000);
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
-    <!-- Yandex.Metrika counter -->
+    <!-- Yandex.Metrika: browser only. Skip inside Electron / native shell
+         (__SOVLIUM_NATIVE__ injected by xi.electron). -->
     <script type="text/javascript">
-      (function(m,e,t,r,i,k,a){
-          m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
-          m[i].l=1*new Date();
-          for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
-          k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
-      })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=103653512', 'ym');
+      (function () {
+        var isNative =
+          !!(window.__SOVLIUM_NATIVE__ || window.__SOVLIUM_ELECTRON__);
+        if (isNative) {
+          window.ym = function () {};
+          return;
+        }
+        (function(m,e,t,r,i,k,a){
+            m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+            m[i].l=1*new Date();
+            for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+            k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+        })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=103653512', 'ym');
 
-      ym(103653512, 'init', {ssr:false, webvisor:false, clickmap:false, ecommerce:false, accurateTrackBounce:true, trackLinks:true});
+        ym(103653512, 'init', {ssr:false, webvisor:false, clickmap:false, ecommerce:false, accurateTrackBounce:true, trackLinks:true});
+      })();
     </script>
     <noscript><div><img src="https://mc.yandex.ru/watch/103653512" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
-    <!-- /Yandex.Metrika counter -->
   </body>
 </html>

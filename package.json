@@ -3,17 +3,25 @@
   "private": true,
   "scripts": {
     "install:ci": "pnpm install --ignore-scripts && pnpm run prepare",
-    "build": "turbo run build --no-daemon",
+    "build": "turbo run build",
     "build:debug": "pnpm --filter xi.web build:debug",
     "build:dev": "pnpm --filter xi.web build:dev",
     "dev": "pnpm --filter xi.web dev",
     "dev:all": "turbo run dev --concurrency 30",
     "preview": "pnpm --filter xi.web preview",
-    "lint": "turbo run lint",
+    "electron:dev": "pnpm --filter xi.electron dev",
+    "electron:build": "pnpm --filter xi.electron build",
+    "electron:build:macos": "pnpm --filter xi.electron build:macos",
+    "electron:build:macos:universal": "pnpm --filter xi.electron build:macos:universal",
+    "electron:build:windows": "pnpm --filter xi.electron build:windows",
+    "electron:publish:windows": "pnpm --filter xi.electron build:publish:windows",
+    "electron:publish:macos": "pnpm --filter xi.electron build:publish:macos",
+    "lint": "NODE_OPTIONS=\"${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=8192\" turbo run lint",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter xi.web test:e2e",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "format-check": "prettier --check \"**/*.{ts,tsx,md}\"",
+    "check": "pnpm run format && pnpm run lint && pnpm run test && pnpm run build",
     "prepare": "husky",
     "calls:deps:npm": "node packages/modules.calls/scripts/switch-calls-deps.mjs npm && pnpm install",
     "calls:deps:link": "node packages/modules.calls/scripts/switch-calls-deps.mjs link && pnpm install"
@@ -21,6 +29,8 @@
   "devDependencies": {
     "@commitlint/cli": "^19.5.0",
     "@commitlint/config-conventional": "^19.5.0",
+    "common.eslint": "workspace:*",
+    "common.typescript": "workspace:*",
     "husky": "^9.1.6",
     "prettier": "^3.4.2",
     "prettier-plugin-tailwindcss": "^0.6.11",
@@ -28,7 +38,7 @@
     "typescript": "5.7.3"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   },
   "packageManager": "pnpm@10.33.2",
   "workspaces": [
@@ -38,25 +48,28 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild",
-      "core-js"
+      "core-js",
+      "rolldown",
+      "electron"
     ],
     "overrides": {
-      "@tiptap/core": "3.30.1",
+      "brace-expansion@1>balanced-match": "1.0.2",
+      "@tiptap/core": "^3.30.1",
       "@tiptap/pm": "3.30.1",
       "@tiptap/react": "3.30.1",
       "@tiptap/starter-kit": "3.30.1",
       "@tiptap/extensions": "3.30.1",
-      "@xipkg/calls": "^0.1.24",
-      "@xipkg/calls-chat": "^0.1.24",
-      "@xipkg/calls-compactview": "^0.1.24",
-      "@xipkg/calls-config": "^0.1.24",
-      "@xipkg/calls-hooks": "^0.1.24",
-      "@xipkg/calls-providers": "^0.1.24",
-      "@xipkg/calls-risehand": "^0.1.24",
-      "@xipkg/calls-store": "^0.1.24",
-      "@xipkg/calls-types": "^0.1.24",
-      "@xipkg/calls-ui": "^0.1.24",
-      "@xipkg/calls-utils": "^0.1.24",
+      "@xipkg/calls": "^0.2.0",
+      "@xipkg/calls-chat": "^0.2.0",
+      "@xipkg/calls-compactview": "^0.2.0",
+      "@xipkg/calls-config": "^0.2.0",
+      "@xipkg/calls-hooks": "^0.2.0",
+      "@xipkg/calls-providers": "^0.2.0",
+      "@xipkg/calls-risehand": "^0.2.0",
+      "@xipkg/calls-store": "^0.2.0",
+      "@xipkg/calls-types": "^0.2.0",
+      "@xipkg/calls-ui": "^0.2.0",
+      "@xipkg/calls-utils": "^0.2.0",
       "@xipkg/label": "2.1.0"
     }
   }
