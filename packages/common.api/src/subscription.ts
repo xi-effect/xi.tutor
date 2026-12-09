@@ -22,6 +22,33 @@ export type CurrentSubscription = {
   } | null;
 };
 
+/** Последний автоматический платёж из GET `/users/current/v2/subscription/`. */
+export type AutomaticSubscriptionPayment = {
+  id: string;
+  created_at: string;
+  completed_at: string | null;
+  provider_payment_id: string | null;
+  amount_roubles: number | null;
+  subscription_days: number | null;
+  cancellation_reason: string | null;
+  kind: 'automatic_subscription';
+};
+
+/**
+ * DTO GET `/users/current/v2/subscription/`.
+ * `subscription: null` — подписки не было, включая пробный период.
+ */
+export type CurrentSubscriptionDetails = {
+  plan: CurrentPlan;
+  subscription: {
+    ends_at: string;
+  } | null;
+  auto_renewal: {
+    renewal_period: RenewalPeriod;
+  } | null;
+  latest_automatic_payment: AutomaticSubscriptionPayment | null;
+};
+
 export type StorageUsage = {
   total_storage_bytes: number;
 };
@@ -139,6 +166,92 @@ export const parseCurrentSubscription = (data: unknown): CurrentSubscription => 
   };
 };
 
+const parseAutoRenewal = (
+  value: unknown,
+  error: string,
+): CurrentSubscriptionDetails['auto_renewal'] => {
+  if (value === null) return null;
+  if (!isRecord(value)) throw new Error(error);
+
+  const period = value.renewal_period;
+  if (period !== 'monthly' && period !== 'yearly') throw new Error(error);
+
+  return { renewal_period: period };
+};
+
+const parseAutomaticSubscriptionPayment = (value: unknown): AutomaticSubscriptionPayment | null => {
+  if (value === null) return null;
+  if (!isRecord(value) || typeof value.id !== 'string' || value.id.length === 0) {
+    throw new Error('Invalid CurrentSubscriptionDetails');
+  }
+
+  if (typeof value.created_at !== 'string' || value.created_at.length === 0) {
+    throw new Error('Invalid CurrentSubscriptionDetails');
+  }
+
+  if (value.kind !== undefined && value.kind !== 'automatic_subscription') {
+    throw new Error('Invalid CurrentSubscriptionDetails');
+  }
+
+  return {
+    id: value.id,
+    created_at: value.created_at,
+    completed_at: nullableString(value.completed_at),
+    provider_payment_id: nullableString(value.provider_payment_id),
+    amount_roubles: nullableNumber(value.amount_roubles),
+    subscription_days: nullableNumber(value.subscription_days),
+    cancellation_reason: nullableString(value.cancellation_reason),
+    kind: 'automatic_subscription',
+  };
+};
+
+export const parseCurrentSubscriptionDetails = (data: unknown): CurrentSubscriptionDetails => {
+  if (!isRecord(data) || !('subscription' in data) || !('auto_renewal' in data)) {
+    throw new Error('Invalid CurrentSubscriptionDetails');
+  }
+
+  if (!('latest_automatic_payment' in data)) {
+    throw new Error('Invalid CurrentSubscriptionDetails');
+  }
+
+  const plan = parseCurrentPlan(data.plan);
+  let subscription: CurrentSubscriptionDetails['subscription'] = null;
+
+  if (data.subscription !== null) {
+    if (
+      !isRecord(data.subscription) ||
+      typeof data.subscription.ends_at !== 'string' ||
+      data.subscription.ends_at.length === 0
+    ) {
+      throw new Error('Invalid CurrentSubscriptionDetails');
+    }
+
+    subscription = { ends_at: data.subscription.ends_at };
+  }
+
+  return {
+    plan,
+    subscription,
+    auto_renewal: parseAutoRenewal(data.auto_renewal, 'Invalid CurrentSubscriptionDetails'),
+    latest_automatic_payment: parseAutomaticSubscriptionPayment(data.latest_automatic_payment),
+  };
+};
+
+/** Старый объект подписки для экранов, которым не нужен последний автоплатёж. */
+export const currentSubscriptionFromDetails = (
+  details: CurrentSubscriptionDetails,
+): CurrentSubscription | null => {
+  if (!details.subscription) return null;
+
+  return {
+    subscription: {
+      plan_kind: 'pro',
+      ends_at: details.subscription.ends_at,
+    },
+    auto_renewal: details.auto_renewal,
+  };
+};
+
 export const parseStorageUsage = (data: unknown): StorageUsage => {
   if (!isRecord(data) || !isFiniteNumber(data.total_storage_bytes)) {
     throw new Error('Invalid StorageUsage');
@@ -171,6 +284,7 @@ export const parseSubscriptionPayment = (data: unknown): SubscriptionPayment => 
 enum SubscriptionQueryKey {
   CurrentPlan = 'currentPlan',
   CurrentSubscription = 'currentSubscription',
+  CurrentSubscriptionDetails = 'currentSubscriptionDetails',
   StorageUsage = 'storageUsage',
   CreatePayment = 'CreateSubscriptionPayment',
   GetPayment = 'GetSubscriptionPayment',
@@ -187,6 +301,11 @@ const subscriptionApiConfig = {
   [SubscriptionQueryKey.CurrentSubscription]: {
     getUrl: () =>
       `${env.VITE_SERVER_URL_BACKEND}/api/protected/subscription-service/users/current/subscription/`,
+    method: HttpMethod.GET,
+  },
+  [SubscriptionQueryKey.CurrentSubscriptionDetails]: {
+    getUrl: () =>
+      `${env.VITE_SERVER_URL_BACKEND}/api/protected/subscription-service/users/current/v2/subscription/`,
     method: HttpMethod.GET,
   },
   [SubscriptionQueryKey.StorageUsage]: {
@@ -220,6 +339,8 @@ const subscriptionQueryKeys = {
   currentPlan: (userId: number) => [SubscriptionQueryKey.CurrentPlan, userId] as const,
   currentSubscription: (userId: number) =>
     [SubscriptionQueryKey.CurrentSubscription, userId] as const,
+  currentSubscriptionDetails: (userId: number) =>
+    [SubscriptionQueryKey.CurrentSubscriptionDetails, userId] as const,
   storageUsage: (userId: number) => [SubscriptionQueryKey.StorageUsage, userId] as const,
 };
 

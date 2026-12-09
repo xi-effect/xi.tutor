@@ -29,7 +29,9 @@ export {
   formatRub,
 } from './src/format';
 export {
+  FAILED_AUTOMATIC_PAYMENT_NOTICE_WINDOW_MS,
   getRemainingSubscriptionDays,
+  isFailedAutomaticRenewalNoticeDue,
   isSubscriptionExpiryNoticeDue,
   isSubscriptionPeriodActive,
   SUBSCRIPTION_EXPIRY_NOTICE_WINDOW_MS,

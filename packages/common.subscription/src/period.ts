@@ -3,6 +3,9 @@ const MS_DAY = 24 * 60 * 60 * 1000;
 /** За сколько до конца оплаченных дней показываем предупреждение в меню. */
 export const SUBSCRIPTION_EXPIRY_NOTICE_WINDOW_MS = 72 * 60 * 60 * 1000;
 
+/** Неудачный автоплатёж показываем, только если попытка создана не раньше этого срока. */
+export const FAILED_AUTOMATIC_PAYMENT_NOTICE_WINDOW_MS = 2 * MS_DAY;
+
 const startOfLocalDay = (value: number): number => {
   const date = new Date(value);
   date.setHours(0, 0, 0, 0);
@@ -39,6 +42,36 @@ export const isSubscriptionExpiryNoticeDue = (
 
   const remaining = end - now;
   return remaining > 0 && remaining <= SUBSCRIPTION_EXPIRY_NOTICE_WINDOW_MS;
+};
+
+/**
+ * Красная плашка: до конца подписки не больше 72 часов, автопродление включено,
+ * а последний автоплатёж уже завершился отказом не более двух дней назад.
+ * Незавершённый платёж и более старый отказ не показываем.
+ */
+export const isFailedAutomaticRenewalNoticeDue = (
+  input: {
+    endsAt: string | null | undefined;
+    autoRenewalEnabled: boolean;
+    payment: {
+      createdAt: string;
+      completedAt: string | null;
+      cancellationReason: string | null;
+    } | null;
+  },
+  now = Date.now(),
+): boolean => {
+  if (!input.autoRenewalEnabled || !input.endsAt || !input.payment) return false;
+  if (!input.payment.cancellationReason || !input.payment.completedAt) return false;
+
+  const end = new Date(input.endsAt).getTime();
+  const createdAt = new Date(input.payment.createdAt).getTime();
+  if (!Number.isFinite(end) || !Number.isFinite(createdAt) || createdAt > now) return false;
+
+  const remaining = end - now;
+  if (!(remaining > 0 && remaining <= SUBSCRIPTION_EXPIRY_NOTICE_WINDOW_MS)) return false;
+
+  return now - createdAt <= FAILED_AUTOMATIC_PAYMENT_NOTICE_WINDOW_MS;
 };
 
 /** Подписка с прошедшим `ends_at` всё ещё приходит объектом, но период уже не действует. */

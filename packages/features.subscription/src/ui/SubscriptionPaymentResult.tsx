@@ -9,9 +9,11 @@ import {
   invalidateSubscriptionBilling,
   useCurrentUser,
   useMonetizationDevStore,
-  getCurrentSubscription,
+  currentSubscriptionFromDetails,
+  getCurrentSubscriptionDetails,
   subscriptionQueryKeys,
   type CurrentSubscription,
+  type CurrentSubscriptionDetails,
 } from 'common.services';
 import {
   isSubscriptionDebugEnabled,
@@ -148,9 +150,9 @@ export const SubscriptionPaymentResult = () => {
           });
           const previousEndsAt =
             typeof user.id === 'number'
-              ? (queryClient.getQueryData<CurrentSubscription | null>(
-                  subscriptionQueryKeys.currentSubscription(user.id),
-                )?.subscription.ends_at ?? null)
+              ? (queryClient.getQueryData<CurrentSubscriptionDetails>(
+                  subscriptionQueryKeys.currentSubscriptionDetails(user.id),
+                )?.subscription?.ends_at ?? null)
               : null;
           const waitForExtension = Boolean(
             previousEndsAt && isSubscriptionPeriodActive(previousEndsAt),
@@ -160,13 +162,14 @@ export const SubscriptionPaymentResult = () => {
 
           const attemptsLimit = waitForExtension ? 8 : ACTIVATION_CHECK_ATTEMPTS;
           for (let attempt = 0; attempt < attemptsLimit && !cancelled; attempt += 1) {
-            const subscription = await getCurrentSubscription();
+            const details = await getCurrentSubscriptionDetails();
             if (cancelled) return;
+            const subscription = currentSubscriptionFromDetails(details);
             if (subscription && subscriptionSettlesExpiryNotice(subscription, previousEndsAt)) {
               if (typeof user.id === 'number') {
                 queryClient.setQueryData(
-                  subscriptionQueryKeys.currentSubscription(user.id),
-                  subscription,
+                  subscriptionQueryKeys.currentSubscriptionDetails(user.id),
+                  details,
                 );
               }
               markSubscriptionPeriodExtendedLocally();

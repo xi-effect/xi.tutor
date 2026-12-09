@@ -9,7 +9,7 @@ import type { UnpaidInvoiceView, UnpaidRenewalMockScenario, UnpaidRenewalNotice 
  * - `none` — плашки нет; ссылка с mock id говорит, что неоплаченного счёта нет
  * - `already_paid` — плашки нет; ссылка с mock id открывает уже оплаченный счёт
  * - `unknown_payment` — плашки нет; любой payment_id считается неизвестным
- * - `null` — мок выключен, модалка запрашивает GET .../payments/{payment_id}/
+ * - `null` — мок выключен: плашку решает v2-подписка, модалка читает GET .../payments/{payment_id}/
  *
  * Пока сценарий задан, модалка не ходит в API. Чужой payment_id в сценариях
  * с известным счётом открывает состояние «счёт не найден».

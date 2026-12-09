@@ -1,6 +1,6 @@
 import {
-  parseCurrentPlan,
-  parseCurrentSubscription,
+  currentSubscriptionFromDetails,
+  parseCurrentSubscriptionDetails,
   parseStorageUsage,
   parseSubscriptionPayment,
   subscriptionApiConfig,
@@ -8,6 +8,7 @@ import {
   type CreateSubscriptionPaymentBody,
   type CurrentPlan,
   type CurrentSubscription,
+  type CurrentSubscriptionDetails,
   type StorageUsage,
   type SubscriptionPayment,
 } from 'common.api';
@@ -18,9 +19,9 @@ const jsonHeaders = {
   'Content-Type': 'application/json',
 };
 
-export async function getCurrentPlan(): Promise<CurrentPlan> {
+export async function getCurrentSubscriptionDetails(): Promise<CurrentSubscriptionDetails> {
   const axiosInst = await getAxiosInstance();
-  const { getUrl, method } = subscriptionApiConfig[SubscriptionQueryKey.CurrentPlan];
+  const { getUrl, method } = subscriptionApiConfig[SubscriptionQueryKey.CurrentSubscriptionDetails];
 
   const response = await axiosInst({
     method,
@@ -28,28 +29,17 @@ export async function getCurrentPlan(): Promise<CurrentPlan> {
     headers: jsonHeaders,
   });
 
-  return parseCurrentPlan(response.data);
+  return parseCurrentSubscriptionDetails(response.data);
+}
+
+export async function getCurrentPlan(): Promise<CurrentPlan> {
+  const details = await getCurrentSubscriptionDetails();
+  return details.plan;
 }
 
 export async function getCurrentSubscription(): Promise<CurrentSubscription | null> {
-  const axiosInst = await getAxiosInstance();
-  const { getUrl, method } = subscriptionApiConfig[SubscriptionQueryKey.CurrentSubscription];
-
-  try {
-    const response = await axiosInst({
-      method,
-      url: getUrl(),
-      headers: jsonHeaders,
-    });
-
-    return parseCurrentSubscription(response.data);
-  } catch (error) {
-    if (isAxiosError(error) && error.response?.status === 404) {
-      return null;
-    }
-
-    throw error;
-  }
+  const details = await getCurrentSubscriptionDetails();
+  return currentSubscriptionFromDetails(details);
 }
 
 export async function getTutorStorageUsage(): Promise<StorageUsage> {

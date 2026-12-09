@@ -4,6 +4,7 @@ import {
   UserQueryKey,
   type ClassroomCounts,
   type CurrentPlan,
+  type CurrentSubscriptionDetails,
   type StorageUsage,
 } from 'common.api';
 import { queryClient } from 'common.config';
@@ -35,7 +36,9 @@ const readHomeUserId = (): number | null => {
 const readRawCurrentPlan = (): CurrentPlan | undefined => {
   const userId = readHomeUserId();
   if (userId === null) return undefined;
-  return queryClient.getQueryData<CurrentPlan>(subscriptionQueryKeys.currentPlan(userId));
+  return queryClient.getQueryData<CurrentSubscriptionDetails>(
+    subscriptionQueryKeys.currentSubscriptionDetails(userId),
+  )?.plan;
 };
 
 const readRawStorageUsage = (): StorageUsage | undefined => {

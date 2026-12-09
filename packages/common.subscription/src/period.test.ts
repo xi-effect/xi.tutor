@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FAILED_AUTOMATIC_PAYMENT_NOTICE_WINDOW_MS,
+  isFailedAutomaticRenewalNoticeDue,
   isSubscriptionExpiryNoticeDue,
   isSubscriptionPeriodActive,
   SUBSCRIPTION_EXPIRY_NOTICE_WINDOW_MS,
@@ -48,5 +50,67 @@ describe('isSubscriptionExpiryNoticeDue', () => {
     expect(isSubscriptionExpiryNoticeDue(endsAt, true, now)).toBe(false);
     expect(isSubscriptionExpiryNoticeDue(null, false, now)).toBe(false);
     expect(isSubscriptionExpiryNoticeDue('not-a-date', false, now)).toBe(false);
+  });
+});
+
+describe('isFailedAutomaticRenewalNoticeDue', () => {
+  const endsAt = new Date(now + SUBSCRIPTION_EXPIRY_NOTICE_WINDOW_MS).toISOString();
+  const payment = {
+    createdAt: new Date(now - 60_000).toISOString(),
+    completedAt: new Date(now - 30_000).toISOString(),
+    cancellationReason: 'insufficient_funds',
+  };
+
+  it('показывает отказ автопродления в последние 72 часа, если попытка не старше двух дней', () => {
+    expect(
+      isFailedAutomaticRenewalNoticeDue({ endsAt, autoRenewalEnabled: true, payment }, now),
+    ).toBe(true);
+  });
+
+  it('не показывает отказ без автопродления, без завершённого платежа и вне окон', () => {
+    expect(
+      isFailedAutomaticRenewalNoticeDue({ endsAt, autoRenewalEnabled: false, payment }, now),
+    ).toBe(false);
+    expect(
+      isFailedAutomaticRenewalNoticeDue(
+        { endsAt, autoRenewalEnabled: true, payment: { ...payment, completedAt: null } },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      isFailedAutomaticRenewalNoticeDue({ endsAt, autoRenewalEnabled: true, payment: null }, now),
+    ).toBe(false);
+    expect(
+      isFailedAutomaticRenewalNoticeDue(
+        {
+          endsAt,
+          autoRenewalEnabled: true,
+          payment: {
+            ...payment,
+            createdAt: new Date(now - FAILED_AUTOMATIC_PAYMENT_NOTICE_WINDOW_MS - 1).toISOString(),
+          },
+        },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      isFailedAutomaticRenewalNoticeDue(
+        {
+          endsAt: new Date(now + SUBSCRIPTION_EXPIRY_NOTICE_WINDOW_MS + 1).toISOString(),
+          autoRenewalEnabled: true,
+          payment,
+        },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      isFailedAutomaticRenewalNoticeDue(
+        { endsAt: new Date(now - 1).toISOString(), autoRenewalEnabled: true, payment },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      isFailedAutomaticRenewalNoticeDue({ endsAt: null, autoRenewalEnabled: true, payment }, now),
+    ).toBe(false);
   });
 });
