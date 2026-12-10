@@ -1,5 +1,6 @@
 import { Button } from '@xipkg/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@xipkg/tooltip';
+import { cn } from '@xipkg/utils';
 import { usePaymentReceiverConfirmation } from 'common.services';
 import { useTranslation } from 'react-i18next';
 import { PaymentApproveButtonPropsT } from '../types';
@@ -13,6 +14,7 @@ export const PaymentApproveButton = ({
   id,
   classroomId,
   total,
+  disabled = false,
 }: PaymentApproveButtonPropsT) => {
   const { t } = useTranslation('paymentApprove');
   const { mutate: receiverConfirmationMutation, isPending } = usePaymentReceiverConfirmation({
@@ -24,19 +26,30 @@ export const PaymentApproveButton = ({
       <div className="flex flex-row items-center justify-between gap-4">
         <Tooltip delayDuration={1000}>
           <TooltipTrigger asChild>
-            <Button
-              variant="none"
-              size="s"
-              className="bg-background-page text-text-secondary hover:bg-background-subtle/80 flex-1 rounded-lg"
-              onClick={onApprovePayment}
-              data-umami-event="payment-approve-sender"
-              data-umami-event-role={isTutor ? 'tutor' : 'student'}
-            >
-              <PaymentApproveButtonContent type={type} />
-            </Button>
+            <span className={cn('inline-flex flex-1', disabled && 'cursor-not-allowed')}>
+              <Button
+                type="button"
+                variant="none"
+                size="s"
+                className={cn(
+                  'bg-background-page text-text-secondary hover:bg-background-subtle/80 flex-1 rounded-lg',
+                  disabled && 'hover:bg-background-page cursor-not-allowed opacity-50',
+                )}
+                onClick={onApprovePayment}
+                disabled={disabled}
+                data-umami-event="payment-approve-sender"
+                data-umami-event-role={isTutor ? 'tutor' : 'student'}
+              >
+                <PaymentApproveButtonContent type={type} />
+              </Button>
+            </span>
           </TooltipTrigger>
           <TooltipContent side="right" align="center" className="z-99999!">
-            {isTutor ? t('tooltips.tutorSender') : t('tooltips.studentSender')}
+            {disabled
+              ? t('tooltips.inactiveClassroom')
+              : isTutor
+                ? t('tooltips.tutorSender')
+                : t('tooltips.studentSender')}
           </TooltipContent>
         </Tooltip>
       </div>
@@ -47,25 +60,31 @@ export const PaymentApproveButton = ({
       <div className="flex flex-row items-center justify-between gap-4">
         <Tooltip delayDuration={1000}>
           <TooltipTrigger asChild>
-            <Button
-              variant="none"
-              size="s"
-              className="bg-status-info-background hover:bg-status-info-background/80 flex-1 rounded-lg"
-              onClick={() =>
-                receiverConfirmationMutation({
-                  invoiceId: id?.toString() ?? '',
-                  revenue: total,
-                })
-              }
-              loading={isPending}
-              disabled={isPending}
-              data-umami-event="payment-approve-receiver"
-            >
-              <PaymentApproveButtonContent type={type} />
-            </Button>
+            <span className={cn('inline-flex flex-1', disabled && 'cursor-not-allowed')}>
+              <Button
+                type="button"
+                variant="none"
+                size="s"
+                className={cn(
+                  'bg-status-info-background hover:bg-status-info-background/80 flex-1 rounded-lg',
+                  disabled && 'hover:bg-status-info-background cursor-not-allowed opacity-50',
+                )}
+                onClick={() =>
+                  receiverConfirmationMutation({
+                    invoiceId: id?.toString() ?? '',
+                    revenue: total,
+                  })
+                }
+                loading={isPending}
+                disabled={disabled || isPending}
+                data-umami-event="payment-approve-receiver"
+              >
+                <PaymentApproveButtonContent type={type} />
+              </Button>
+            </span>
           </TooltipTrigger>
           <TooltipContent side="right" align="center" className="z-99999!">
-            {t('tooltips.receiver')}
+            {disabled ? t('tooltips.inactiveClassroom') : t('tooltips.receiver')}
           </TooltipContent>
         </Tooltip>
       </div>
