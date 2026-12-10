@@ -4,6 +4,7 @@ export { usePaymentUnilateralConfirmation } from './usePaymentUnilateralConfirma
 export { usePaymentReceiverConfirmation } from './usePaymentReceiverConfirmation';
 export { usePaymentSenderConfirmation } from './usePaymentSenderConfirmation';
 export { useGetRecipientInvoiceByTutor } from './useGetRecipientInvoiceByTutor';
+export { useGetTutorRecipientInvoiceStatistics } from './useGetTutorRecipientInvoiceStatistics';
 export { useGetRecipientInvoiceByStudent } from './useGetRecipientInvoiceByStudent';
 export { useGetStudentPaymentsList } from './useGetStudentPaymentsList';
 export { useGetTutorPaymentsList } from './useGetTutorPaymentsList';

@@ -5,6 +5,7 @@ import { useScreenSize } from 'common.utils';
 import { createPaymentColumns, useInfiniteQuery } from 'features.table';
 import { UserRoleT } from '../../../common.api/src/types';
 import { TemplatesGrid } from './Templates';
+import { AnalyticsTab } from './Analytics';
 import { useCurrentUser } from 'common.services';
 import { PaymentApprovalFunctionT, RolePaymentT } from 'common.types';
 import { PaymentsFilters } from './filters/PaymentsFilters';
@@ -57,7 +58,11 @@ export const TabsComponent = React.memo(
     useEffect(() => {
       const prevIsTutor = prevIsTutorRef.current;
       const currentIsTutor = isTutor;
-      if (prevIsTutor && !currentIsTutor && activeTab === 'templates') {
+      if (
+        prevIsTutor &&
+        !currentIsTutor &&
+        (activeTab === 'templates' || activeTab === 'analytics')
+      ) {
         onTabChange('invoices');
       }
 
@@ -72,7 +77,7 @@ export const TabsComponent = React.memo(
 
     return (
       <Tabs.Root
-        className="flex h-full min-h-0 flex-col"
+        className="flex h-full min-h-0 w-full flex-col"
         value={activeTab}
         onValueChange={onTabChange}
       >
@@ -94,6 +99,15 @@ export const TabsComponent = React.memo(
             onResetFilters={() => setFilters(emptyPaymentsFilters())}
           />
         </Tabs.Content>
+
+        {isTutor && (
+          <Tabs.Content
+            value="analytics"
+            className="flex min-h-0 w-full flex-1 flex-col outline-none data-[state=inactive]:hidden"
+          >
+            <AnalyticsTab onViewInvoice={onViewInvoice} />
+          </Tabs.Content>
+        )}
 
         {isTutor && (
           <Tabs.Content

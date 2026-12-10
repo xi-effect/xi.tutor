@@ -368,7 +368,10 @@ export const notificationConfigs: Record<string, NotificationConfig> = {
         ? `/payments?role=tutor&tab=invoices&recipient_invoice_id=${recipientInvoiceId}`
         : '/payments?role=tutor&tab=invoices';
     },
-    invalidationKeys: [PaymentsQueryKey.TutorPayments],
+    invalidationKeys: [
+      PaymentsQueryKey.TutorPayments,
+      PaymentsQueryKey.TutorRecipientInvoiceStatistics,
+    ],
   },
 
   individual_invitation_accepted_v1: {
