@@ -37,6 +37,7 @@ let revision = 0;
 let saveStatus: SaveStatus = 'idle';
 let installed = 0;
 let capture: ((event: Event, chord: Chord) => void) | null = null;
+let commandWasDown = false;
 const consumedButtons = new Set<number>();
 
 function handlerKey(actionId: string, instanceId: string): string {
@@ -233,6 +234,7 @@ function releaseHolds(): void {
     );
   }
   pressedKeys.clear();
+  commandWasDown = false;
   pressedButtons.clear();
 }
 
@@ -342,8 +344,24 @@ function eventInNavigationSandbox(event: Event): boolean {
   return target instanceof Element && target.closest('[data-board-navigation-sandbox]') !== null;
 }
 
+/** macOS can suppress letter keyup events while Command is held. */
+function reconcileCommandKeys(event: KeyboardEvent): void {
+  if (detectPlatform() !== 'macos') return;
+  if (
+    commandWasDown &&
+    (!event.metaKey || (event.type === 'keydown' && !event.repeat && !isModifierCode(event.code)))
+  ) {
+    // Each fresh Command keystroke starts a new chord: releases of earlier
+    // letters cannot be observed reliably. Plain multi-key chords are unchanged.
+    pressedKeys.clear();
+    endReleasedHolds(currentChord(event));
+  }
+  commandWasDown = event.metaKey;
+}
+
 function onKeyDown(event: KeyboardEvent): void {
   if (eventInNavigationSandbox(event)) return;
+  reconcileCommandKeys(event);
   if (!isModifierCode(event.code)) pressedKeys.add(event.code);
   const chord = currentChord(event);
   if (capture) {
@@ -356,6 +374,7 @@ function onKeyDown(event: KeyboardEvent): void {
 
 function onKeyUp(event: KeyboardEvent): void {
   if (eventInNavigationSandbox(event)) return;
+  reconcileCommandKeys(event);
   pressedKeys.delete(event.code);
   const chord = currentChord(event);
   if (capture) {
@@ -491,6 +510,7 @@ export function resetShortcutRuntime(): void {
   contexts.clear();
   handlers.clear();
   pressedKeys.clear();
+  commandWasDown = false;
   pressedButtons.clear();
   systemOwned.clear();
   holds.splice(0, holds.length);
