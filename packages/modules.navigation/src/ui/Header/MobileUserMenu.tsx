@@ -4,12 +4,12 @@ import { Drawer, DrawerTrigger } from '@xipkg/drawer';
 import { UserProfile } from '@xipkg/userprofile';
 import { useTranslation } from 'react-i18next';
 
-import { DRAWER_CONTENT_ABOVE_BAR_CLASS } from '../constants';
+import { DESKTOP_DOWNLOAD_URL, DRAWER_CONTENT_ABOVE_BAR_CLASS } from '../constants';
 import { NavigationDrawerContent } from '../NavigationDrawerContent';
 import { UserPlanBadge } from './UserPlanBadge';
 import { Close, Download, Exit, Settings } from '@xipkg/icons';
-import { toast } from 'sonner';
-import { useCurrentUser, usePWAInstall } from 'common.services';
+import { useCurrentUser } from 'common.services';
+import { isDesktopNative, openUrl } from 'common.platform';
 import { cn } from '@xipkg/utils';
 
 const menuRowClassName = cn(
@@ -38,7 +38,7 @@ export const MobileUserMenu = ({
 }: MobileUserMenuProps) => {
   const { t } = useTranslation('navigation');
   const { data: user } = useCurrentUser();
-  const { canInstall, promptInstall, isInstalled, installHintKey } = usePWAInstall();
+  const showInstallApp = !isDesktopNative();
 
   const displayName = user?.display_name?.trim() || '';
 
@@ -97,15 +97,14 @@ export const MobileUserMenu = ({
               <Settings className="fill-icon-primary size-6 shrink-0" />
               <span className="text-m-base text-text-primary font-medium">{profileText}</span>
             </button>
-            {!isInstalled && (
+            {showInstallApp && (
               <button
                 type="button"
                 onClick={() => {
                   setOpen(false);
-                  if (canInstall) void promptInstall();
-                  else toast.info(t(`installHints.${installHintKey}`));
+                  void openUrl(DESKTOP_DOWNLOAD_URL);
                 }}
-                data-umami-event="header-pwa-install"
+                data-umami-event="header-desktop-install"
                 data-umami-event-device="mobile"
                 className={menuRowClassName}
               >
