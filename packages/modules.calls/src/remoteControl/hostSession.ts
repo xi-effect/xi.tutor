@@ -63,8 +63,8 @@ export type HostSnapshot = {
 export interface HostSessionDeps {
   /** Reliable message to everyone, or only to `to`. */
   publish(message: RemoteControlMessage, to?: string[]): void;
-  /** Starts input injection or renews its lease; `false` when the shell refuses. */
-  activate(): Promise<boolean>;
+  /** An omitted argument starts injection. A boolean renews an existing lease and reports a confirmed hold; `false` when the shell refuses. */
+  activate(heldOnRenew?: boolean): Promise<boolean>;
   /** Stops input injection at once. */
   deactivate(): void;
   inject(input: RemoteInput): void;
@@ -97,11 +97,14 @@ export class RemoteControlHostSession {
   private clipboardRead = 0;
   /** The shell confirmed that input is being injected. */
   private injecting = false;
+  private starting = false;
   /** Bumped whenever injection is stopped, so a late answer of the shell is ignored. */
   private activation = 0;
   private connectDeadline = 0;
   private lastHeardAt = 0;
   private lastStateAt = 0;
+  private readonly buttons = new Set<string>();
+  private lastButtonAt = 0;
   private lastReliableSeq = 0;
   private lastLossySeq = 0;
   /** Smallest gap between the controller's clock and ours seen in this session. */
@@ -127,7 +130,14 @@ export class RemoteControlHostSession {
     const { available, controller, phase } = this.snapshot;
     if (!to) this.lastStateAt = this.deps.now();
     this.deps.publish(
-      { type: 'state', available, sid: this.sid, controller, paused: phase === 'paused' },
+      {
+        type: 'state',
+        available,
+        sid: this.sid,
+        controller,
+        paused: phase === 'paused',
+        ...(phase === 'connecting' || this.snapshot.quiet ? { connecting: true } : {}),
+      },
       to,
     );
   }
@@ -136,8 +146,10 @@ export class RemoteControlHostSession {
   private finish(reason: HostEndReason): Partial<HostSnapshot> {
     const { phase, controller } = this.snapshot;
     if (phase === 'idle' || !controller) return {};
+    this.buttons.clear();
     this.sid = null;
     this.injecting = false;
+    this.starting = false;
     this.activation += 1;
     this.clipboardRead += 1;
     this.clipboardWrite = Promise.resolve();
@@ -152,14 +164,18 @@ export class RemoteControlHostSession {
   }
 
   private startInjection(): void {
+    this.starting = true;
     const token = (this.activation += 1);
     const refused = () => {
       if (token === this.activation) this.end('system');
     };
     this.deps.activate().then((active) => {
       if (token !== this.activation) return;
-      if (active) this.injecting = true;
-      else refused();
+      this.starting = false;
+      if (!active) return refused();
+      this.injecting = true;
+      this.commit({ phase: 'active' });
+      this.announce();
     }, refused);
   }
 
@@ -168,9 +184,11 @@ export class RemoteControlHostSession {
     const refused = () => {
       if (token === this.activation) this.end('system');
     };
-    this.deps.activate().then((active) => {
-      if (!active) refused();
-    }, refused);
+    this.deps
+      .activate(this.buttons.size > 0 && this.deps.now() - this.lastButtonAt < CONTROLLER_QUIET_MS)
+      .then((active) => {
+        if (!active) refused();
+      }, refused);
   }
 
   /** The screen share started, stopped, or the shell changed its mind about the display. */
@@ -225,17 +243,20 @@ export class RemoteControlHostSession {
   }
 
   pause(): void {
-    if (this.snapshot.phase !== 'active') return;
+    if (this.snapshot.phase !== 'active' && !this.starting) return;
     this.injecting = false;
+    this.starting = false;
     this.activation += 1;
     this.deps.deactivate();
+    this.buttons.clear();
     this.commit({ phase: 'paused' });
     this.announce();
   }
 
   resume(): void {
     if (this.snapshot.phase !== 'paused') return;
-    this.commit({ phase: 'active' });
+    this.connectDeadline = this.deps.now() + CONNECT_TIMEOUT_MS;
+    this.commit({ phase: 'connecting' });
     this.startInjection();
     this.announce();
   }
@@ -287,20 +308,29 @@ export class RemoteControlHostSession {
         if (sender !== controller || message.sid !== this.sid) return;
         this.heard();
         if (message.type === 'input') this.apply(message);
+        else if (this.buttons.size && message.holding !== undefined) {
+          if (message.holding) this.lastButtonAt = this.deps.now();
+          else this.releaseInput();
+        }
         return;
       default:
       // `state` and `deny` are for viewers
     }
   }
 
+  private releaseInput(): void {
+    this.buttons.clear();
+    this.deps.releaseInput();
+  }
+
   private heard(): void {
     this.lastHeardAt = this.deps.now();
     const { phase, quiet } = this.snapshot;
-    if (phase === 'connecting') {
-      this.commit({ phase: 'active', quiet: false });
+    if (phase === 'connecting' && !this.starting) {
       this.startInjection();
     } else if (quiet) {
       this.commit({ quiet: false });
+      this.announce();
     }
   }
 
@@ -323,9 +353,15 @@ export class RemoteControlHostSession {
     if (this.minLag === null || lag < this.minLag) this.minLag = lag;
     if (lag - this.minLag > MAX_INPUT_LAG_MS) {
       // Not applied — but a late release must still lift what an earlier press holds.
-      if (!lossy) this.deps.releaseInput();
+      if (!lossy) this.releaseInput();
       return;
     }
+
+    if (message.input.type === 'button') {
+      this.lastButtonAt = this.deps.now();
+      if (message.input.down) this.buttons.add(message.input.button);
+      else this.buttons.delete(message.input.button);
+    } else if (this.buttons.size) this.lastButtonAt = this.deps.now();
 
     const action = clipboardAction(message.input);
     if (action === 'paste') {
@@ -373,7 +409,7 @@ export class RemoteControlHostSession {
 
   /** The connection of this computer is being re-established: nothing must stay pressed. */
   connectionInterrupted(): void {
-    if (this.snapshot.phase !== 'idle') this.deps.releaseInput();
+    if (this.snapshot.phase !== 'idle') this.releaseInput();
   }
 
   /** This computer is out of the call. */
@@ -383,7 +419,6 @@ export class RemoteControlHostSession {
 
   /** The shell stopped injection on its own. */
   nativeStopped(byShortcut: boolean): void {
-    if (this.snapshot.phase !== 'active') return;
     this.end(byShortcut ? 'shortcut' : 'system');
   }
 
@@ -400,9 +435,11 @@ export class RemoteControlHostSession {
         this.end('timeout');
       } else {
         if (silence >= CONTROLLER_QUIET_MS && !quiet) {
-          this.deps.releaseInput();
+          this.releaseInput();
           this.commit({ quiet: true });
         }
+        // Older controllers do not include held-button state in heartbeats.
+        if (this.buttons.size && now - this.lastButtonAt > 4000) this.releaseInput();
         if (phase === 'active' && this.injecting) this.renewInjection();
       }
     }

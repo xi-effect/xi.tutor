@@ -84,7 +84,8 @@ export interface RemoteControlActivation {
 }
 
 /** Why the shell itself stopped injecting input. */
-export type RemoteControlStopReason = 'shortcut' | 'expired' | 'display' | 'permission';
+export type RemoteControlStopReason =
+  'shortcut' | 'expired' | 'display' | 'permission' | 'input-error';
 
 export interface ConferenceState {
   active: boolean;
@@ -207,7 +208,7 @@ export interface SovliumDesktopAPI {
      * `true` starts injection or renews its lease: the shell stops on its own
      * unless this is repeated every few seconds. `false` stops at once.
      */
-    setActive(enabled: boolean): Promise<RemoteControlActivation>;
+    setActive(enabled: boolean, heldOnRenew?: boolean): Promise<RemoteControlActivation>;
     input(event: RemoteInput): void;
     /** Lifts held buttons and modifiers without ending control. */
     releaseAll(): void;

@@ -49,7 +49,7 @@ const ACCESSIBILITY_SETTINGS_URL =
 /** The renderer renews every second; a hung or crashed one loses control after this. */
 const LEASE_MS = 5000;
 const WATCH_INTERVAL_MS = 1000;
-/** A button held with no input behind it is a lost release, not a long press. */
+// Only fresh input or a confirmed hold extends this independent native watchdog.
 const HELD_IDLE_MS = 4000;
 const SETTLE_ATTEMPTS = 6;
 
@@ -266,6 +266,7 @@ function activation(current: Session): RemoteControlActivation {
 export function setRemoteControlActive(
   owner: WebContents,
   enabled: boolean,
+  heldOnRenew?: boolean,
 ): RemoteControlActivation {
   if (!enabled) {
     if (session?.owner === owner) stop(null);
@@ -273,9 +274,17 @@ export function setRemoteControlActive(
   }
   if (session) {
     if (session.owner !== owner) return INACTIVE;
-    session.leaseUntil = Date.now() + LEASE_MS;
+    const now = Date.now();
+    if (now > session.leaseUntil) {
+      stop('expired');
+      return INACTIVE;
+    }
+    if (heldOnRenew) session.lastInputAt = now;
+    session.leaseUntil = now + LEASE_MS;
     return activation(session);
   }
+  // A queued renewal cannot start a new lease after the emergency shortcut.
+  if (heldOnRenew !== undefined) return INACTIVE;
   const r = loadRobot();
   if (!r || !(isMac || isWindows) || !isTrusted()) return INACTIVE;
   const { rect } = resolveTarget();
@@ -294,6 +303,7 @@ export function injectRemoteInput(owner: WebContents, payload: unknown): void {
     current.injector.inject(input);
   } catch (error) {
     console.warn('[xi.electron] remote input failed', input.type, error);
+    stop('input-error');
   }
 }
 

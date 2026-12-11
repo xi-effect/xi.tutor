@@ -248,9 +248,13 @@ export function registerIpc(options: {
     return requestRemoteControlAccess();
   });
 
-  handle(IPC.remoteControlSetActive, async (event, enabled) => {
+  handle(IPC.remoteControlSetActive, async (event, enabled, heldOnRenew) => {
     if (!isCallSurface(event)) return { active: false, stopShortcut: null };
-    return setRemoteControlActive(event.sender, asBoolean(enabled));
+    return setRemoteControlActive(
+      event.sender,
+      asBoolean(enabled),
+      typeof heldOnRenew === 'boolean' ? heldOnRenew : undefined,
+    );
   });
 
   // Fire-and-forget: pointer moves arrive at display refresh rate.
@@ -337,8 +341,10 @@ export function registerIpc(options: {
 
   handle(IPC.clipboardReadHtml, async () => readClipboardHtml());
 
-  handle(IPC.powerSetDisplaySleepBlocked, async (_event, enabled) => {
-    setDisplaySleepBlocked(asBoolean(enabled));
+  handle(IPC.powerSetDisplaySleepBlocked, async (event, enabled) => {
+    const inCall = asBoolean(enabled);
+    event.sender.setBackgroundThrottling(!inCall);
+    setDisplaySleepBlocked(inCall);
   });
 
   handle(IPC.updaterGetState, async () => getUpdaterState());

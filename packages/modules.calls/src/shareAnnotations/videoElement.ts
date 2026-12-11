@@ -13,77 +13,106 @@ function documentsToSearch(): Document[] {
  * A track can be mounted more than once (thumbnail plus the main tile, or the
  * always-on-top call window); the largest visible picture is the one on screen.
  */
-function carriesTrack(video: HTMLVideoElement, mediaStreamTrackId: string): boolean {
-  const stream = video.srcObject;
-  return (
-    stream instanceof MediaStream &&
-    stream.getVideoTracks().some((track) => track.id === mediaStreamTrackId)
-  );
-}
-
-function findVideoElement(mediaStreamTrackId: string): HTMLVideoElement | null {
+export function findVideoElement(
+  mediaStreamTrackId: string,
+  roots: Document[] = documentsToSearch(),
+): HTMLVideoElement | null {
   let best: HTMLVideoElement | null = null;
-  let bestArea = -1;
-  for (const root of documentsToSearch()) {
+  let bestPriority = -1;
+  let bestArea = 0;
+  for (const root of roots) {
+    const fullscreen = root.fullscreenElement;
     for (const video of root.querySelectorAll('video')) {
-      if (!carriesTrack(video, mediaStreamTrackId)) continue;
-      const area = Math.max(0, video.clientWidth) * Math.max(0, video.clientHeight);
-      if (area > bestArea) {
+      const stream = video.srcObject;
+      if (!stream || !('getVideoTracks' in stream)) continue;
+      if (!stream.getVideoTracks().some((track) => track.id === mediaStreamTrackId)) continue;
+      if (video.closest('[inert]') || (fullscreen && !fullscreen.contains(video))) continue;
+      if (video.checkVisibility?.({ visibilityProperty: true }) === false) continue;
+      if (!video.videoWidth || !video.videoHeight) continue;
+      const bounds = video.getBoundingClientRect();
+      const area = bounds.width * bounds.height;
+      const priority = fullscreen || video.closest('.screen-share-stage') ? 1 : 0;
+      if (area > 0 && (priority > bestPriority || (priority === bestPriority && area > bestArea))) {
         best = video;
         bestArea = area;
+        bestPriority = priority;
       }
     }
   }
   return best;
 }
 
-export function useVideoElement(mediaStreamTrackId: string | undefined): HTMLVideoElement | null {
-  const [element, setElement] = useState<HTMLVideoElement | null>(null);
+export function videoLayerContainer(video: HTMLVideoElement): HTMLElement {
+  const doc = video.ownerDocument;
+  const fullscreen = doc.fullscreenElement;
+  const stage = video.closest<HTMLElement>('.screen-share-stage');
+  if (stage && (!fullscreen || fullscreen.contains(stage))) return stage;
+  if (fullscreen !== video && fullscreen?.contains(video)) return fullscreen as HTMLElement;
+  return doc.body;
+}
+
+type VideoTarget = { video: HTMLVideoElement; container: HTMLElement };
+
+export function useVideoTarget(mediaStreamTrackId: string | undefined): VideoTarget | null {
+  const [target, setTarget] = useState<VideoTarget | null>(null);
 
   useEffect(() => {
     if (!mediaStreamTrackId) {
-      setElement(null);
+      setTarget(null);
       return;
     }
     // The tile can remount on layout changes (grid <-> focus, pin, carousel),
     // so the element is re-resolved instead of being captured once.
     const resolve = () => {
-      setElement((current) => {
-        const next = findVideoElement(mediaStreamTrackId);
-        if (next) return next === current ? current : next;
-        // A layout switch unmounts the tile a moment before the new one mounts.
-        if (current && carriesTrack(current, mediaStreamTrackId)) return current;
-        return null;
+      const video = findVideoElement(mediaStreamTrackId);
+      const container = video && videoLayerContainer(video);
+      setTarget((previous) => {
+        if (!video || !container) return null;
+        return previous?.video === video && previous.container === container
+          ? previous
+          : { video, container };
       });
     };
-    const observed = new Set<Document>();
-    const observer = new MutationObserver(resolve);
-    const observe = (root: Document) => {
-      if (observed.has(root)) return;
-      observed.add(root);
-      observer.observe(root.documentElement, { childList: true, subtree: true });
-      root.addEventListener('fullscreenchange', resolve);
-      root.defaultView?.addEventListener('resize', resolve);
+    const observers = new Map<Document, MutationObserver>();
+    const forget = (root: Document) => {
+      observers.get(root)?.disconnect();
+      observers.delete(root);
+      root.removeEventListener('fullscreenchange', resolve);
+      root.defaultView?.removeEventListener('resize', resolve);
     };
     const scan = () => {
-      for (const root of documentsToSearch()) observe(root);
+      const roots = documentsToSearch();
+      for (const root of observers.keys()) if (!roots.includes(root)) forget(root);
+      for (const root of roots) {
+        if (observers.has(root)) continue;
+        const observer = new MutationObserver(resolve);
+        observers.set(root, observer);
+        observer.observe(root.documentElement, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['inert'],
+        });
+        root.addEventListener('fullscreenchange', resolve);
+        root.defaultView?.addEventListener('resize', resolve);
+      }
       resolve();
     };
     scan();
     window.addEventListener(CALL_OVERLAY_CHANGE_EVENT, scan);
     const interval = window.setInterval(scan, 500);
     return () => {
-      observer.disconnect();
-      for (const root of observed) {
-        root.removeEventListener('fullscreenchange', resolve);
-        root.defaultView?.removeEventListener('resize', resolve);
-      }
+      for (const root of observers.keys()) forget(root);
       window.removeEventListener(CALL_OVERLAY_CHANGE_EVENT, scan);
       window.clearInterval(interval);
     };
   }, [mediaStreamTrackId]);
 
-  return element;
+  return target;
+}
+
+export function useVideoElement(mediaStreamTrackId: string | undefined): HTMLVideoElement | null {
+  return useVideoTarget(mediaStreamTrackId)?.video ?? null;
 }
 
 function sameBox(a: ContainBox | null, b: ContainBox): boolean {

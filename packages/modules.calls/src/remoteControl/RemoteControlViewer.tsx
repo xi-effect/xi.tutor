@@ -24,7 +24,7 @@ import { readText, writeText, type RemoteInput, type RemoteMouseButton } from 'c
 import { registerShortcutContext } from 'modules.shortcuts';
 import { useCurrentUser } from 'common.services';
 import { trackDesktopRemoteControl } from '../desktopAnalytics';
-import { useVideoElement } from '../shareAnnotations/videoElement';
+import { useVideoTarget, videoLayerContainer } from '../shareAnnotations/videoElement';
 import {
   normalizePoint,
   parseObjectFit,
@@ -141,44 +141,23 @@ function useInputCapture(
     const doc = view.document;
     const origin = remoteOrigin();
     const encoder = new InputEncoder((input) => emitRef.current(input), origin);
-    let cachedVideo: HTMLVideoElement | null = null;
-    let cached: Placement | null = null;
-
-    const placementOf = (element: HTMLVideoElement): Placement | null => {
-      const next = measureVideo(element);
-      if (next) {
-        cachedVideo = element;
-        cached = next;
-        return next;
-      }
-      // A layout frame can report 0×0 before the new tile has a frame.
-      return cachedVideo === element ? cached : null;
-    };
-
     const pointOf = (event: MouseEvent, element: HTMLVideoElement) => {
-      const placement = placementOf(element);
+      const placement = measureVideo(element);
       if (!placement) return null;
       const point = normalizePoint(event.clientX, event.clientY, placement.content);
       return { x: compact(point.x), y: compact(point.y) };
     };
 
     const overVideo = (event: MouseEvent, element: HTMLVideoElement): boolean => {
-      if (!element.isConnected) return false;
-      const rect = element.getBoundingClientRect();
+      if (event.target !== element) return false;
+      const rect = measureVideo(element)?.visible;
       return (
+        !!rect &&
         event.clientX >= rect.left &&
-        event.clientX <= rect.left + rect.width &&
+        event.clientX < rect.left + rect.width &&
         event.clientY >= rect.top &&
-        event.clientY <= rect.top + rect.height
+        event.clientY < rect.top + rect.height
       );
-    };
-
-    // The banner sits in the overlay, over the picture. Its buttons must stay clickable.
-    const isBanner = (event: Event): boolean => {
-      const target = event.target;
-      const layer = surface.parentElement;
-      if (!layer || !(target instanceof Node)) return false;
-      return layer.contains(target) && !surface.contains(target);
     };
 
     const focusSink = () => {
@@ -188,9 +167,19 @@ function useInputCapture(
       sink.focus({ preventScroll: true });
     };
 
+    const focusFrame = view.requestAnimationFrame(() => {
+      if (
+        doc.hasFocus() &&
+        (doc.activeElement === doc.body ||
+          doc.activeElement === videoLayerContainer(videoRef.current))
+      ) {
+        focusSink();
+      }
+    });
+
     const onPointerDown = (event: PointerEvent) => {
       const element = videoRef.current;
-      if (!element || isBanner(event) || !overVideo(event, element)) return;
+      if (!element || !overVideo(event, element)) return;
       block(event);
       void clipboardRef.current.flush();
       focusSink();
@@ -202,7 +191,7 @@ function useInputCapture(
 
     const onPointerMove = (event: PointerEvent) => {
       const element = videoRef.current;
-      if (!element || isBanner(event)) return;
+      if (!element) return;
       const dragging = encoder.hasPressed();
       // Outside the picture a free cursor belongs to the conference (Вид, chat).
       // A held button keeps driving, clamped to the edge of the picture.
@@ -230,9 +219,7 @@ function useInputCapture(
       else encoder.releaseAll();
     };
 
-    const onPointerCancel = () => {
-      if (encoder.hasPressed()) encoder.releaseAll();
-    };
+    const onPointerCancel = () => encoder.releaseAll();
 
     const onLeaveWindow = (event: PointerEvent) => {
       if (event.relatedTarget === null) encoder.releaseAll();
@@ -244,7 +231,7 @@ function useInputCapture(
 
     const onWheel = (event: WheelEvent) => {
       const element = videoRef.current;
-      if (!element || isBanner(event) || !overVideo(event, element)) return;
+      if (!element || !overVideo(event, element)) return;
       block(event);
       const scale = wheelScale(event);
       // Shift has already turned the scroll sideways here; it must not do so again there.
@@ -261,15 +248,16 @@ function useInputCapture(
       return doc.fullscreenElement === element;
     };
 
+    let disposed = false;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!keysActive()) return;
       // Composed text and the keys of a virtual keyboard arrive through the field below.
       if (isComposingKey(event) || event.key === 'Unidentified') return;
-      // The banner is not on screen while the picture itself is fullscreen.
-      // Escape leaves that mode; the sharer still receives the key.
-      if (doc.fullscreenElement === videoRef.current && event.key === 'Escape') {
-        const input = keyboardEventToInput(event, origin);
-        if (input) encoder.key(input);
+      // Leave Escape to the fullscreen viewer.
+      if (
+        (doc.fullscreenElement || videoRef.current.closest('.screen-share-stage')) &&
+        event.key === 'Escape'
+      ) {
         return;
       }
       block(event);
@@ -281,8 +269,9 @@ function useInputCapture(
           .flush()
           .then(() => readText().catch(() => ''))
           .then(async (text) => {
+            if (disposed || !keysActive()) return;
             await clipboardRef.current.paste(text);
-            encoder.key(input);
+            if (!disposed && keysActive()) encoder.key(input);
           });
         return;
       }
@@ -312,7 +301,7 @@ function useInputCapture(
 
     const swallow = (event: MouseEvent) => {
       const element = videoRef.current;
-      if (!element || isBanner(event) || !overVideo(event, element)) return;
+      if (!element || !overVideo(event, element)) return;
       block(event);
     };
 
@@ -354,6 +343,7 @@ function useInputCapture(
     doc.addEventListener('visibilitychange', onVisibility);
 
     return () => {
+      disposed = true;
       view.removeEventListener('pointerdown', onPointerDown, capture);
       view.removeEventListener('pointermove', onPointerMove, capture);
       view.removeEventListener('pointerup', onPointerUp, capture);
@@ -380,39 +370,13 @@ function useInputCapture(
       view.removeEventListener('blur', onPointerCancel);
       doc.removeEventListener('visibilitychange', onVisibility);
       view.cancelAnimationFrame(frame);
+      view.cancelAnimationFrame(focusFrame);
       // Whatever is still held is lifted while the sharer still accepts input.
       encoder.releaseAll();
     };
     // The picture element is read through a ref: swapping it (Вид, fullscreen)
     // must not lift the buttons and drop the listeners.
   }, [surface, sink, view]);
-}
-
-/**
- * A node the layer can be mounted in: the fullscreen element when the picture
- * is inside one. The video element itself cannot host the layer — its children
- * are fallback content and are not painted — so that case stays on `body` and
- * input is read from the window instead.
- */
-function useLayerContainer(video: HTMLVideoElement): HTMLElement {
-  const doc = video.ownerDocument;
-  const [container, setContainer] = useState<HTMLElement>(doc.body);
-
-  useEffect(() => {
-    const sync = () => {
-      const fullscreen = doc.fullscreenElement;
-      const inside =
-        fullscreen instanceof (doc.defaultView ?? window).HTMLElement &&
-        fullscreen !== video &&
-        fullscreen.contains(video);
-      setContainer(inside ? fullscreen : doc.body);
-    };
-    sync();
-    doc.addEventListener('fullscreenchange', sync);
-    return () => doc.removeEventListener('fullscreenchange', sync);
-  }, [doc, video]);
-
-  return container;
 }
 
 /**
@@ -495,6 +459,7 @@ const pillIconButtonClass =
   'flex size-6 shrink-0 appearance-none items-center justify-center rounded-full hover:bg-white/15';
 
 type LayerProps = {
+  container: HTMLElement;
   video: HTMLVideoElement;
   view: ViewerHostView;
   sharerName: string;
@@ -512,6 +477,7 @@ type LayerProps = {
 };
 
 const ControlLayer = ({
+  container,
   video,
   view,
   sharerName,
@@ -525,7 +491,6 @@ const ControlLayer = ({
   emit,
   lossyBusy,
 }: LayerProps) => {
-  const container = useLayerContainer(video);
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
   const [sink, setSink] = useState<HTMLTextAreaElement | null>(null);
@@ -553,7 +518,7 @@ const ControlLayer = ({
     });
   }, [session, hostIdentity]);
 
-  const capturing = view.controlling && !view.paused;
+  const capturing = view.controlling && !view.paused && !view.connecting;
   // Asking for control is an offer, not a state: it stays out of the way of the lesson.
   const canAsk =
     !view.controlling && !view.notice && !view.controller && view.request !== 'pending';
@@ -579,7 +544,8 @@ const ControlLayer = ({
   let banner: ReactNode = null;
   if (view.controlling) {
     let label: string;
-    if (view.paused) label = student ? TEXT.viewerPausedByTutor : TEXT.viewerPaused;
+    if (view.connecting) label = TEXT.connectingTitle;
+    else if (view.paused) label = student ? TEXT.viewerPausedByTutor : TEXT.viewerPaused;
     else label = student ? TEXT.viewerControllingTutor : viewerControlling(sharerName);
     const moveLabel = bannerAtBottom ? TEXT.bannerUp : TEXT.bannerDown;
     banner = (
@@ -682,12 +648,19 @@ const ControlLayer = ({
   );
 };
 
-type SharerProps = Omit<LayerProps, 'video'> & { mediaStreamTrackId: string | undefined };
+type SharerProps = Omit<LayerProps, 'video' | 'container'> & {
+  mediaStreamTrackId: string | undefined;
+};
 
-const SharerControl = ({ mediaStreamTrackId, ...props }: SharerProps) => {
-  const video = useVideoElement(mediaStreamTrackId);
-  if (!video) return null;
-  return <ControlLayer video={video} {...props} />;
+export const SharerControl = ({ mediaStreamTrackId, ...props }: SharerProps) => {
+  const target = useVideoTarget(mediaStreamTrackId);
+  const { hostIdentity, session } = props;
+  useEffect(() => {
+    session.setPlayerAvailable(hostIdentity, Boolean(target));
+    return () => session.setPlayerAvailable(hostIdentity, false);
+  }, [session, hostIdentity, target]);
+  if (!target) return null;
+  return <ControlLayer {...target} {...props} />;
 };
 
 export const RemoteControlViewer = (): ReactElement => {
@@ -715,12 +688,18 @@ export const RemoteControlViewer = (): ReactElement => {
               destinationIdentities: [to],
             })
             .catch((err) => {
-              if (reliable) console.warn('[modules.calls] remote control message failed', err);
+              if (reliable) {
+                console.warn('[modules.calls] remote control message failed', err);
+                if (message.type === 'input' || message.type === 'clipboard') {
+                  session.transportFailed(to, message.sid);
+                }
+              }
             })
             .finally(() => {
               if (!reliable) lossyInFlight.current -= 1;
             });
         },
+        requirePlayer: true,
         now: () => performance.now(),
         localIdentity: () => localRef.current.identity,
       }),

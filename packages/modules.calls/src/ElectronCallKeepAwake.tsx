@@ -11,7 +11,8 @@ export function ElectronCallKeepAwake() {
     const keepAwake =
       connectionState === 'connecting' ||
       connectionState === 'connected' ||
-      connectionState === 'reconnecting';
+      connectionState === 'reconnecting' ||
+      connectionState === 'signalReconnecting';
 
     void setDisplaySleepBlocked(keepAwake);
     return () => {

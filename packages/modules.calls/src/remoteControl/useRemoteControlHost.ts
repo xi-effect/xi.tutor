@@ -120,8 +120,8 @@ export function useRemoteControlHostController(): RemoteControlHost {
               console.warn('[modules.calls] remote control message failed', err);
             });
         },
-        async activate() {
-          const result = await setRemoteControlActive(true);
+        async activate(heldOnRenew) {
+          const result = await setRemoteControlActive(true, heldOnRenew);
           if (result.active) setStopShortcut(result.stopShortcut);
           return result.active;
         },

@@ -24,12 +24,14 @@ export type ViewerHostView = {
   /** The local participant is in control; input is sent unless `paused`. */
   controlling: boolean;
   paused: boolean;
+  connecting?: boolean;
   request: 'pending' | 'denied' | null;
   notice: ViewerNotice | null;
 };
 
 export interface ViewerSessionDeps {
   publish(to: string, message: RemoteControlMessage, reliable: boolean): void | Promise<void>;
+  requirePlayer?: boolean;
   now(): number;
   localIdentity(): string;
 }
@@ -45,6 +47,7 @@ type HostEntry = {
   /** Session the local participant gave up; a state sent before that still names them. */
   releasedSid: string | null;
   seq: number;
+  buttons: Set<string>;
   startedAt: number;
   lastStateAt: number;
   lastPingAt: number;
@@ -64,6 +67,13 @@ const UNKNOWN: ViewerHostView = {
 export type ViewerSnapshot = Readonly<Record<string, ViewerHostView>>;
 
 export class RemoteControlViewerSession {
+  private readonly players = new Set<string>();
+
+  setPlayerAvailable(host: string, available: boolean): void {
+    if (available) this.players.add(host);
+    else this.players.delete(host);
+  }
+
   private readonly hosts = new Map<string, HostEntry>();
   private readonly clipboardListeners = new Set<(host: string, text: string) => void>();
   private readonly listeners = new Set<() => void>();
@@ -116,6 +126,7 @@ export class RemoteControlViewerSession {
         sid: null,
         releasedSid: null,
         seq: 0,
+        buttons: new Set(),
         startedAt: now,
         lastStateAt: now,
         lastPingAt: 0,
@@ -134,6 +145,7 @@ export class RemoteControlViewerSession {
     if (controlling && entry.sid !== message.sid) {
       entry.sid = message.sid;
       entry.seq = 0;
+      entry.buttons.clear();
       entry.startedAt = now;
     }
     if (!named) entry.sid = null;
@@ -153,9 +165,12 @@ export class RemoteControlViewerSession {
       controller: controlling || !named ? message.controller : null,
       controlling,
       paused: controlling && message.paused,
+      connecting: controlling && message.connecting === true,
       request,
       notice,
     };
+
+    if (!controlling || message.paused || message.connecting) entry.buttons.clear();
 
     // The sharer injects nothing until the controller answers the grant.
     // A new session id is a new grant, even if the previous one was never closed
@@ -167,9 +182,13 @@ export class RemoteControlViewerSession {
   }
 
   private ping(host: string, entry: HostEntry): void {
-    if (!entry.sid) return;
+    if (!entry.sid || (this.deps.requirePlayer && !this.players.has(host))) return;
     entry.lastPingAt = this.deps.now();
-    this.deps.publish(host, { type: 'ping', sid: entry.sid }, true);
+    this.deps.publish(
+      host,
+      { type: 'ping', sid: entry.sid, holding: entry.buttons.size > 0 },
+      true,
+    );
   }
 
   participantLeft(identity: string): void {
@@ -196,10 +215,30 @@ export class RemoteControlViewerSession {
     this.commit();
   }
 
+  transportFailed(host: string, sid: string): void {
+    const entry = this.hosts.get(host);
+    if (!entry || entry.sid !== sid || !entry.view.controlling) return;
+    this.release(host);
+    entry.noticeAt = this.deps.now();
+    this.patch(entry, { notice: 'lost' });
+    this.commit();
+  }
+
   /** @returns `false` when the local participant is not allowed to send input right now. */
   sendInput(host: string, input: RemoteInput): boolean {
     const entry = this.hosts.get(host);
-    if (!entry || !entry.sid || !entry.view.controlling || entry.view.paused) return false;
+    if (
+      !entry ||
+      !entry.sid ||
+      !entry.view.controlling ||
+      entry.view.paused ||
+      entry.view.connecting
+    )
+      return false;
+    if (input.type === 'button') {
+      if (input.down) entry.buttons.add(input.button);
+      else entry.buttons.delete(input.button);
+    }
     entry.seq += 1;
     this.deps.publish(
       host,
@@ -230,7 +269,13 @@ export class RemoteControlViewerSession {
   /** The local participant may receive text copied on that computer. */
   acceptsClipboard(host: string, sid: string): boolean {
     const entry = this.hosts.get(host);
-    return Boolean(entry && entry.sid === sid && entry.view.controlling && !entry.view.paused);
+    return Boolean(
+      entry &&
+      entry.sid === sid &&
+      entry.view.controlling &&
+      !entry.view.paused &&
+      !entry.view.connecting,
+    );
   }
 
   /**
@@ -239,7 +284,8 @@ export class RemoteControlViewerSession {
    */
   sendClipboard(host: string, text: string): Promise<boolean> {
     const entry = this.hosts.get(host);
-    if (!entry?.sid || !entry.view.controlling || entry.view.paused) return Promise.resolve(false);
+    if (!entry?.sid || !entry.view.controlling || entry.view.paused || entry.view.connecting)
+      return Promise.resolve(false);
     return Promise.resolve(
       this.deps.publish(
         host,

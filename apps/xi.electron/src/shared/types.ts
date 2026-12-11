@@ -87,6 +87,7 @@ export interface RemoteControlActivation {
 export const REMOTE_CONTROL_STOP_REASONS = [
   'shortcut',
   'expired',
+  'input-error',
   'display',
   'permission',
 ] as const;
@@ -223,7 +224,7 @@ export interface SovliumDesktopAPI {
      * `true` starts injection or renews its lease: the shell stops on its own
      * unless this is repeated every few seconds. `false` stops at once.
      */
-    setActive(enabled: boolean): Promise<RemoteControlActivation>;
+    setActive(enabled: boolean, heldOnRenew?: boolean): Promise<RemoteControlActivation>;
     input(event: RemoteInput): void;
     /** Lifts held buttons and modifiers without ending control. */
     releaseAll(): void;

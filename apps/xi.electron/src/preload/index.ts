@@ -175,7 +175,8 @@ const api: SovliumDesktopAPI = {
   remoteControl: {
     status: () => ipcRenderer.invoke(IPC.remoteControlStatus),
     requestAccess: () => ipcRenderer.invoke(IPC.remoteControlRequestAccess),
-    setActive: (enabled) => ipcRenderer.invoke(IPC.remoteControlSetActive, enabled),
+    setActive: (enabled, heldOnRenew) =>
+      ipcRenderer.invoke(IPC.remoteControlSetActive, enabled, heldOnRenew),
     input: (event) => ipcRenderer.send(IPC.remoteControlInput, event),
     releaseAll: () => ipcRenderer.send(IPC.remoteControlReleaseAll),
     onStopped: (handler) =>
