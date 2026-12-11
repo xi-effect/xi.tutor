@@ -1,5 +1,10 @@
 ; Remember the user's shortcut before the old uninstaller runs.
+; Skip Var when building the uninstaller: customInit/customInstall are not
+; expanded there, and makensis treats unused Vars as errors (-WX).
+!ifndef BUILD_UNINSTALLER
 Var hadSovliumDesktopLink
+!endif
+
 !macro customInit
   ${if} ${isUpdated}
     !insertmacro setLinkVars
@@ -20,3 +25,4 @@ Var hadSovliumDesktopLink
     System::Call 'Shell32::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
   ${endIf}
 !macroend
+
