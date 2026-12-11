@@ -1,4 +1,6 @@
 import { app, BrowserWindow } from 'electron';
+import { handleMacInstallerLaunch } from './mac-install';
+import { isMacInstallSource } from './mac-install-policy';
 import { APP_ID } from '../shared/constants';
 import { ConferenceController } from './conference/controller';
 import {
@@ -20,6 +22,16 @@ export class SovliumDesktopApp {
   private readonly conference = new ConferenceController(() => this.mainWindow);
 
   async start(): Promise<void> {
+    if (
+      process.platform === 'darwin' &&
+      app.isPackaged &&
+      isMacInstallSource(process.execPath, app.getPath('downloads'))
+    ) {
+      await app.whenReady();
+      await handleMacInstallerLaunch();
+      return;
+    }
+
     const gotLock = app.requestSingleInstanceLock();
     if (!gotLock) {
       console.error(

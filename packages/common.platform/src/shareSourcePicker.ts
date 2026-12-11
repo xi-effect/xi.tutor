@@ -50,8 +50,8 @@ export function getLastShareSource(): ShareSource | null {
 }
 
 /**
- * `cancelled` — the user closed the picker. `unavailable` — macOS returned no
- * displays, which is the screen-recording denial. `ready` — capture may start.
+ * `cancelled` — the user closed the picker. `unavailable` — the source list failed
+ * or contained no displays. `ready` — capture may start.
  */
 export async function chooseShareSource(): Promise<ShareChoice> {
   const desktop = getSovliumDesktop();

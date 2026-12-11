@@ -162,7 +162,11 @@ export function useRemoteControlHostController(): RemoteControlHost {
     }
     let cancelled = false;
     let timer: number | undefined;
+    let checkingStatus = false;
     const refresh = () => {
+      if (checkingStatus) return;
+      checkingStatus = true;
+      window.clearTimeout(timer);
       const key = shareKeyRef.current;
       void getRemoteControlStatus()
         .then((status) => {
@@ -181,11 +185,14 @@ export function useRemoteControlHostController(): RemoteControlHost {
           console.warn('[modules.calls] remote control status failed', err);
         })
         .finally(() => {
+          checkingStatus = false;
           if (!cancelled) timer = window.setTimeout(refresh, STATUS_POLL_MS);
         });
     };
     refresh();
+    window.addEventListener('focus', refresh);
     return () => {
+      window.removeEventListener('focus', refresh);
       cancelled = true;
       window.clearTimeout(timer);
     };
@@ -277,12 +284,9 @@ export function useRemoteControlHostController(): RemoteControlHost {
   );
 
   const requestAccess = useCallback(() => {
-    const key = shareKeyRef.current;
-    void requestRemoteControlAccess()
-      .then((status) => setChecked({ status, shareKey: key }))
-      .catch((err) => {
-        console.warn('[modules.calls] remote control access request failed', err);
-      });
+    void requestRemoteControlAccess().catch((err) => {
+      console.warn('[modules.calls] remote control access request failed', err);
+    });
   }, []);
 
   return useMemo(

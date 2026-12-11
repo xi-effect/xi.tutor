@@ -1,14 +1,7 @@
 import type { UpdaterStatus } from '../shared/types.ts';
 import { updateDelivery } from './updater-feed.ts';
 
-/**
- * How a downloaded Windows package is installed.
- *
- * electron-updater 6.8 has no install-on-next-launch (`autoInstallEvent` exists
- * only in the 7.0 alpha). The supported path is a silent install when the user
- * quits. The OS session ending is excluded: Windows can kill the installer
- * mid-way, and the cached package stays for the next ordinary quit.
- */
+/** Windows downloads in the background. Only the restart button starts installation. */
 export interface UpdaterRuntimePlan {
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
@@ -22,7 +15,7 @@ export function updaterRuntimePlan(platform: NodeJS.Platform): UpdaterRuntimePla
   }
   return {
     autoDownload: true,
-    autoInstallOnAppQuit: true,
+    autoInstallOnAppQuit: false,
     immediateInstall: { isSilent: true, isForceRunAfter: true },
   };
 }
@@ -47,18 +40,6 @@ export function versionAnnouncement(
 ): 'keep' | 'download' | 'announce' {
   if (keepsPreparedUpdate(status)) return 'keep';
   return plan.autoDownload ? 'download' : 'announce';
-}
-
-/**
- * Quit-time install. A non-zero exit and the end of the OS session both skip it.
- * The library also refuses a non-zero exit; this is the same rule, testable here.
- */
-export function shouldInstallOnQuit(
-  plan: UpdaterRuntimePlan,
-  sessionEnding: boolean,
-  exitCode: number,
-): boolean {
-  return plan.autoInstallOnAppQuit && !sessionEnding && exitCode === 0;
 }
 
 export function installNow(

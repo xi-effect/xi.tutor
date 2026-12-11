@@ -71,8 +71,8 @@ export function DesktopAbout() {
             <Button
               type="button"
               variant="primary"
-              size="s"
-              className="h-auto w-fit appearance-none"
+              size="m"
+              className="w-fit shrink-0"
               disabled={pending}
               data-umami-event="desktop_app"
               data-umami-event-action={updateActionName(update)}

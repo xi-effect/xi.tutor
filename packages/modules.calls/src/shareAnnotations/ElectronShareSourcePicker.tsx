@@ -127,7 +127,7 @@ function PickerDialog({ request, onClose }: { request: Request; onClose(): void 
           {section('Окно', windows, 'управление компьютером недоступно')}
           {request.sources.length === 0 ? (
             <p className="text-text-secondary text-s-base">
-              Нет доступных источников. Проверьте разрешение «Запись экрана» в настройках macOS.
+              Нет доступных экранов или окон. Закройте выбор и попробуйте ещё раз.
             </p>
           ) : null}
         </div>

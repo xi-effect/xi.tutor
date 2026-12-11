@@ -52,6 +52,8 @@ test('control follows the stage and fullscreen player, releases on blur and leav
   await page.locator('#expand').click();
   const stage = page.locator('.screen-share-stage');
   await expect(stage.locator('textarea')).toHaveCount(1);
+  await expect(stage.locator('video')).toHaveCSS('outline-style', 'solid');
+  await expect(page.locator('main video')).not.toHaveAttribute('data-sovlium-control', 'active');
   await stage.locator('video').click({ position: { x: 150, y: 120 } });
   await page.keyboard.press('b');
   await expect.poll(text).toEqual(['a', 'b']);

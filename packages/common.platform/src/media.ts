@@ -424,8 +424,7 @@ export function installNativeMediaAdapters(): void {
         }
         const choice = await chooseShareSource();
         if (choice === 'unavailable') {
-          await requestScreenCapturePrompt();
-          throw new DOMException('Screen share was cancelled', 'NotAllowedError');
+          throw new DOMException('No screen capture sources are available', 'NotReadableError');
         }
         if (choice !== 'ready') {
           throw new DOMException('Screen share was cancelled', 'NotAllowedError');
@@ -436,13 +435,8 @@ export function installNativeMediaAdapters(): void {
             ...options,
             selfBrowserSurface: 'exclude',
           } as DisplayMediaStreamOptions);
-        } catch (firstError) {
-          try {
-            return await originalGetDisplayMedia!(options);
-          } catch (secondError) {
-            if (getNativeOs() === 'macos') await requestScreenCapturePrompt();
-            throw secondError ?? firstError;
-          }
+        } catch {
+          return originalGetDisplayMedia!(options);
         }
       }
 

@@ -4,11 +4,12 @@
  * screen capture does not, and without it the share button fails in silence.
  */
 
-import { useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@xipkg/button';
 import {
   isElectronShell,
+  queryMediaPermission,
   registerScreenCapturePrompt,
   requestMediaPermission,
 } from 'common.platform';
@@ -19,7 +20,7 @@ const secondaryButtonClass =
 
 const TITLE = 'Разрешите запись экрана';
 const TEXT =
-  'Чтобы показать экран, включите sovlium в разделе «Запись экрана» системных настроек. Если переключатель уже включён, удалите строку и добавьте приложение снова, затем полностью перезапустите sovlium.';
+  'Чтобы показать экран, включите sovlium в разделе «Запись экрана» системных настроек. Если переключатель уже включён, полностью завершите sovlium через ⌘Q и откройте его из папки «Программы». Если запрос повторится, добавьте эту копию приложения в список заново.';
 
 type Pending = {
   resolve(allowed: boolean): void;
@@ -28,40 +29,63 @@ type Pending = {
 export function ElectronScreenCapturePrompt(): ReactElement | null {
   const [pending, setPending] = useState<Pending | null>(null);
 
-  useEffect(() => {
-    if (!isElectronShell()) return;
-    return registerScreenCapturePrompt(
-      () =>
-        new Promise<boolean>((resolve) => {
-          setPending((current) => {
-            current?.resolve(false);
-            return { resolve };
-          });
-        }),
-    );
+  const current = useRef<Pending | null>(null);
+  const finish = useCallback((request: Pending, allowed: boolean) => {
+    if (current.current !== request) return;
+    current.current = null;
+    setPending(null);
+    request.resolve(allowed);
   }, []);
 
-  const close = () => {
-    setPending((current) => {
-      current?.resolve(false);
-      return null;
-    });
-  };
+  useEffect(() => {
+    if (!isElectronShell()) return;
+    const unregister = registerScreenCapturePrompt(
+      () =>
+        new Promise<boolean>((resolve) => {
+          current.current?.resolve(false);
+          current.current = { resolve };
+          setPending(current.current);
+        }),
+    );
+    return () => {
+      unregister();
+      current.current?.resolve(false);
+      current.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (!pending) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setPending((current) => {
-        current?.resolve(false);
-        return null;
-      });
+    let checking = false;
+    const check = async () => {
+      if (checking || document.hidden || current.current !== pending) return;
+      checking = true;
+      try {
+        if ((await queryMediaPermission('screen')) === 'granted') finish(pending, true);
+      } catch (error) {
+        console.warn('[modules.calls] screen permission check failed', error);
+      } finally {
+        checking = false;
+      }
     };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') finish(pending, false);
+    };
+    void check();
+    const timer = window.setInterval(check, 2000);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [pending]);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [pending, finish]);
 
   if (!pending) return null;
+  const close = () => finish(pending, false);
 
   return createPortal(
     <div

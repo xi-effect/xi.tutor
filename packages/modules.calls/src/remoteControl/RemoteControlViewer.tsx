@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import './controlFrame.css';
 import { useLocalParticipant, useRoomContext, useTracks } from '@livekit/components-react';
 import { RoomEvent, Track, type Participant } from 'livekit-client';
 import { ArrowBottom, ArrowUp, Hand } from '@xipkg/icons';
@@ -519,6 +520,14 @@ const ControlLayer = ({
   }, [session, hostIdentity]);
 
   const capturing = view.controlling && !view.paused && !view.connecting;
+  useEffect(() => {
+    if (!view.controlling || view.connecting) return;
+    video.dataset.sovliumControl = view.paused ? 'paused' : 'active';
+    return () => {
+      delete video.dataset.sovliumControl;
+    };
+  }, [video, view.controlling, view.connecting, view.paused]);
+
   // Asking for control is an offer, not a state: it stays out of the way of the lesson.
   const canAsk =
     !view.controlling && !view.notice && !view.controller && view.request !== 'pending';
@@ -618,7 +627,7 @@ const ControlLayer = ({
       {capturing ? (
         <div
           ref={setSurface}
-          className="ring-brand-80 absolute inset-0 cursor-default ring-2 ring-inset"
+          className="absolute inset-0 cursor-default"
           style={{ pointerEvents: 'none', touchAction: 'none', userSelect: 'none' }}
         >
           <textarea
@@ -632,9 +641,6 @@ const ControlLayer = ({
             className="pointer-events-none absolute top-0 left-0 h-px w-px resize-none overflow-hidden border-0 p-0 opacity-0 outline-none"
           />
         </div>
-      ) : null}
-      {view.controlling && view.paused ? (
-        <div className="absolute inset-0 bg-black/30 ring-2 ring-amber-400 ring-inset" />
       ) : null}
       <div
         className={`absolute left-1/2 flex max-w-[calc(100%-16px)] -translate-x-1/2 justify-center ${

@@ -44,9 +44,6 @@ function emptyState(): UpdaterState {
 
 let state: UpdaterState = emptyState();
 let updaterPromise: Promise<AppUpdater> | null = null;
-let updaterInstance: AppUpdater | null = null;
-/** Windows is ending the session. A silent installer started now can be killed halfway. */
-let sessionEnding = false;
 let checkTask: Promise<UpdaterState> | null = null;
 let checkFailureRecorded = false;
 let updateSchedule: { stop: () => void } | null = null;
@@ -141,7 +138,6 @@ async function createUpdater(): Promise<AppUpdater> {
       debug: (...args: unknown[]) => log.debug(...args),
     };
     applyUpdaterPlan(autoUpdater, updaterRuntimePlan(process.platform));
-    if (sessionEnding) autoUpdater.autoInstallOnAppQuit = false;
     autoUpdater.allowPrerelease = false;
     autoUpdater.allowDowngrade = false;
     // Same directory as app-update.yml. Runtime wins if the baked file is stale.
@@ -151,7 +147,6 @@ async function createUpdater(): Promise<AppUpdater> {
       channel: 'latest',
     });
     bindUpdater(autoUpdater);
-    updaterInstance = autoUpdater;
     return autoUpdater;
   } catch (error) {
     updaterPromise = null;
@@ -299,20 +294,13 @@ function bindUpdater(autoUpdater: AppUpdater): void {
  *
  * The feed is the generic directory `https://releases.sovlium.ru/desktop/`.
  * electron-updater reads `latest.yml` or `latest-mac.yml` from it.
- * On Windows a found update downloads on its own. Closing the app installs it
- * silently; «Перезапустить и обновить» installs it silently and relaunches.
+ * On Windows a found update downloads on its own. The restart button installs it and relaunches.
  * Unsigned macOS only announces the version. The download page stays manual.
  *
  * Call once after `app.whenReady()`. Dev builds do not schedule checks.
  */
-function holdInstallForSessionEnd(): void {
-  sessionEnding = true;
-  if (updaterInstance) updaterInstance.autoInstallOnAppQuit = false;
-}
-
 export function initUpdater(): void {
   if (!app.isPackaged || updateSchedule) return;
-  powerMonitor.on('shutdown', holdInstallForSessionEnd);
   updateSchedule = startUpdateScheduler({
     check: () => checkForUpdates({ source: 'automatic' }),
     getLastAttemptAt: () => updateCheckGate.lastAttemptAt(),
@@ -426,18 +414,8 @@ export async function installDownloadedUpdate(): Promise<boolean> {
   if (state.status !== 'downloaded' || !state.canInstall) return false;
   try {
     const updater = await loadUpdater();
-    // The explicit install owns the quit. The on-quit handler must not start a second one.
-    updater.autoInstallOnAppQuit = false;
-    const started = installNow(updater, plan);
-    if (!started) {
-      updater.autoInstallOnAppQuit = plan.autoInstallOnAppQuit && !sessionEnding;
-      return false;
-    }
-    return true;
+    return installNow(updater, plan);
   } catch (error) {
-    if (updaterInstance) {
-      updaterInstance.autoInstallOnAppQuit = plan.autoInstallOnAppQuit && !sessionEnding;
-    }
     await reportError(error, UPDATE_COPY.installFailed);
     return false;
   }
