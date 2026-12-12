@@ -4719,6 +4719,9 @@ importers:
       common.auth:
         specifier: workspace:*
         version: link:../common.auth
+      common.platform:
+        specifier: workspace:*
+        version: link:../common.platform
       common.services:
         specifier: workspace:*
         version: link:../common.services

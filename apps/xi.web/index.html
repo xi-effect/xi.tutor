@@ -146,6 +146,7 @@
       // не стартует и installStaleChunkReload не успевает. Ключ совпадает с
       // STALE_CHUNK_RELOAD_KEY в common.utils.
       (function () {
+        if (window.__SOVLIUM_ELECTRON__) return;
         var key = 'stale-chunk-reload-at';
         var cooldownMs = 15000;
         var reloadOnce = function () {

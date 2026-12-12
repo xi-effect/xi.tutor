@@ -1,0 +1,138 @@
+name: Publish desktop web
+on:
+  workflow_call:
+
+concurrency:
+  group: desktop-web-production
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      id: ${{ steps.plan.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        run: node apps/xi.electron/scripts/desktop-web-release.mjs plan
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.mode == 'auto'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter xi.web build:electron
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-web-renderer
+          path: apps/xi.web/build-electron/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  publish:
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment: xi-production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v8
+        if: needs.plan.outputs.mode == 'auto'
+        with:
+          name: desktop-web-renderer
+          path: apps/xi.web/build-electron/
+      - name: Export public verification key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: node apps/xi.electron/scripts/desktop-web-release.mjs public-key desktop-web.pem
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-web-verification-key
+          path: desktop-web.pem
+          overwrite: true
+      - name: Sign immutable build
+        if: needs.plan.outputs.mode == 'auto'
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          BUILD_ID: ${{ needs.plan.outputs.id }}
+        run: node apps/xi.electron/scripts/desktop-web-release.mjs sign inventory.json apps/xi.web/build-electron "$BUILD_ID" delivery/assets/desktop-web
+      - name: Upload version to secondary
+        if: needs.plan.outputs.mode == 'auto'
+        uses: burnett01/rsync-deployments@9.0.4
+        with:
+          switches: --recursive --checksum
+          path: delivery/
+          remote_path: ~/xieffect-core/static/xi.tutor/xi.web/main/secondary/
+          remote_host: ${{ secrets.SSH_HOST }}
+          remote_port: ${{ secrets.SSH_PORT }}
+          remote_user: ${{ secrets.SSH_USER }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
+          remote_key_pass: ${{ secrets.SSH_KEY_PASSWORD }}
+      - name: Upload version to primary
+        if: needs.plan.outputs.mode == 'auto'
+        uses: burnett01/rsync-deployments@9.0.4
+        with:
+          switches: --recursive --checksum
+          path: delivery/
+          remote_path: ~/xieffect-core/static/xi.tutor/xi.web/main/primary/
+          remote_host: ${{ secrets.SSH_HOST }}
+          remote_port: ${{ secrets.SSH_PORT }}
+          remote_user: ${{ secrets.SSH_USER }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
+          remote_key_pass: ${{ secrets.SSH_KEY_PASSWORD }}
+      - name: Verify the archived manifest and every public file
+        if: needs.plan.outputs.mode != 'paused'
+        env:
+          BUILD_ID: ${{ needs.plan.outputs.id }}
+        run: |
+          mkdir -p pointer/desktop-web
+          node apps/xi.electron/scripts/desktop-web-release.mjs verify-live pointer/desktop-web/latest.html desktop-web.pem "$BUILD_ID"
+      - name: Check that the release still matches main
+        id: promote
+        if: needs.plan.outputs.mode != 'paused'
+        run: |
+          git fetch --no-tags origin main
+          if git diff --quiet HEAD FETCH_HEAD -- apps/xi.web packages apps/xi.electron/scripts apps/xi.electron/src/web-update .github/workflows package.json pnpm-lock.yaml; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Promote signed pointer on secondary
+        if: steps.promote.outputs.current == 'true'
+        uses: burnett01/rsync-deployments@9.0.4
+        with:
+          switches: --recursive --checksum
+          path: pointer/
+          remote_path: ~/xieffect-core/static/xi.tutor/xi.web/main/secondary/
+          remote_host: ${{ secrets.SSH_HOST }}
+          remote_port: ${{ secrets.SSH_PORT }}
+          remote_user: ${{ secrets.SSH_USER }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
+          remote_key_pass: ${{ secrets.SSH_KEY_PASSWORD }}
+      - name: Promote signed pointer on primary
+        if: steps.promote.outputs.current == 'true'
+        uses: burnett01/rsync-deployments@9.0.4
+        with:
+          switches: --recursive --checksum
+          path: pointer/
+          remote_path: ~/xieffect-core/static/xi.tutor/xi.web/main/primary/
+          remote_host: ${{ secrets.SSH_HOST }}
+          remote_port: ${{ secrets.SSH_PORT }}
+          remote_user: ${{ secrets.SSH_USER }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
+          remote_key_pass: ${{ secrets.SSH_KEY_PASSWORD }}

@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { contextBridge, ipcRenderer } from 'electron';
 import { EVENTS, IPC } from '../shared/channels';
 import { DESKTOP_DOWNLOAD_PAGE_URL } from '../shared/constants';
@@ -14,6 +15,17 @@ import {
   type UpdaterState,
   type UpdaterStatus,
 } from '../shared/types';
+
+if (process.isMainFrame && location.origin === 'https://app.sovlium.ru') {
+  window.addEventListener('online', () => ipcRenderer.send('desktop-web:online'));
+  window.addEventListener('sovlium-web-ready', () => ipcRenderer.send('desktop-web:ready'), {
+    once: true,
+  });
+  contextBridge.exposeInMainWorld('__SOVLIUM_WEB_BUILD__', {
+    buildId: process.argv.find((arg) => arg.startsWith('--sovlium-web-build='))?.split('=')[1],
+    shellVersion: process.argv.find((arg) => arg.startsWith('--sovlium-version='))?.split('=')[1],
+  });
+}
 
 function nativeOs(): 'macos' | 'windows' | 'linux' | 'unknown' {
   if (process.platform === 'darwin') return 'macos';

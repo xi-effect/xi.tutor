@@ -202,7 +202,13 @@ export const initBugsink = () => {
     return;
   }
 
+  const desktop = (
+    window as Window & { __SOVLIUM_WEB_BUILD__?: { buildId: string; shellVersion: string } }
+  ).__SOVLIUM_WEB_BUILD__;
   Sentry.init({
+    initialScope: desktop
+      ? { tags: { web_build: desktop.buildId, desktop_version: desktop.shellVersion } }
+      : undefined,
     dsn,
     environment: env.DEV ? 'development' : 'production',
     integrations: [

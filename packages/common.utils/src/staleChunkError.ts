@@ -58,6 +58,7 @@ export const reloadOnceOnStaleChunk = (
   error?: unknown,
   options: ReloadOnceOnStaleChunkOptions = {},
 ): boolean => {
+  if (typeof window !== 'undefined' && '__SOVLIUM_ELECTRON__' in window) return false;
   if (reloadScheduled) {
     return true;
   }

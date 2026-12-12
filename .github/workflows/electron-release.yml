@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: electron-release-${{ github.ref }}
@@ -40,6 +41,32 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+
+      - name: Pin verification key from the production pipeline
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Only same-repository push runs of our main production workflow may supply the pin.
+          repo="$GITHUB_REPOSITORY"
+          gh api --paginate "repos/$repo/actions/artifacts?name=desktop-web-verification-key&per_page=100" \
+            --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id) | [.id, .workflow_run.id] | @tsv' > "$RUNNER_TEMP/web-pins"
+          found=
+          while read -r artifact run; do
+            source=$(gh api "repos/$repo/actions/runs/$run" --jq '[.path, .event, .head_branch, .conclusion] | join(" ")')
+            if [[ "$source" == ".github/workflows/on_push_to_main.yml push main success" ]]; then
+              gh api "repos/$repo/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/web-pin.zip"
+              unzip -p "$RUNNER_TEMP/web-pin.zip" desktop-web.pem > "$RUNNER_TEMP/desktop-web.pem"
+              found=yes
+              break
+            fi
+          done < "$RUNNER_TEMP/web-pins"
+          if [[ -z "$found" ]]; then
+            echo "::error::Deploy main once to provide the public verification key."
+            exit 1
+          fi
+          node --input-type=module -e "import fs from 'node:fs'; import {createPublicKey} from 'node:crypto'; const k=createPublicKey(fs.readFileSync(process.argv[1])); if(k.asymmetricKeyType!=='ed25519') process.exit(1); fs.appendFileSync(process.env.GITHUB_ENV,'SOVLIUM_WEB_PUBLIC_KEY<<END_PIN\n'+k.export({format:'pem',type:'spki'})+'END_PIN\n');" "$RUNNER_TEMP/desktop-web.pem"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

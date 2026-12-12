@@ -3,6 +3,7 @@ export type ElectronSurface = 'main' | 'conference';
 export type ConferencePresentation = 'hidden' | 'inline' | 'floating';
 
 export interface AppInfo {
+  nativeApiVersion: number;
   name: string;
   version: string;
   /** Short git SHA baked in at build time, or `dev`. */

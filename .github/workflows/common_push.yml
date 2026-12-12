@@ -65,7 +65,7 @@ jobs:
       - name: Push files to the primary source
         uses: burnett01/rsync-deployments@9.0.4
         with:
-          switches: --verbose --human-readable --compress --recursive --delete
+          switches: --verbose --human-readable --compress --recursive --delete ${{ inputs.app_name == 'xi.web' && inputs.deployment_name == 'main' && '--exclude=/assets/desktop-web/ --exclude=/desktop-web/' || '' }}
           path: ./out/*
           remote_path: ${{ inputs.base_deployment_path }}/${{ env.deployment_path }}/primary
           remote_host: ${{ secrets.SSH_HOST }}
@@ -77,7 +77,7 @@ jobs:
       - name: Push files to the secondary source
         uses: burnett01/rsync-deployments@9.0.4
         with:
-          switches: --verbose --human-readable --compress --recursive --delete
+          switches: --verbose --human-readable --compress --recursive --delete ${{ inputs.app_name == 'xi.web' && inputs.deployment_name == 'main' && '--exclude=/assets/desktop-web/ --exclude=/desktop-web/' || '' }}
           path: ./out/*
           remote_path: ${{ inputs.base_deployment_path }}/${{ env.deployment_path }}/secondary
           remote_host: ${{ secrets.SSH_HOST }}

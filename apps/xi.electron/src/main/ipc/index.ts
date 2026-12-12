@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import { EVENTS, IPC } from '../../shared/channels';
 import type { MediaPermissionKind, SlotBounds } from '../../shared/types';
 import type { ConferenceController } from '../conference/controller';
+import { API_VERSION } from '../../web-update/manifest.mjs';
 import { PRODUCT_NAME } from '../../shared/constants';
 import { openExternalUrl } from '../navigation';
 import { getMediaPermissionStatus, requestMediaPermission } from '../permissions';
@@ -101,6 +102,7 @@ export function registerIpc(options: {
     name: PRODUCT_NAME,
     version: app.getVersion(),
     build: getBuildSha(),
+    nativeApiVersion: API_VERSION,
     platform: nativeOs(),
     isDebug: !app.isPackaged,
   }));

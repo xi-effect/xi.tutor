@@ -72,3 +72,9 @@ jobs:
         with:
           webhook-url: ${{ secrets.DISCORD_WEBHOOK }}
           content: ${{ steps.generate_discord_message.outputs.message }}
+
+  desktop_web:
+    needs: main
+    if: needs.main.outputs.xi_web_deployment_status == 'success'
+    uses: ./.github/workflows/desktop-web.yml
+    secrets: inherit

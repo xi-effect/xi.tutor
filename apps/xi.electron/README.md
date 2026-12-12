@@ -58,10 +58,10 @@ SPA fallback: navigation routes получают `index.html`; реальные 
 
 Loader не завязан на один каталог:
 
-1. `userData/web-cache/current` — будущий проверенный bundle
-2. bundled `Resources/web` — fallback
+1. Проверенная версия из `userData/web-cache/builds`
+2. Встроенная резервная сборка `Resources/web`
 
-Пока нет signed manifest, remote JS **не скачивается**.
+После production-деплоя xi.web оболочка загружает подписанную веб-сборку в фоне и применяет её при следующем запуске. Порядок выпуска, паузы и отката описан в [DESKTOP-WEB.md](DESKTOP-WEB.md).
 
 ## Cookies / persist:sovlium
 

@@ -22,6 +22,8 @@ app_common_files: &app_common_files  # тригерят все билда (и д
 xi_web_files:  # запускает билд и депой для xi.web
   - *app_common_files
   - 'apps/xi.web/**'
+  - 'apps/xi.electron/scripts/desktop-web-release.mjs'
+  - 'apps/xi.electron/src/web-update/**'
 
 xi_static_files:  # запускает билд и депой для xi.static
   - *app_common_files

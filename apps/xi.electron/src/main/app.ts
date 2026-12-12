@@ -13,6 +13,7 @@ import { EVENTS } from '../shared/channels';
 import { registerIpc } from './ipc';
 import { configureSovliumSession } from './session';
 import { sendToRenderer } from './send';
+import { startWebUpdates } from './web-bundle';
 import { initUpdater } from './updater';
 import { createMainWindow, showMainWindow } from './windows/main-window';
 import { setDisplaySleepBlocked } from './power';
@@ -65,8 +66,9 @@ export class SovliumDesktopApp {
     await app.whenReady();
     // protocol.handle() is only allowed after ready. Calling it earlier
     // kills the packaged app with no window and no visible error.
-    configureSovliumSession();
+    await configureSovliumSession();
     this.mainWindow = createMainWindow();
+    startWebUpdates(this.mainWindow);
     this.attachMainWindow(this.mainWindow);
 
     const bootLink = findDeepLinkInArgv(process.argv) ?? consumePendingDeepLink();

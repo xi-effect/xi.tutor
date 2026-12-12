@@ -1,7 +1,7 @@
 {
   "name": "xi.electron",
   "private": true,
-  "version": "0.2.6",
+  "version": "0.2.7",
   "type": "module",
   "description": "Electron desktop shell for sovlium. Reuses apps/xi.web as the renderer.",
   "author": "sovlium",
@@ -16,6 +16,7 @@
     "build:publish:windows": "node scripts/ensure-web-bundle.mjs && node scripts/build-main.mjs && electron-builder --win --x64 --publish always",
     "build:publish:macos": "node scripts/ensure-web-bundle.mjs && node scripts/build-main.mjs && electron-builder --mac --arm64 --x64 --publish always",
     "lint": "eslint .",
+    "test": "node --experimental-strip-types --test src/main/*.test.ts test/web-update.test.mjs test/publish-web.test.mjs",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {

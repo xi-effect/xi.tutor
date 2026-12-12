@@ -2,7 +2,7 @@ import { BrowserWindow, session, type Session } from 'electron';
 import { PARTITION } from '../shared/constants';
 import { isBundledWebMode } from './config';
 import { createAppOriginHandler } from './protocol';
-import { resolveWebBundle } from './web-bundle';
+import { activeInventory, resolveWebBundle } from './web-bundle';
 import { installPermissionHandlers } from './permissions';
 
 let cached: Session | null = null;
@@ -24,14 +24,14 @@ function installDownloadHandler(ses: Session): void {
   });
 }
 
-export function configureSovliumSession(): Session {
+export async function configureSovliumSession(): Promise<Session> {
   const ses = getSovliumSession();
   installPermissionHandlers(ses);
   installDownloadHandler(ses);
 
   if (isBundledWebMode()) {
-    const bundle = resolveWebBundle();
-    ses.protocol.handle('https', createAppOriginHandler(ses, bundle));
+    const bundle = await resolveWebBundle();
+    ses.protocol.handle('https', createAppOriginHandler(ses, bundle, activeInventory()));
   }
 
   return ses;
