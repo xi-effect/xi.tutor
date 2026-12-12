@@ -77,8 +77,7 @@ export const DesktopUserMenu = ({
   const allowTooltipRef = useRef(true);
 
   const displayName = user?.display_name?.trim() || '';
-  const email = user?.email?.trim() || '';
-  const showTooltip = !withOutText && Boolean(displayName || email);
+  const showTooltip = !withOutText && Boolean(displayName);
 
   const openHints = async () => {
     try {
@@ -139,7 +138,6 @@ export const DesktopUserMenu = ({
     >
       <UserProfile
         text={displayName}
-        label={email}
         id="userprofile"
         userId={userId}
         size="40"
@@ -149,7 +147,6 @@ export const DesktopUserMenu = ({
           withOutText ? 'w-10 shrink-0' : 'flex-1 overflow-hidden',
         )}
         classNameText="block w-full pl-1 text-left text-text-primary"
-        classNameLabel="block w-full pl-1 text-left text-text-secondary"
       />
       {!withOutText && showPlanOnTrigger ? <UserPlanBadge className="shrink-0" /> : null}
       {!withOutText ? <MenuDots className="fill-icon-secondary mr-1 ml-1 size-4 shrink-0" /> : null}
@@ -197,12 +194,9 @@ export const DesktopUserMenu = ({
                 sideOffset={8}
                 className="z-[100] max-w-[240px] font-normal"
               >
-                <div className="flex flex-col gap-0.5">
-                  {displayName ? (
-                    <span className="font-medium wrap-break-word">{displayName}</span>
-                  ) : null}
-                  {email ? <span className="break-all opacity-70">{email}</span> : null}
-                </div>
+                {displayName ? (
+                  <span className="font-medium wrap-break-word">{displayName}</span>
+                ) : null}
               </TooltipContent>
             </TooltipPortal>
           </Tooltip>

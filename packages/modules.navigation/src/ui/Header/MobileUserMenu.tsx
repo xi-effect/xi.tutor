@@ -67,9 +67,6 @@ export const MobileUserMenu = ({
                 <span className="text-m-base text-text-primary truncate font-medium">
                   {displayName}
                 </span>
-                {user?.email ? (
-                  <span className="text-text-secondary truncate text-xs">{user.email}</span>
-                ) : null}
                 <UserPlanBadge />
               </div>
             </div>
