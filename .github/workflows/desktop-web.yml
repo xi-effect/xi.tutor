@@ -62,11 +62,6 @@ jobs:
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: node apps/xi.electron/scripts/desktop-web-release.mjs public-key desktop-web.pem
-      - uses: actions/upload-artifact@v7
-        with:
-          name: desktop-web-verification-key
-          path: desktop-web.pem
-          overwrite: true
       - name: Sign immutable build
         if: needs.plan.outputs.mode == 'auto'
         env:

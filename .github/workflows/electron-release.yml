@@ -7,14 +7,42 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 concurrency:
   group: electron-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  verification_key:
+    runs-on: ubuntu-latest
+    environment: xi-production
+    permissions:
+      contents: read
+    outputs:
+      public_key: ${{ steps.pin.outputs.public_key }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Export the desktop web publisher's public key
+        id: pin
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          node apps/xi.electron/scripts/desktop-web-release.mjs public-key "$RUNNER_TEMP/desktop-web.pem"
+          {
+            echo 'public_key<<END_PIN'
+            cat "$RUNNER_TEMP/desktop-web.pem"
+            echo 'END_PIN'
+          } >> "$GITHUB_OUTPUT"
+
   release:
+    needs: verification_key
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -41,32 +69,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-
-      - name: Pin verification key from the production pipeline
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          # Only same-repository push runs of our main production workflow may supply the pin.
-          repo="$GITHUB_REPOSITORY"
-          gh api --paginate "repos/$repo/actions/artifacts?name=desktop-web-verification-key&per_page=100" \
-            --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id) | [.id, .workflow_run.id] | @tsv' > "$RUNNER_TEMP/web-pins"
-          found=
-          while read -r artifact run; do
-            source=$(gh api "repos/$repo/actions/runs/$run" --jq '[.path, .event, .head_branch, .conclusion] | join(" ")')
-            if [[ "$source" == ".github/workflows/on_push_to_main.yml push main success" ]]; then
-              gh api "repos/$repo/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/web-pin.zip"
-              unzip -p "$RUNNER_TEMP/web-pin.zip" desktop-web.pem > "$RUNNER_TEMP/desktop-web.pem"
-              found=yes
-              break
-            fi
-          done < "$RUNNER_TEMP/web-pins"
-          if [[ -z "$found" ]]; then
-            echo "::error::Deploy main once to provide the public verification key."
-            exit 1
-          fi
-          node --input-type=module -e "import fs from 'node:fs'; import {createPublicKey} from 'node:crypto'; const k=createPublicKey(fs.readFileSync(process.argv[1])); if(k.asymmetricKeyType!=='ed25519') process.exit(1); fs.appendFileSync(process.env.GITHUB_ENV,'SOVLIUM_WEB_PUBLIC_KEY<<END_PIN\n'+k.export({format:'pem',type:'spki'})+'END_PIN\n');" "$RUNNER_TEMP/desktop-web.pem"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -102,5 +104,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
           NODE_OPTIONS: --max-old-space-size=8192
+          SOVLIUM_WEB_PUBLIC_KEY: ${{ needs.verification_key.outputs.public_key }}
           SOVLIUM_BUILD_SHA: ${{ github.sha }}
         run: pnpm --filter xi.electron ${{ matrix.publish_script }}
