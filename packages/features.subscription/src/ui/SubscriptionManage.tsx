@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '@xipkg/button';
 import {
+  buildPeriodQuote,
   formatRub,
   getRemainingSubscriptionDays,
   isSubscriptionPeriodActive,
-  TARIFFS,
+  readPeriodDays,
   useSubscriptionPlan,
   useSubscriptionUiStore,
 } from 'common.subscription';
@@ -21,7 +22,7 @@ export const SubscriptionManage = () => {
   const { t } = useTranslation('subscription');
   useAppTimeZone();
   const locale = getAppLanguage() === 'en' ? 'en-US' : 'ru-RU';
-  const { planId, tariff, isPlanError, refetchPlan } = useSubscriptionPlan();
+  const { planId, isPlanError, refetchPlan } = useSubscriptionPlan();
   const subscriptionQuery = useCurrentSubscription();
   const openOverview = useSubscriptionUiStore((state) => state.openOverview);
   const managementTracked = useRef(false);
@@ -44,9 +45,14 @@ export const SubscriptionManage = () => {
   const activeEndsAt = activeSubscription?.subscription.ends_at;
   const autoRenew = Boolean(activeSubscription?.auto_renewal);
   const remainingDays = activeEndsAt ? getRemainingSubscriptionDays('pro', activeEndsAt) : 0;
-  const price = t('price.monthly', {
-    price: formatRub((tariff ?? TARIFFS.pro).priceMonthlyRub, locale),
-  });
+  const renewalDays = readPeriodDays(activeSubscription?.auto_renewal?.renewal_period);
+  const renewalQuote = renewalDays ? buildPeriodQuote(renewalDays) : null;
+  const price = renewalQuote
+    ? t('checkout.periodPrice', {
+        price: formatRub(renewalQuote.renewalRub, locale),
+        days: renewalQuote.days,
+      })
+    : '';
 
   if (isPlanError || !planId) {
     return (
@@ -69,7 +75,7 @@ export const SubscriptionManage = () => {
 
       <section className="border-border-strong flex flex-col gap-3 rounded-2xl border p-4">
         <Row label={t('manage.plan')} value={t(`plans.${planId}`)} />
-        <Row label={t('manage.price')} value={price} />
+        {price ? <Row label={t('manage.price')} value={price} /> : null}
         {activeEndsAt ? (
           <Row
             label={autoRenew ? t('manage.nextRenewal') : t('overview.activeUntilLabel')}
@@ -106,7 +112,7 @@ export const SubscriptionManage = () => {
         </div>
       ) : null}
 
-      {activeSubscription && !autoRenew ? <PayAheadButton /> : null}
+      {activeSubscription ? <PayAheadButton returnTo="manage" block /> : null}
 
       <CancelSubscriptionButton buttonClassName="text-text-danger h-12 w-full rounded-xl" />
     </div>

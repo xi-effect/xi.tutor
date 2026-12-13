@@ -1,15 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { useSearch } from '@tanstack/react-router';
 import { useCurrentUser } from 'common.services';
-import { useSubscriptionUiStore } from 'common.subscription';
+import {
+  buildPeriodQuote,
+  readPeriodDays,
+  resolveCheckoutPeriodDays,
+  useSubscriptionUiStore,
+} from 'common.subscription';
 import {
   hasActiveSubscriptionFlow,
   isSubscriptionAnalyticsSource,
   setSubscriptionAnalyticsSource,
   trackSubscriptionPlanSelected,
 } from 'common.utils';
-import { useSubscriptionPurchaseContext } from '../analytics';
-import { readCheckoutPeriod, SubscriptionCheckout } from './SubscriptionCheckout';
+import { offerAnalytics, useSubscriptionPurchaseContext } from '../analytics';
+import { SubscriptionCheckout } from './SubscriptionCheckout';
 import { SubscriptionManage } from './SubscriptionManage';
 import { SubscriptionOverview } from './SubscriptionOverview';
 
@@ -30,11 +35,11 @@ export const SubscriptionSettings = () => {
 
   useEffect(() => {
     const period = search.period;
-    const checkoutPeriod = readCheckoutPeriod(period);
+    const requestedDays = readPeriodDays(period);
     if (
       !isTutor ||
       !period ||
-      !checkoutPeriod ||
+      !requestedDays ||
       appliedPeriod.current === period ||
       !purchase.ready
     ) {
@@ -50,14 +55,15 @@ export const SubscriptionSettings = () => {
     openCheckout();
 
     if (!hasActiveSubscriptionFlow()) {
+      const days = resolveCheckoutPeriodDays(requestedDays);
       trackSubscriptionPlanSelected({
         source,
         currentPlan: purchase.currentPlan,
         targetPlan: 'pro',
-        billingPeriod: checkoutPeriod === 'yearly' ? 'year' : 'month',
         wasActive: purchase.wasActive,
         hadSubscription: purchase.hadSubscription,
         autoRenewWasOn: purchase.autoRenewWasOn,
+        ...offerAnalytics(buildPeriodQuote(days), true),
       });
     }
   }, [

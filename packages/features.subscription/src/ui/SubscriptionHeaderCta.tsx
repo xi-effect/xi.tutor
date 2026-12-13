@@ -1,12 +1,14 @@
 import { Button } from '@xipkg/button';
 import {
+  buildPeriodQuote,
+  defaultPeriodDays,
   SUBSCRIPTION_BILLING_ENABLED,
   useSubscriptionPlan,
   useSubscriptionUiStore,
 } from 'common.subscription';
 import { trackSubscriptionPlanSelected } from 'common.utils';
 import { useTranslation } from 'react-i18next';
-import { useSubscriptionPurchaseContext } from '../analytics';
+import { offerAnalytics, useSubscriptionPurchaseContext } from '../analytics';
 
 export const SubscriptionHeaderCta = () => {
   const { t } = useTranslation('subscription');
@@ -36,10 +38,10 @@ export const SubscriptionHeaderCta = () => {
           source: purchase.source,
           currentPlan: purchase.currentPlan,
           targetPlan: 'pro',
-          billingPeriod: 'month',
           wasActive: purchase.wasActive,
           hadSubscription: purchase.hadSubscription,
           autoRenewWasOn: purchase.autoRenewWasOn,
+          ...offerAnalytics(buildPeriodQuote(defaultPeriodDays()), true),
         });
         openCheckout();
       }}

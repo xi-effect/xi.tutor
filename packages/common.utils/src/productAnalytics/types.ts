@@ -255,7 +255,17 @@ export type ProductAnalyticsFeedbackUsageDurationBucket =
 
 export type ProductAnalyticsFeedbackSupportSource = 'feedback_modal';
 
-export type SubscriptionBillingPeriod = 'month' | 'year';
+export type SubscriptionBillingPeriod = 'month' | 'quarter' | 'half_year' | 'year';
+
+/** Коммерческие поля воронки. Старые события остаются валидными без них. */
+export type SubscriptionOfferAnalytics = {
+  periodDays?: number;
+  apiPeriod?: string;
+  amountRub?: number;
+  discountRub?: number;
+  promoActive?: boolean;
+  shouldAutoRenew?: boolean;
+};
 
 export type SubscriptionAnalyticsSource =
   | 'expiry_notice'
@@ -268,7 +278,7 @@ export type SubscriptionAnalyticsSource =
   | 'storage_limit'
   | 'other';
 
-export type SubscriptionActivationType = 'new' | 'upgrade' | 'resume';
+export type SubscriptionActivationType = 'new' | 'upgrade' | 'resume' | 'extend';
 
 export type SubscriptionCheckoutFailureReason =
   'payment_create_failed' | 'invalid_plan' | 'already_subscribed' | 'network_error' | 'unknown';

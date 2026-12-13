@@ -58,6 +58,9 @@ describe('subscription API', () => {
       '/api/protected/content-service/roles/tutor/storage-usage/',
     );
     expect(subscriptionApiConfig[SubscriptionQueryKey.CreatePayment].method).toBe('POST');
+    expect(subscriptionApiConfig[SubscriptionQueryKey.CreatePayment].getUrl()).toContain(
+      '/api/protected/subscription-service/users/current/manual-subscription-payments/',
+    );
     expect(subscriptionApiConfig[SubscriptionQueryKey.GetPayment].getUrl('pay/1')).toContain(
       '/api/protected/subscription-service/users/current/payments/pay%2F1/',
     );
@@ -112,7 +115,25 @@ describe('subscription API', () => {
     expect(axiosMock).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'POST',
+        url: expect.stringContaining('/manual-subscription-payments/'),
         data: { period: 'monthly', should_auto_renew: false },
+      }),
+    );
+  });
+
+  it('POST payment сохраняет акционный period без подмены', async () => {
+    axiosMock.mockResolvedValue({
+      data: { ...paymentBody, amount_roubles: 2790, subscription_days: 90 },
+    });
+
+    await createSubscriptionPayment({
+      period: 'quarterly_discounted',
+      should_auto_renew: true,
+    });
+
+    expect(axiosMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { period: 'quarterly_discounted', should_auto_renew: true },
       }),
     );
   });
@@ -218,6 +239,36 @@ describe('subscription API', () => {
       auto_renewal: { renewal_period: 'monthly' },
     });
     expect(currentSubscriptionFromDetails({ ...details, subscription: null })).toBeNull();
+  });
+
+  it('принимает новые периоды автопродления и сводит акционные к обычным', () => {
+    expect(
+      parseCurrentSubscription({
+        subscription: { plan_kind: 'pro', ends_at: '2026-10-29T00:00:00Z' },
+        auto_renewal: { renewal_period: 'quarterly' },
+      }).auto_renewal,
+    ).toEqual({ renewal_period: 'quarterly' });
+
+    expect(
+      parseCurrentSubscription({
+        subscription: { plan_kind: 'pro', ends_at: '2026-10-29T00:00:00Z' },
+        auto_renewal: { renewal_period: 'semiyearly' },
+      }).auto_renewal,
+    ).toEqual({ renewal_period: 'semiyearly' });
+
+    expect(
+      parseCurrentSubscription({
+        subscription: { plan_kind: 'pro', ends_at: '2026-10-29T00:00:00Z' },
+        auto_renewal: { renewal_period: 'yearly_discounted' },
+      }).auto_renewal,
+    ).toEqual({ renewal_period: 'yearly' });
+
+    expect(() =>
+      parseCurrentSubscription({
+        subscription: { plan_kind: 'pro', ends_at: '2026-10-29T00:00:00Z' },
+        auto_renewal: { renewal_period: 'weekly' },
+      }),
+    ).toThrow('Invalid CurrentSubscription');
   });
 
   it('разбирает подписку без автопродления', () => {

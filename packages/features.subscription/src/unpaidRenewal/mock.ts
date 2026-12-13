@@ -47,7 +47,7 @@ const invoice = (patch: Partial<UnpaidInvoiceView>): UnpaidInvoiceView => ({
   paymentId: UNPAID_RENEWAL_MOCK_PAYMENT_ID,
   plan: 'pro',
   amountRoubles: 1499,
-  period: 'month',
+  subscriptionDays: 30,
   attemptedAt: MOCK_ATTEMPTED_AT,
   status: 'cancelled',
   cancellationReason: 'insufficient_funds',

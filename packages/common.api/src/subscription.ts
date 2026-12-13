@@ -3,7 +3,15 @@ import { HttpMethod } from './config';
 
 export type PlanKind = 'pro';
 
-export type RenewalPeriod = 'monthly' | 'yearly';
+export type SubscriptionPeriod = 'monthly' | 'quarterly' | 'semiyearly' | 'yearly';
+
+export type DiscountedSubscriptionPeriod =
+  'quarterly_discounted' | 'semiyearly_discounted' | 'yearly_discounted';
+
+export type ManualPaymentPeriod = SubscriptionPeriod | DiscountedSubscriptionPeriod;
+
+/** Период автопродления. Акционные значения сюда не входят: они сводятся к обычным. */
+export type RenewalPeriod = SubscriptionPeriod;
 
 /** DTO GET `/users/current/plan/`. `kind: null` — тариф Базовый. */
 export type CurrentPlan = {
@@ -54,7 +62,7 @@ export type StorageUsage = {
 };
 
 export type CreateSubscriptionPaymentBody = {
-  period: RenewalPeriod;
+  period: ManualPaymentPeriod;
   should_auto_renew: boolean;
 };
 
@@ -150,8 +158,8 @@ export const parseCurrentSubscription = (data: unknown): CurrentSubscription => 
   let auto_renewal: CurrentSubscription['auto_renewal'] = null;
 
   if (isRecord(data.auto_renewal)) {
-    const period = data.auto_renewal.renewal_period;
-    if (period !== 'monthly' && period !== 'yearly') {
+    const period = parseRenewalPeriod(data.auto_renewal.renewal_period);
+    if (!period) {
       throw new Error('Invalid CurrentSubscription');
     }
     auto_renewal = { renewal_period: period };
@@ -166,6 +174,33 @@ export const parseCurrentSubscription = (data: unknown): CurrentSubscription => 
   };
 };
 
+const SUBSCRIPTION_PERIODS: readonly SubscriptionPeriod[] = [
+  'monthly',
+  'quarterly',
+  'semiyearly',
+  'yearly',
+];
+
+const DISCOUNTED_TO_REGULAR: Record<DiscountedSubscriptionPeriod, SubscriptionPeriod> = {
+  quarterly_discounted: 'quarterly',
+  semiyearly_discounted: 'semiyearly',
+  yearly_discounted: 'yearly',
+};
+
+/** Обычный период автопродления. Акционный period оплаты сводится к постоянному. */
+export const parseRenewalPeriod = (period: unknown): RenewalPeriod | null => {
+  if (typeof period !== 'string') return null;
+  if ((SUBSCRIPTION_PERIODS as readonly string[]).includes(period)) {
+    return period as RenewalPeriod;
+  }
+
+  if (period in DISCOUNTED_TO_REGULAR) {
+    return DISCOUNTED_TO_REGULAR[period as DiscountedSubscriptionPeriod];
+  }
+
+  return null;
+};
+
 const parseAutoRenewal = (
   value: unknown,
   error: string,
@@ -173,8 +208,8 @@ const parseAutoRenewal = (
   if (value === null) return null;
   if (!isRecord(value)) throw new Error(error);
 
-  const period = value.renewal_period;
-  if (period !== 'monthly' && period !== 'yearly') throw new Error(error);
+  const period = parseRenewalPeriod(value.renewal_period);
+  if (!period) throw new Error(error);
 
   return { renewal_period: period };
 };
@@ -315,7 +350,7 @@ const subscriptionApiConfig = {
   },
   [SubscriptionQueryKey.CreatePayment]: {
     getUrl: () =>
-      `${env.VITE_SERVER_URL_BACKEND}/api/protected/subscription-service/users/current/payments/`,
+      `${env.VITE_SERVER_URL_BACKEND}/api/protected/subscription-service/users/current/manual-subscription-payments/`,
     method: HttpMethod.POST,
   },
   [SubscriptionQueryKey.GetPayment]: {

@@ -30,6 +30,11 @@ export type SubscriptionFlowState = {
   wasActive: boolean;
   autoRenewWasOn: boolean;
   shouldAutoRenew: boolean | null;
+  periodDays: number | null;
+  apiPeriod: string | null;
+  amountRub: number | null;
+  discountRub: number | null;
+  promoActive: boolean | null;
   paymentRedirected: boolean;
   redirectedAt: number | null;
   finished: boolean;
@@ -45,6 +50,11 @@ export type SubscriptionFlowDraft = {
   wasActive: boolean;
   autoRenewWasOn: boolean;
   shouldAutoRenew?: boolean | null;
+  periodDays?: number | null;
+  apiPeriod?: string | null;
+  amountRub?: number | null;
+  discountRub?: number | null;
+  promoActive?: boolean | null;
 };
 
 let memoryFlow: SubscriptionFlowState | null = null;
@@ -76,13 +86,32 @@ export function isSubscriptionAnalyticsSource(
 export function toSubscriptionBillingPeriod(
   period: string | null | undefined,
 ): SubscriptionBillingPeriod | null {
-  if (period === 'year' || period === 'yearly') return 'year';
-  if (period === 'month' || period === 'monthly') return 'month';
-  return null;
+  switch (period) {
+    case 'month':
+    case 'monthly':
+      return 'month';
+    case 'quarter':
+    case 'quarterly':
+    case 'quarterly_discounted':
+      return 'quarter';
+    case 'half_year':
+    case 'semiyearly':
+    case 'semiyearly_discounted':
+      return 'half_year';
+    case 'year':
+    case 'yearly':
+    case 'yearly_discounted':
+      return 'year';
+    default:
+      return null;
+  }
 }
 
 export function billingPeriodFromSubscriptionDays(days: number): SubscriptionBillingPeriod {
-  return days >= 300 ? 'year' : 'month';
+  if (days >= 300) return 'year';
+  if (days >= 150) return 'half_year';
+  if (days >= 60) return 'quarter';
+  return 'month';
 }
 
 export function resolveSubscriptionActivationType(input: {
@@ -91,6 +120,7 @@ export function resolveSubscriptionActivationType(input: {
   currentPlan?: string | null;
   targetPlan: string;
 }): SubscriptionActivationType {
+  if (input.wasActive && input.targetPlan === 'pro') return 'extend';
   if (input.wasActive || input.hadSubscription) return 'resume';
   if (
     input.currentPlan &&
@@ -126,14 +156,26 @@ function isFlow(value: unknown): value is SubscriptionFlowState {
   return typeof flow.id === 'string' && flow.id.length > 0 && typeof flow.targetPlan === 'string';
 }
 
+function normalizeFlow(flow: SubscriptionFlowState): SubscriptionFlowState {
+  return {
+    ...flow,
+    periodDays: flow.periodDays ?? null,
+    apiPeriod: flow.apiPeriod ?? null,
+    amountRub: flow.amountRub ?? null,
+    discountRub: flow.discountRub ?? null,
+    promoActive: flow.promoActive ?? null,
+    shouldAutoRenew: flow.shouldAutoRenew ?? null,
+  };
+}
+
 function readFlow(): SubscriptionFlowState | null {
   const raw = readSession(FLOW_KEY);
   if (raw) {
     try {
       const parsed = JSON.parse(raw) as unknown;
       if (isFlow(parsed)) {
-        memoryFlow = parsed;
-        return parsed;
+        memoryFlow = normalizeFlow(parsed);
+        return memoryFlow;
       }
     } catch {
       // повреждённая запись не должна рвать оплату
@@ -188,6 +230,11 @@ export function beginSubscriptionFlow(draft: SubscriptionFlowDraft): Subscriptio
     wasActive: draft.wasActive,
     autoRenewWasOn: draft.autoRenewWasOn,
     shouldAutoRenew: draft.shouldAutoRenew ?? null,
+    periodDays: draft.periodDays ?? null,
+    apiPeriod: draft.apiPeriod ?? null,
+    amountRub: draft.amountRub ?? null,
+    discountRub: draft.discountRub ?? null,
+    promoActive: draft.promoActive ?? null,
     paymentRedirected: false,
     redirectedAt: null,
     finished: false,
@@ -206,6 +253,34 @@ export function ensureSubscriptionFlow(draft: SubscriptionFlowDraft): Subscripti
     targetPlan: draft.targetPlan || current.targetPlan,
     billingPeriod: draft.billingPeriod,
     shouldAutoRenew: draft.shouldAutoRenew ?? current.shouldAutoRenew,
+    periodDays: draft.periodDays ?? current.periodDays,
+    apiPeriod: draft.apiPeriod ?? current.apiPeriod,
+    amountRub: draft.amountRub ?? current.amountRub,
+    discountRub: draft.discountRub ?? current.discountRub,
+    promoActive: draft.promoActive ?? current.promoActive,
+  });
+}
+
+export function rememberSubscriptionOffer(offer: {
+  billingPeriod?: SubscriptionBillingPeriod;
+  periodDays?: number;
+  apiPeriod?: string;
+  amountRub?: number;
+  discountRub?: number;
+  promoActive?: boolean;
+  shouldAutoRenew?: boolean;
+}): void {
+  const current = getSubscriptionFlow();
+  if (!current) return;
+  writeFlow({
+    ...current,
+    billingPeriod: offer.billingPeriod ?? current.billingPeriod,
+    periodDays: offer.periodDays ?? current.periodDays,
+    apiPeriod: offer.apiPeriod ?? current.apiPeriod,
+    amountRub: offer.amountRub ?? current.amountRub,
+    discountRub: offer.discountRub ?? current.discountRub,
+    promoActive: offer.promoActive ?? current.promoActive,
+    shouldAutoRenew: offer.shouldAutoRenew ?? current.shouldAutoRenew,
   });
 }
 

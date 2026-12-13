@@ -2,9 +2,11 @@ import {
   isSubscriptionPeriodActive,
   useSubscriptionPlan,
   useSubscriptionUiStore,
+  type PeriodQuote,
 } from 'common.subscription';
 import { useCurrentSubscription } from 'common.services';
 import {
+  billingPeriodFromSubscriptionDays,
   getSubscriptionAnalyticsSource,
   isSubscriptionAnalyticsSource,
   toSubscriptionBillingPeriod,
@@ -12,6 +14,28 @@ import {
   type SubscriptionBillingPeriod,
   type SubscriptionPurchaseContext,
 } from 'common.utils';
+
+export const offerAnalytics = (
+  quote: PeriodQuote,
+  shouldAutoRenew: boolean,
+): Pick<
+  SubscriptionPurchaseContext,
+  | 'billingPeriod'
+  | 'periodDays'
+  | 'apiPeriod'
+  | 'amountRub'
+  | 'discountRub'
+  | 'promoActive'
+  | 'shouldAutoRenew'
+> => ({
+  billingPeriod: billingPeriodFromSubscriptionDays(quote.days),
+  periodDays: quote.days,
+  apiPeriod: quote.apiPeriod,
+  amountRub: quote.chargeRub,
+  discountRub: quote.totalDiscountRub,
+  promoActive: quote.promoActive,
+  shouldAutoRenew,
+});
 
 export const resolveSubscriptionEntrySource = (): SubscriptionAnalyticsSource => {
   const fromStore = useSubscriptionUiStore.getState().analyticsSource;

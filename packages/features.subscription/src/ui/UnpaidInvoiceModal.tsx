@@ -64,7 +64,10 @@ const InvoiceDetails = ({ invoice }: { invoice: UnpaidInvoiceView }) => {
     { label: t('unpaidInvoice.plan'), value: t('plans.pro') },
     {
       label: t('unpaidInvoice.period'),
-      value: invoice.period ? t(`unpaidInvoice.periods.${invoice.period}`) : '—',
+      value:
+        invoice.subscriptionDays != null
+          ? t('checkout.periodOption', { days: invoice.subscriptionDays })
+          : '—',
     },
     {
       label: t('unpaidInvoice.amount'),

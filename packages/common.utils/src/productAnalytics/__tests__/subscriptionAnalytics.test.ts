@@ -186,6 +186,58 @@ describe('subscription analytics', () => {
     expect(JSON.stringify(activated[0]?.[1])).not.toContain('pay-1');
   });
 
+  it('передаёт дни, period API, цену, скидку и акцию в выборе тарифа', () => {
+    installWindow();
+    trackSubscriptionPlanSelected({
+      currentPlan: 'basic',
+      targetPlan: 'pro',
+      billingPeriod: 'quarter',
+      periodDays: 90,
+      apiPeriod: 'quarterly_discounted',
+      amountRub: 2790,
+      discountRub: 1707,
+      promoActive: true,
+      shouldAutoRenew: true,
+    });
+
+    expect(trackMock).toHaveBeenCalledWith(
+      'subscription_plan_selected',
+      expect.objectContaining({
+        billing_period: 'quarter',
+        period_days: 90,
+        api_period: 'quarterly_discounted',
+        amount_rub: 2790,
+        discount_rub: 1707,
+        promo_active: true,
+        should_auto_renew: true,
+      }),
+    );
+  });
+
+  it('отличает покупку дополнительных дней при активном Про от первой покупки', () => {
+    installWindow();
+    trackSubscriptionPlanSelected({
+      currentPlan: 'pro',
+      targetPlan: 'pro',
+      billingPeriod: 'year',
+      wasActive: true,
+      hadSubscription: true,
+      autoRenewWasOn: true,
+      shouldAutoRenew: true,
+    });
+    trackSubscriptionPaymentRedirected();
+    trackConfirmedSubscriptionActivation({
+      paymentId: 'pay-extend',
+      plan: 'pro',
+      billingPeriod: 'year',
+    });
+
+    const activated = trackMock.mock.calls.filter(
+      (call) => call[0] === PRODUCT_ANALYTICS_EVENTS.SUBSCRIPTION_ACTIVATED,
+    );
+    expect(activated.at(-1)?.[1]).toMatchObject({ activation_type: 'extend', plan: 'pro' });
+  });
+
   it('не повторяет paywall одного и того же показа', () => {
     trackSubscriptionPaywallShown({ limitType: 'file_size', currentPlan: 'basic' }, 5_000);
     trackSubscriptionPaywallShown({ limitType: 'file_size', currentPlan: 'basic' }, 5_000);
