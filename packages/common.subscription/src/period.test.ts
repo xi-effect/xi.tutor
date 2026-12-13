@@ -4,10 +4,56 @@ import {
   isFailedAutomaticRenewalNoticeDue,
   isSubscriptionExpiryNoticeDue,
   isSubscriptionPeriodActive,
+  previewSubscriptionAccessEndsAt,
   SUBSCRIPTION_EXPIRY_NOTICE_WINDOW_MS,
 } from './period';
 
 const now = Date.parse('2026-10-17T12:00:00Z');
+
+const MS_DAY = 24 * 60 * 60 * 1000;
+
+describe('previewSubscriptionAccessEndsAt', () => {
+  const now = Date.parse('2026-12-13T09:00:00.000Z');
+
+  it('без подписки и при истёкшем сроке отсчитывает дни от текущего момента', () => {
+    const fromNow = new Date(now + 90 * MS_DAY).toISOString();
+    expect(previewSubscriptionAccessEndsAt(null, 90, now)).toBe(fromNow);
+    expect(previewSubscriptionAccessEndsAt(undefined, 90, now)).toBe(fromNow);
+    expect(previewSubscriptionAccessEndsAt(new Date(now - MS_DAY).toISOString(), 90, now)).toBe(
+      fromNow,
+    );
+    expect(previewSubscriptionAccessEndsAt('not-a-date', 30, now)).toBe(
+      new Date(now + 30 * MS_DAY).toISOString(),
+    );
+  });
+
+  it('добавляет купленные дни к оставшимся, включая бесплатные', () => {
+    const plus = (remaining: number, bought: number) =>
+      Date.parse(
+        previewSubscriptionAccessEndsAt(
+          new Date(now + remaining * MS_DAY).toISOString(),
+          bought,
+          now,
+        ),
+      );
+
+    expect(plus(25, 90) - now).toBe(115 * MS_DAY);
+    expect(plus(14, 180) - now).toBe(194 * MS_DAY);
+    expect(plus(360, 360) - now).toBe(720 * MS_DAY);
+  });
+
+  it('добавляет дни к действующему сроку и не прибавляет календарный месяц', () => {
+    const endsAt = new Date(now + 10 * MS_DAY).toISOString();
+    expect(previewSubscriptionAccessEndsAt(endsAt, 90, now)).toBe(
+      new Date(Date.parse(endsAt) + 90 * MS_DAY).toISOString(),
+    );
+
+    const january31 = Date.parse('2027-01-31T00:00:00.000Z');
+    expect(previewSubscriptionAccessEndsAt(null, 30, january31)).toBe(
+      new Date(january31 + 30 * MS_DAY).toISOString(),
+    );
+  });
+});
 
 describe('isSubscriptionPeriodActive', () => {
   it('считает период действующим, пока ends_at в будущем', () => {

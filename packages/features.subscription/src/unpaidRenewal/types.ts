@@ -11,7 +11,8 @@ export type UnpaidInvoiceView = {
   paymentId: string;
   plan: 'pro';
   amountRoubles: number | null;
-  period: 'month' | 'year' | null;
+  /** Фактические дни из платежа. Историческую сумму по ним не пересчитываем. */
+  subscriptionDays: number | null;
   attemptedAt: string;
   status: UnpaidInvoiceStatus;
   cancellationReason: string | null;

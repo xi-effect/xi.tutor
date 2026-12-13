@@ -98,8 +98,19 @@ export const isPaidPeriodExpired = (
   return startOfLocalDay(end) < startOfLocalDay(now);
 };
 
-export const addDaysFromLaterOf = (iso: string, days: number, now = Date.now()): string => {
-  const current = new Date(iso).getTime();
-  const base = Math.max(now, Number.isNaN(current) ? now : current);
+export const addDaysFromLaterOf = (iso: string, days: number, now = Date.now()): string =>
+  previewSubscriptionAccessEndsAt(iso, days, now);
+
+/**
+ * Конец оплаченного Про после покупки: max(сейчас, дата окончания текущей подписки) + дни.
+ * Истёкший и пустой срок отсчитываются от текущего момента. Календарные месяцы не прибавляются.
+ */
+export const previewSubscriptionAccessEndsAt = (
+  endsAt: string | null | undefined,
+  days: number,
+  now = Date.now(),
+): string => {
+  const current = endsAt ? new Date(endsAt).getTime() : Number.NaN;
+  const base = Math.max(now, Number.isFinite(current) ? current : now);
   return new Date(base + days * MS_DAY).toISOString();
 };

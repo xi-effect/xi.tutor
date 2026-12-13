@@ -27,6 +27,12 @@ describe('resolveSigninRedirect', () => {
   it('разбирает same-origin URL и отбрасывает внешние', () => {
     const origin = 'https://app.sovlium.ru';
     expect(resolveSigninRedirect(`${origin}/classrooms/1`, origin)).toBe('/classrooms/1');
+    expect(resolveSigninRedirect(`${origin}/settings/subscription?period=yearly`, origin)).toBe(
+      '/settings/subscription?period=yearly',
+    );
+    expect(resolveSigninRedirect('/settings/subscription?period=months')).toBe(
+      '/settings/subscription?period=months',
+    );
     expect(resolveSigninRedirect('https://evil.example/phish', origin)).toBe('/');
     expect(resolveSigninRedirect('//evil.example/phish', origin)).toBe('/');
   });

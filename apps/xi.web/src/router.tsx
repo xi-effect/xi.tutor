@@ -71,7 +71,7 @@ declare module '@tanstack/react-router' {
     payment_id?: string;
     /** Глобальная модалка. `cancelled-automatic-payment` открывает неоплаченный счёт вместе с payment_id. */
     modal?: string;
-    /** Срок с лендинга тарифов: month | year */
+    /** Срок подписки: monthly | quarterly | semiyearly | yearly. Старые ссылки: month, months, year, 90, 180. */
     period?: string;
     /** Диплинк расписания кабинета — см. validateSearch маршрута кабинета */
     focused_at?: string;

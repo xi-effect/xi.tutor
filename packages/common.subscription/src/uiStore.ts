@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { SUBSCRIPTION_BILLING_ENABLED } from './config';
 import { isCurrentUserTutor } from './planCache';
 import type { SubscriptionFeatureId } from './features';
+import type { CatalogPeriodDays } from './pricing';
 
 export type SubscriptionScreen = 'overview' | 'checkout' | 'manage';
 
@@ -15,7 +16,9 @@ type SubscriptionUiState = {
   dialog: SubscriptionDialog;
   settingsOpenRequested: boolean;
   analyticsSource: string | null;
+  selectedCheckoutDays: CatalogPeriodDays | null;
   setAnalyticsSource: (source: string) => void;
+  setSelectedCheckoutDays: (days: CatalogPeriodDays) => void;
   openOverview: () => void;
   openCompare: (openSettings?: boolean) => void;
   openCheckout: (returnTo?: CheckoutReturnScreen) => void;
@@ -34,6 +37,7 @@ const initialState = {
   dialog: null as SubscriptionDialog,
   settingsOpenRequested: false,
   analyticsSource: null as string | null,
+  selectedCheckoutDays: null as CatalogPeriodDays | null,
 };
 
 export const useSubscriptionUiStore = create<SubscriptionUiState>((set, get) => ({
@@ -66,6 +70,7 @@ export const useSubscriptionUiStore = create<SubscriptionUiState>((set, get) => 
   },
   closeDialog: () => set({ dialog: null }),
   setAnalyticsSource: (analyticsSource) => set({ analyticsSource }),
+  setSelectedCheckoutDays: (selectedCheckoutDays) => set({ selectedCheckoutDays }),
   requestSettingsOpen: () => set({ settingsOpenRequested: true }),
   consumeSettingsOpenRequest: () => set({ settingsOpenRequested: false }),
   reset: () => set(initialState),

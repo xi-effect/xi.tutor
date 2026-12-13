@@ -1,38 +1,55 @@
 import { Button } from '@xipkg/button';
-import { useSubscriptionUiStore } from 'common.subscription';
+import { cn } from '@xipkg/utils';
+import {
+  buildPeriodQuote,
+  isSubscriptionPeriodActive,
+  resolveCheckoutPeriodDays,
+  useSubscriptionUiStore,
+  type CheckoutReturnScreen,
+} from 'common.subscription';
+import { useCurrentSubscription } from 'common.services';
 import { trackSubscriptionPlanSelected } from 'common.utils';
 import { useTranslation } from 'react-i18next';
-import { resolveSubscriptionEntrySource } from '../analytics';
+import { offerAnalytics, resolveSubscriptionEntrySource } from '../analytics';
 
-export const PayAheadButton = () => {
+export const PayAheadButton = ({
+  returnTo = 'overview',
+  block = false,
+}: {
+  returnTo?: CheckoutReturnScreen;
+  block?: boolean;
+}) => {
   const { t } = useTranslation('subscription');
   const openCheckout = useSubscriptionUiStore((state) => state.openCheckout);
+  const subscriptionQuery = useCurrentSubscription();
+  const endsAt = subscriptionQuery.data?.subscription.ends_at;
+  const autoRenew = Boolean(
+    isSubscriptionPeriodActive(endsAt) && subscriptionQuery.data?.auto_renewal,
+  );
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-2">
-      <Button
-        type="button"
-        variant="primary"
-        size="m"
-        className="h-12 w-full rounded-xl font-medium"
-        onClick={() => {
-          trackSubscriptionPlanSelected({
-            source: resolveSubscriptionEntrySource(),
-            currentPlan: 'pro',
-            targetPlan: 'pro',
-            billingPeriod: 'month',
-            wasActive: true,
-            hadSubscription: true,
-            autoRenewWasOn: false,
-          });
-          openCheckout();
-        }}
-      >
-        {t('overview.payNow')}
-      </Button>
-      <p className="text-text-secondary m-0 text-center text-sm leading-5">
-        {t('overview.payNowHint')}
-      </p>
-    </div>
+    <Button
+      type="button"
+      variant="primary"
+      size="m"
+      className={cn('h-10 rounded-xl px-4 font-medium', block && 'h-12 w-full')}
+      onClick={() => {
+        const days = resolveCheckoutPeriodDays(
+          useSubscriptionUiStore.getState().selectedCheckoutDays,
+        );
+        trackSubscriptionPlanSelected({
+          source: resolveSubscriptionEntrySource(),
+          currentPlan: 'pro',
+          targetPlan: 'pro',
+          wasActive: true,
+          hadSubscription: true,
+          autoRenewWasOn: autoRenew,
+          ...offerAnalytics(buildPeriodQuote(days), autoRenew),
+        });
+        openCheckout(returnTo);
+      }}
+    >
+      {t('overview.extend')}
+    </Button>
   );
 };

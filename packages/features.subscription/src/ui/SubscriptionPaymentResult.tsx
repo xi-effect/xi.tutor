@@ -146,6 +146,7 @@ export const SubscriptionPaymentResult = () => {
               result,
               targetPlan: 'pro',
               subscriptionDays: payment.subscription_days ?? undefined,
+              amountRub: payment.amount_roubles ?? undefined,
             });
           });
           const previousEndsAt =
@@ -178,6 +179,8 @@ export const SubscriptionPaymentResult = () => {
                   paymentId,
                   plan: subscription.subscription.plan_kind,
                   billingPeriod: billingPeriodFromSubscriptionDays(payment.subscription_days),
+                  periodDays: payment.subscription_days,
+                  amountRub: payment.amount_roubles ?? undefined,
                 });
               }
               return;
@@ -194,6 +197,7 @@ export const SubscriptionPaymentResult = () => {
               result,
               targetPlan: 'pro',
               subscriptionDays: payment.subscription_days ?? undefined,
+              amountRub: payment.amount_roubles ?? undefined,
             });
           });
           if (!cancelled) setPhase('cancelled');
