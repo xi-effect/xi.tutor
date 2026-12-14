@@ -6,7 +6,7 @@ import {
   prepareLegacyYjsStoreSnapshot,
   repairMigratedBoardStore,
 } from './migrateLegacyTldrawSnapshot';
-import { ensureYjsStorePopulated } from './parseYjsBoardDoc';
+import { ensureYjsStorePopulated, findLegacyBoardArray } from './parseYjsBoardDoc';
 import { BOARD_SCHEMA_VERSION } from './yjsConstants';
 import {
   deleteYjsRecordFully,
@@ -26,7 +26,8 @@ type HydrateBoardStoreArgs = {
   seedIfEmpty?: boolean;
 };
 
-export type HydrateBoardStoreResult = 'hydrated' | 'seeded' | 'empty' | 'migration-error';
+export type HydrateBoardStoreResult =
+  'hydrated' | 'seeded' | 'empty' | { type: 'migration-error'; reason: string; legacy: boolean };
 
 export function hydrateBoardStoreFromYjs({
   store,
@@ -36,9 +37,9 @@ export function hydrateBoardStoreFromYjs({
   ydocId,
   seedIfEmpty = false,
 }: HydrateBoardStoreArgs): HydrateBoardStoreResult {
-  ensureYjsStorePopulated(yDoc, ydocId, yStore);
+  const source = yStore.yarray.length ? yStore.yarray : findLegacyBoardArray(yDoc, ydocId);
 
-  if (!yStore.yarray.length) {
+  if (!source) {
     if (!seedIfEmpty) return 'empty';
 
     const docSnapshot = store.getStoreSnapshot();
@@ -62,14 +63,8 @@ export function hydrateBoardStoreFromYjs({
     throw new Error('No schema found in the yjs doc');
   }
 
-  const allYjsRecords = yStore.yarray.toJSON().map(({ val }) => val) as DrRecord[];
+  const allYjsRecords = source.toJSON().map(({ val }) => val) as DrRecord[];
   const legacySessionRecords = allYjsRecords.filter((r) => !isDocumentRecord(store, r));
-
-  if (legacySessionRecords.length > 0) {
-    yDoc.transact(() => {
-      for (const r of legacySessionRecords) deleteYjsRecordFully(yStore, r.id);
-    }, 'init-cleanup-session');
-  }
 
   const records = allYjsRecords.filter((r) => isDocumentRecord(store, r));
   const storeSnapshot = Object.fromEntries(records.map((r) => [r.id, r]));
@@ -92,8 +87,11 @@ export function hydrateBoardStoreFromYjs({
   });
 
   if (migrationResult.type === 'error') {
-    console.warn('Schema updated, refresh.');
-    return 'migration-error';
+    return {
+      type: 'migration-error',
+      reason: String(migrationResult.reason),
+      legacy: prepared.wasLegacy,
+    };
   }
 
   let migratedStore = migrationResult.value as Record<string, DrRecord>;
@@ -107,6 +105,19 @@ export function hydrateBoardStoreFromYjs({
   migratedStore = pruneBoardRecordsForPersistence(migratedStore);
 
   const shouldWriteBack = prepared.wasLegacy || recordsNeedWriteBack(records, migratedStore);
+
+  // Загрузка документа — чужое состояние, не жест пользователя. Иначе первый undo
+  // сотрёт доску и уйдёт на сервер одним большим откатом.
+  store.mergeRemoteChanges(() => {
+    loadSnapshot(store, { store: migratedStore, schema: ourSchema });
+  });
+
+  ensureYjsStorePopulated(yDoc, ydocId, yStore);
+  if (legacySessionRecords.length > 0) {
+    yDoc.transact(() => {
+      for (const r of legacySessionRecords) deleteYjsRecordFully(yStore, r.id);
+    }, 'init-cleanup-session');
+  }
 
   if (shouldWriteBack) {
     yDoc.transact(() => {
@@ -123,11 +134,6 @@ export function hydrateBoardStoreFromYjs({
     }, 'init');
   }
 
-  // Загрузка документа — чужое состояние, не жест пользователя. Иначе первый undo
-  // сотрёт доску и уйдёт на сервер одним большим откатом.
-  store.mergeRemoteChanges(() => {
-    loadSnapshot(store, { store: migratedStore, schema: ourSchema });
-  });
   return 'hydrated';
 }
 

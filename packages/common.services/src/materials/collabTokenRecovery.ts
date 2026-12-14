@@ -85,8 +85,8 @@ function matchesRejectedToken(
   rejectedToken: string,
   ydocId: string,
 ): boolean {
-  if (rejectedToken && data.content_token === rejectedToken) return true;
-  return Boolean(ydocId) && data.ydoc_id === ydocId;
+  if (ydocId) return data.ydoc_id === ydocId;
+  return Boolean(rejectedToken) && data.content_token === rejectedToken;
 }
 
 /**
@@ -118,6 +118,8 @@ export async function fetchFreshContentToken(
       const url = storageItemUrl(query.queryKey);
       if (!url) return;
 
+      const original = query.state.data;
+      if (!isContentYDocItem(original)) return;
       try {
         const axiosInstance = await getAxiosInstance();
         const response = await axiosInstance({
@@ -126,7 +128,20 @@ export async function fetchFreshContentToken(
           headers: { 'Content-Type': 'application/json' },
         });
         const data: unknown = response.data;
-        if (!isContentYDocItem(data)) return;
+        if (!isContentYDocItem(data) || data.ydoc_id !== original.ydoc_id) return;
+        // Пока шёл GET, материал мог смениться или получить более свежий токен.
+        const current = queryClient.getQueryData(query.queryKey);
+        if (current !== original) {
+          if (
+            isContentYDocItem(current) &&
+            current.ydoc_id === original.ydoc_id &&
+            current.content_token &&
+            current.content_token !== rejectedToken
+          ) {
+            fresh = current.content_token;
+          }
+          return;
+        }
         if (!data.content_token || data.content_token === rejectedToken) return;
 
         queryClient.setQueryData(query.queryKey, data);

@@ -48,6 +48,32 @@ describe('fetchFreshContentToken', () => {
     vi.mocked(getAxiosInstance).mockResolvedValue(axiosMock as never);
   });
 
+  it('не применяет токен другого документа', async () => {
+    const client = new QueryClient();
+    const key = [MaterialsQueryKey.StorageItem, 'material-1'];
+    const original = { ydoc_id: 'doc-1', content_token: 'expired' };
+    client.setQueryData(key, original);
+    axiosMock.mockResolvedValue({ data: { ydoc_id: 'doc-2', content_token: 'fresh' } });
+    expect(
+      await fetchFreshContentToken(client, { rejectedToken: 'expired', ydocId: 'doc-1' }),
+    ).toBeNull();
+    expect(client.getQueryData(key)).toEqual(original);
+  });
+
+  it('не затирает более новый токен запоздалым ответом', async () => {
+    const client = new QueryClient();
+    const key = [MaterialsQueryKey.StorageItem, 'material-1'];
+    client.setQueryData(key, { ydoc_id: 'doc-1', content_token: 'expired' });
+    axiosMock.mockImplementation(async () => {
+      client.setQueryData(key, { ydoc_id: 'doc-1', content_token: 'newest' });
+      return { data: { ydoc_id: 'doc-1', content_token: 'stale' } };
+    });
+    expect(
+      await fetchFreshContentToken(client, { rejectedToken: 'expired', ydocId: 'doc-1' }),
+    ).toBe('newest');
+    expect(client.getQueryData(key)).toMatchObject({ content_token: 'newest' });
+  });
+
   it('запрашивает storage-item и кладёт в кэш только новый токен', async () => {
     const queryClient = new QueryClient();
     const queryKey = [MaterialsQueryKey.StorageItem, 'material-1'];

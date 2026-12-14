@@ -288,3 +288,4 @@ export {
   getAppWeekdayIndex,
   type ZonedDateParts,
 } from './src/appTimeZone';
+export { reportCallProblem, setCallProblemReporter } from './src/callProblem';

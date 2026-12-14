@@ -49,6 +49,16 @@ export function getYjsBoardDocInfo(doc: Y.Doc): YjsBoardDocInfo {
   };
 }
 
+// Читаем исходный массив без переноса записей до проверки схемы.
+export function findLegacyBoardArray(yDoc: Y.Doc, ydocId: string) {
+  for (const key of yDoc.share.keys()) {
+    if (key === `tl_${ydocId}` || !key.startsWith('tl_')) continue;
+    const array = yDoc.getArray<{ key: string; val: DrRecord }>(key);
+    if (array.length) return array;
+  }
+  return undefined;
+}
+
 /**
  * При дублировании доски бэкенд копирует бинарный Y.Doc, но записи остаются в `tl_{sourceId}`.
  * Клиент читает `tl_{currentYdocId}` — переносим данные из непустого legacy-массива.
@@ -61,12 +71,8 @@ export function ensureYjsStorePopulated(
   const currentKey = `tl_${ydocId}`;
 
   if (yStore.yarray.length === 0) {
-    for (const [key] of yDoc.share.entries()) {
-      if (key === currentKey || !key.startsWith('tl_')) continue;
-
-      const candidateArr = yDoc.getArray<{ key: string; val: DrRecord }>(key);
-      if (candidateArr.length === 0) continue;
-
+    const candidateArr = findLegacyBoardArray(yDoc, ydocId);
+    if (candidateArr) {
       yDoc.transact(() => {
         for (const item of candidateArr.toJSON()) {
           yStore.set(item.key, item.val);
@@ -74,7 +80,6 @@ export function ensureYjsStorePopulated(
         // Иначе дубликат 13 MB доски = 26 MB: исходный массив остаётся навсегда.
         candidateArr.delete(0, candidateArr.length);
       }, 'duplicate-migration');
-      break;
     }
   }
 

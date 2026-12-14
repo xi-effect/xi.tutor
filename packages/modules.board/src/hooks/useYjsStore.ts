@@ -173,6 +173,8 @@ type SharedEntry = {
   releaseTimer: number | null;
   /** Одно восстановление на отклонённый content_token, общее для всех потребителей сокета. */
   tokenRecovery: CollabRecovery | null;
+  /** Токен последней попытки авторизации может отличаться от текущего значения из props. */
+  attemptedToken: string;
   authFailureNotified: boolean;
 };
 
@@ -238,6 +240,7 @@ function getOrCreateShared(
     storageToken,
     releaseTimer: null,
     tokenRecovery: null,
+    attemptedToken: storageToken,
     authFailureNotified: false,
   };
 
@@ -249,7 +252,10 @@ function getOrCreateShared(
   entry.provider = new HocuspocusProvider({
     name: ydocId,
     document: yDoc,
-    token: () => entry.storageToken,
+    token: () => {
+      entry.attemptedToken = entry.storageToken;
+      return entry.attemptedToken;
+    },
     forceSyncInterval: 20_000,
     // v4: клиент и сервер выкатываются вместе. Нужен, чтобы два провайдера
     // с одним document name могли жить на одном WebSocket (иначе attach() бросит).
@@ -264,7 +270,11 @@ function getOrCreateShared(
 
 function connectSharedProvider(provider: HocuspocusProvider) {
   provider.attach();
-  void provider.configuration.websocketProvider.connect();
+  const socket = provider.configuration.websocketProvider;
+  // Повторный connect отменяет выполняющуюся попытку Hocuspocus.
+  if (!socket.shouldConnect && socket.status === WebSocketStatus.Disconnected) {
+    void socket.connect();
+  }
 }
 
 function releaseShared(entry: SharedEntry) {
@@ -463,16 +473,24 @@ export function useYjsStore({
       });
     };
 
+    let disposed = false;
     const handleAuthFailed = ({ reason }: onAuthenticationFailedParameters) => {
-      if (!isRecoverableCollabAuthReason(reason)) {
-        reportAuthFailure(reason);
+      const failedToken = sharedEntry.attemptedToken;
+      const socket = provider.configuration.websocketProvider;
+      if (failedToken !== sharedEntry.storageToken) {
+        // Токен сменился, пока ждали ответ. При refresh переподключение уже запланировано.
+        if (!sharedEntry.tokenRecovery) void provider.sendToken();
         return;
       }
 
-      const failedToken = sharedEntry.storageToken;
-      const socket = provider.configuration.websocketProvider;
-      // Ответ на уже заменённый токен не должен гасить новое соединение.
-      if (sharedEntry.tokenRecovery && sharedEntry.tokenRecovery.token !== failedToken) return;
+      // Новый токен тоже отклонён. Не запускаем цепочку refresh до успешного authenticated.
+      const retryDenied =
+        sharedEntry.tokenRecovery && sharedEntry.tokenRecovery.token !== failedToken;
+      if (retryDenied || !isRecoverableCollabAuthReason(reason)) {
+        socket.disconnect();
+        reportAuthFailure(reason);
+        return;
+      }
       // Повторный mount эффекта не должен оставлять сокет с тем же токеном.
       socket.disconnect();
       sharedEntry.tokenRecovery = shareCollabRecovery(sharedEntry.tokenRecovery, failedToken, () =>
@@ -488,21 +506,32 @@ export function useYjsStore({
         }),
       );
 
-      void sharedEntry.tokenRecovery.promise.then((outcome) => {
-        if (outcome === 'refreshed') {
-          sharedEntry.authFailureNotified = false;
-          return;
-        }
-        if (outcome === 'cancelled') return;
+      const recovery = sharedEntry.tokenRecovery;
+      void recovery.promise.then(
+        (outcome) => {
+          if (disposed || sharedEntry.tokenRecovery !== recovery) return;
+          if (outcome === 'refreshed') {
+            sharedEntry.authFailureNotified = false;
+            return;
+          }
+          if (outcome === 'cancelled') return;
 
-        reportAuthFailure(reason);
-        if (sharedEntry.authFailureNotified) return;
-        sharedEntry.authFailureNotified = true;
-        toast(i18n.t('toast.collabAccessError', { ns: 'board' }));
-      });
+          reportAuthFailure(reason);
+          if (sharedEntry.authFailureNotified) return;
+          sharedEntry.authFailureNotified = true;
+          toast(i18n.t('toast.collabAccessError', { ns: 'board' }));
+        },
+        () => {
+          if (disposed || sharedEntry.tokenRecovery !== recovery) return;
+          sharedEntry.tokenRecovery = null;
+          reportAuthFailure('Socket reconnect failed');
+        },
+      );
     };
 
     const handleAuthenticated = ({ scope }: onAuthenticatedParameters) => {
+      sharedEntry.tokenRecovery = null;
+      sharedEntry.authFailureNotified = false;
       setServerReadonly(scope === 'readonly');
     };
 
@@ -902,9 +931,11 @@ export function useYjsStore({
             seedIfEmpty: !sharedEntry.yjsDocumentHydrated,
           });
 
-          if (result === 'migration-error') {
+          if (typeof result === 'object' && result.type === 'migration-error') {
             const problem = reportBoardProblem('yjs-hydrate', 'Schema migration failed', {
-              ydocId,
+              reason: result.reason,
+              legacy: result.legacy,
+              source: 'sync',
             });
             setStoreWithStatus({
               status: 'error',
@@ -1035,6 +1066,7 @@ export function useYjsStore({
     }
 
     return () => {
+      disposed = true;
       // Сначала дописываем pending в Y.Doc — иначе локальные удаления (ластик)
       // остаются только в store и не уходят в Hocuspocus.
       // Пачку «сняли весь документ» при размонтировании не пишем: это не очистка доски.
