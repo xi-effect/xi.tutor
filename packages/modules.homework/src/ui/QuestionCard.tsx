@@ -10,7 +10,7 @@ import { cardMenuItemClass, cardMenuSurfaceClass } from 'common.ui';
 import { moveBlock } from 'modules.editor/blocks';
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { duplicateQuestion } from '../model';
+import { checkAnswer, duplicateQuestion } from '../model';
 import { isChoiceQuestionType, type HomeworkQuestion } from '../types';
 import { PreviewContext } from '../previewContext';
 import { HomeworkPreview } from './HomeworkPreview';
@@ -43,9 +43,13 @@ export function QuestionCard({
   return (
     <NodeViewWrapper contentEditable={false}>
       {preview ? (
-        <HomeworkPreview key={preview.reset} question={question} />
+        preview.render ? (
+          preview.render(question)
+        ) : (
+          <HomeworkPreview key={preview.reset} question={question} />
+        )
       ) : (
-        <div className="hw-answer" data-active={selected}>
+        <div data-answer-id={question.id} className="hw-answer" data-active={selected}>
           <div className="text-text-secondary flex items-center gap-1">
             <div
               role="button"
@@ -72,6 +76,9 @@ export function QuestionCard({
               {t('types.' + type)}
               {required ? ' *' : ''}
             </span>
+            <small className="text-text-secondary hidden sm:block">
+              {t(checkAnswer(question, '') === null ? 'manual' : 'automatic')}
+            </small>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <button className="hw-icon" aria-label={t('more')}>

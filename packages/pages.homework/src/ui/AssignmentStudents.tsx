@@ -67,7 +67,11 @@ const StudentLine = ({
         </div>
         <StatusLabel kind="student" status={row.status} />
         <FlagList flags={row.flags} />
-        <RatioLabel done={row.answersFilled} total={row.answerCount} withBar />
+        {row.answerCount > 0 ? (
+          <RatioLabel done={row.answersFilled} total={row.answerCount} withBar />
+        ) : (
+          <span>—</span>
+        )}
         <span className="text-text-secondary text-xs leading-4">
           {row.submittedAt ? formatSubmittedAt(row.submittedAt) : t('symbols.empty')}
         </span>
@@ -90,7 +94,11 @@ const StudentLine = ({
         <StatusLabel kind="student" status={row.status} />
         <FlagList flags={row.flags} />
       </div>
-      <RatioLabel done={row.answersFilled} total={row.answerCount} withBar />
+      {row.answerCount > 0 ? (
+        <RatioLabel done={row.answersFilled} total={row.answerCount} withBar />
+      ) : (
+        <span>—</span>
+      )}
       {row.submittedAt ? (
         <span className="text-text-primary text-s-base">{formatSubmittedAt(row.submittedAt)}</span>
       ) : (
@@ -107,7 +115,7 @@ export const AssignmentStudents = ({
   isMobile,
 }: {
   view: AssignmentView;
-  onCheck: () => void;
+  onCheck: (row: StudentRowModel) => void;
   isMobile: boolean;
 }) => {
   const { t } = useTranslation('homework');
@@ -144,7 +152,12 @@ export const AssignmentStudents = ({
               </div>
             )}
             {visible.map((row) => (
-              <StudentLine key={row.studentId} row={row} onCheck={onCheck} isMobile={isMobile} />
+              <StudentLine
+                key={row.studentId}
+                row={row}
+                onCheck={() => onCheck(row)}
+                isMobile={isMobile}
+              />
             ))}
             {remaining > 0 ? (
               <button

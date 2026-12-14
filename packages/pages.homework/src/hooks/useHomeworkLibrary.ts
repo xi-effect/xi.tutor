@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cloneHomeworkContent, emptyHomeworkContent, type HomeworkDraft } from 'modules.homework';
-import { readHomeworkLibrary, writeHomeworkLibrary } from '../storage';
+import { STORAGE_KEY, readHomeworkLibrary, writeHomeworkLibrary } from '../storage';
 import { MAX_HOMEWORK_TITLE_LENGTH, type HomeworkItem } from '../types';
 
 const copySuffix = ' (копия)';
@@ -23,40 +23,40 @@ const readLibrary = () => {
 export const useHomeworkLibrary = () => {
   const [snapshot, setSnapshot] = useState(readLibrary);
   const [isLoading, setIsLoading] = useState(false);
-  const itemsRef = useRef(snapshot.items);
-  itemsRef.current = snapshot.items;
-
-  const commit = (updater: (current: HomeworkItem[]) => HomeworkItem[], strict = false) => {
-    const next = updater(strict ? readHomeworkLibrary(true) : itemsRef.current);
-    writeHomeworkLibrary(next, strict);
-    itemsRef.current = next;
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY || event.key === null) setSnapshot(readLibrary());
+    };
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, []);
+  const commit = (updater: (current: HomeworkItem[]) => HomeworkItem[]) => {
+    const next = updater(readHomeworkLibrary(true));
+    writeHomeworkLibrary(next, true);
     setSnapshot({ items: next, isError: false });
-    return next;
   };
-
-  const updateItem = (id: string, patch: Partial<HomeworkItem>) => {
-    commit((current) =>
-      current.map((item) => (item.id === id ? { ...item, ...patch, updatedAt: nowIso() } : item)),
-    );
+  const change = (id: string, update: (item: HomeworkItem) => Partial<HomeworkItem>) => {
+    commit((items) => {
+      if (!items.some((i) => i.id === id)) throw new Error('Missing homework');
+      return items.map((i) => (i.id === id ? { ...i, ...update(i), updatedAt: nowIso() } : i));
+    });
   };
-
-  const saveDraft = (id: string, draft: HomeworkDraft) => {
-    commit((current) => {
-      const source = current.find((item) => item.id === id);
-      if (!source) throw new Error('Homework no longer exists');
-      if (source.attempts.length)
-        throw Object.assign(new Error('Submission exists'), { status: 409 });
-      return current.map((item) =>
-        item === source ? { ...item, ...draft, updatedAt: nowIso() } : item,
-      );
-    }, true);
-  };
-
-  const createAssignment = (title: string, description: string, copy?: HomeworkDraft) => {
+  const saveDraft = (id: string, draft: HomeworkDraft) =>
+    change(id, (item) => {
+      if (item.attempts.length || item.archived)
+        throw Object.assign(new Error('Read only'), { status: 409 });
+      return { title: draft.title, description: draft.description, content: draft.content };
+    });
+  const createAssignment = (
+    title: string,
+    description: string,
+    copy?: HomeworkDraft,
+    kind: HomeworkItem['kind'] = 'assignment',
+  ) => {
     const timestamp = nowIso();
     const next: HomeworkItem = {
       id: crypto.randomUUID(),
-      kind: 'assignment',
+      kind,
       archived: false,
       title,
       description,
@@ -68,7 +68,7 @@ export const useHomeworkLibrary = () => {
       createdAt: timestamp,
       updatedAt: timestamp,
     };
-    commit((current) => [next, ...current], Boolean(copy));
+    commit((current) => [next, ...current]);
     return next.id;
   };
 
@@ -84,15 +84,9 @@ export const useHomeworkLibrary = () => {
         archived: false,
         title: withCopySuffix(source.title),
         content: cloneHomeworkContent(source.content),
-        classrooms: source.classrooms.map((classroom) => ({
-          ...classroom,
-          memberIds: [...classroom.memberIds],
-        })),
-        students: source.students.map((student) => ({ ...student })),
-        targets: source.targets.map((target) => ({
-          ...target,
-          studentIds: [...target.studentIds],
-        })),
+        classrooms: [],
+        students: [],
+        targets: [],
         attempts: [],
         createdAt: timestamp,
         updatedAt: timestamp,
@@ -154,7 +148,7 @@ export const useHomeworkLibrary = () => {
     setIsLoading(true);
     window.setTimeout(() => {
       const next = readLibrary();
-      itemsRef.current = next.items;
+
       setSnapshot(next);
       setIsLoading(false);
     }, 240);
@@ -164,7 +158,7 @@ export const useHomeworkLibrary = () => {
     items: snapshot.items,
     isLoading,
     isError: snapshot.isError,
-    updateItem,
+    change,
     saveDraft,
     createAssignment,
     copyDraft: (draft: HomeworkDraft) =>

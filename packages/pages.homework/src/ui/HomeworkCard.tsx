@@ -33,12 +33,13 @@ export const HomeworkCard = ({ item, actions, className }: HomeworkCardProps) =>
         <HomeworkActionsMenu item={item} actions={actions} />
       </div>
 
-      <ClampText
-        text={item.title}
-        lines={2}
-        className="text-text-primary mt-4 text-base leading-5 font-medium"
-      />
-
+      <button className="text-left hover:underline" onClick={() => actions.edit(item.id)}>
+        <ClampText
+          text={item.title}
+          lines={2}
+          className="text-text-primary mt-4 text-base leading-5 font-medium"
+        />
+      </button>
       <div className="mt-2 flex flex-col gap-0.5">
         <p className="text-text-secondary m-0 text-xs leading-4">
           {t('meta.answers', { count: answerCount })}
@@ -54,7 +55,7 @@ export const HomeworkCard = ({ item, actions, className }: HomeworkCardProps) =>
         type="button"
         variant="secondary"
         className="mt-auto h-9 w-full"
-        onClick={actions.unavailable}
+        onClick={() => actions.useTemplate(item)}
         data-umami-event="homework-use-template"
       >
         {t('actions.useTemplate')}

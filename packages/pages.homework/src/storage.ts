@@ -10,7 +10,7 @@ import type {
   HomeworkTarget,
 } from './types';
 
-const STORAGE_KEY = 'sovlium.homework.prototype.v2';
+export const STORAGE_KEY = 'sovlium.homework.prototype.v2';
 
 export class HomeworkLibraryReadError extends Error {
   constructor() {
@@ -104,7 +104,7 @@ const isHomeworkItem = (value: unknown): value is HomeworkItem => {
   );
 };
 
-export const readHomeworkLibrary = (strict = false): HomeworkItem[] => {
+export const readHomeworkLibrary = (strict = true): HomeworkItem[] => {
   if (typeof window === 'undefined') return createMockHomework();
 
   let raw: string | null;
@@ -114,7 +114,11 @@ export const readHomeworkLibrary = (strict = false): HomeworkItem[] => {
     throw new HomeworkLibraryReadError();
   }
 
-  if (!raw) return createMockHomework();
+  if (!raw) {
+    const seed = createMockHomework();
+    writeHomeworkLibrary(seed);
+    return seed;
+  }
 
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -135,7 +139,7 @@ export const readHomeworkLibrary = (strict = false): HomeworkItem[] => {
   }
 };
 
-export const writeHomeworkLibrary = (items: HomeworkItem[], strict = false) => {
+export const writeHomeworkLibrary = (items: HomeworkItem[], strict = true) => {
   if (typeof window === 'undefined') return;
 
   try {

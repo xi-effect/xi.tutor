@@ -20,6 +20,8 @@ type EditorHeaderProps = {
   locked: boolean;
   onRetry: () => void;
   onCopy: () => void;
+  onPrimary: () => void;
+  template: boolean;
   mode: EditorMode;
   onTitle: (title: string) => void;
   onBack: () => void;
@@ -35,6 +37,8 @@ export const EditorHeader = ({
   locked,
   onRetry,
   onCopy,
+  onPrimary,
+  template,
   mode,
   onTitle,
   onBack,
@@ -53,7 +57,7 @@ export const EditorHeader = ({
 
   return (
     <div className="flex shrink-0 flex-col">
-      <header className="grid min-h-14 w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 bg-transparent px-2">
+      <header className="grid min-h-14 w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 bg-transparent px-2 sm:px-5">
         <Button
           type="button"
           variant="none"
@@ -87,8 +91,12 @@ export const EditorHeader = ({
               {t('status.' + status)}
             </span>
           )}
-          <Button size="s" disabled={!locked} onClick={locked ? onCopy : undefined}>
-            {t(locked ? 'copy' : 'assign')}
+          <Button
+            size="s"
+            className="!h-9 shrink-0 rounded-[10px] px-4"
+            onClick={locked ? onCopy : onPrimary}
+          >
+            {t(locked ? 'copy' : template ? 'useTemplate' : 'assign')}
           </Button>
         </div>
       </header>

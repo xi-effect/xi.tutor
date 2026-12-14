@@ -46,21 +46,21 @@ export const HomeworkActionsMenu = ({ item, actions }: HomeworkActionsMenuProps)
     key: 'edit',
     label: t('menu.edit'),
     icon: Edit,
-    onSelect: () => (mode === 'template' ? actions.unavailable() : actions.edit(item.id)),
+    onSelect: () => actions.edit(item.id),
     umami: 'homework-edit',
   };
   const view: MenuEntry = {
     key: 'view',
     label: t('menu.view'),
     icon: Eyeon,
-    onSelect: actions.unavailable,
+    onSelect: () => actions.edit(item.id),
     umami: 'homework-view',
   };
   const assign: MenuEntry = {
     key: 'assign',
-    label: t(mode === 'draft' ? 'menu.assign' : 'menu.assignMore'),
+    label: t(mode === 'draft' ? 'menu.assign' : 'flow.manage'),
     icon: UserPlus,
-    onSelect: actions.unavailable,
+    onSelect: () => actions.assign(item.id),
     umami: 'homework-assign',
   };
   const duplicate: MenuEntry = {
@@ -104,13 +104,21 @@ export const HomeworkActionsMenu = ({ item, actions }: HomeworkActionsMenuProps)
     mode === 'template'
       ? [edit, duplicate]
       : mode === 'archived'
-        ? [restore, duplicate]
+        ? [view, restore, duplicate]
         : mode === 'draft'
           ? [edit, assign, duplicate, saveAsTemplate]
           : mode === 'locked'
             ? [view, assign, duplicate, saveAsTemplate]
             : [edit, assign, duplicate, saveAsTemplate];
 
+  if (item.targets.length || item.attempts.length)
+    items.splice(1, 0, {
+      key: 'results',
+      label: t('flow.results'),
+      icon: FilePlus,
+      onSelect: () => actions.results(item.id),
+      umami: 'homework-results',
+    });
   const trailing =
     mode === 'archived' || mode === 'draft' || mode === 'template' ? remove : archive;
 
@@ -138,6 +146,7 @@ export const HomeworkActionsMenu = ({ item, actions }: HomeworkActionsMenuProps)
           type="button"
           variant="none"
           size="icon"
+          aria-label={t('columns.actions')}
           className={cardMenuButtonClass}
           data-umami-event="homework-actions-menu-open"
           onClick={(event) => event.stopPropagation()}

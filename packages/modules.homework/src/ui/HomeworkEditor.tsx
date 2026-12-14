@@ -25,6 +25,9 @@ type Props = {
   initial: HomeworkDraft;
   fallbackTitle: string;
   locked?: boolean;
+  archived?: boolean;
+  template?: boolean;
+  onPrimary?: (draft: HomeworkDraft) => void;
   onSave: (draft: HomeworkDraft, meta: HomeworkEditorSaveMeta) => void | Promise<void>;
   onCopy: (draft: HomeworkDraft) => void;
   onBack: () => void;
@@ -35,6 +38,9 @@ export function HomeworkEditor({
   initial,
   fallbackTitle,
   locked = false,
+  template = false,
+  archived = false,
+  onPrimary,
   onSave,
   onBack,
   onCopy,
@@ -67,8 +73,10 @@ export function HomeworkEditor({
     else progress.current.delete(id);
     setFilled(progress.current.size);
   }, []);
-  const previewState = useMemo(() => ({ report, reset }), [report, reset]);
+  const values = useRef<Record<string, string | string[]>>({});
+  const previewState = useMemo(() => ({ report, reset, values: values.current }), [report, reset]);
   const resetPreview = () => {
+    values.current = {};
     progress.current.clear();
     setFilled(0);
     setReset((r) => r + 1);
@@ -186,6 +194,10 @@ export function HomeworkEditor({
       <EditorHeader
         title={draft.title}
         mode={mode}
+        template={template}
+        onPrimary={async () => {
+          if ((await flush()) && saved.current === revision.current) onPrimary?.(snapshot());
+        }}
         locked={blocked}
         status={status}
         onRetry={() => void flush()}
@@ -201,18 +213,35 @@ export function HomeworkEditor({
         }}
         onMode={(next) => {
           if (next !== mode) {
-            resetPreview();
+            if (next === 'preview' && editor) {
+              progress.current.clear();
+              for (const q of answers(editor.state.doc)) {
+                const value = values.current[q.id];
+                const valid = (id: string) => q.options.some((o) => o.id === id);
+                if (Array.isArray(value) && q.type === 'multiple_choice')
+                  values.current[q.id] = value.filter(valid);
+                if (
+                  typeof value === 'string' &&
+                  ['dropdown', 'single_choice'].includes(q.type) &&
+                  !valid(value)
+                )
+                  delete values.current[q.id];
+                const v = values.current[q.id];
+                if (Array.isArray(v) ? v.length : v?.trim()) progress.current.add(q.id);
+              }
+              setFilled(progress.current.size);
+            }
             setMode(next);
           }
         }}
       />
       {blocked && (
         <div role="status" className="bg-status-info-background px-3 py-2 text-center text-sm">
-          {t('locked')} {conflict && t('conflict')}
+          {t(archived ? 'archived' : 'locked')} {conflict && t('conflict')}
         </div>
       )}
-      <div hidden={mode === 'settings'} className="min-h-0 flex-1 overflow-y-auto">
-        <main className="mx-auto w-full max-w-[820px] px-4 pb-24 sm:px-9">
+      <div hidden={mode === 'settings'} className="min-h-0 flex-1 overflow-y-auto sm:px-5">
+        <main className="bg-background-surface mx-auto mb-16 w-full max-w-[856px] px-4 pb-16 sm:mt-4 sm:min-h-[76vh] sm:rounded-2xl sm:px-12">
           {preview && (
             <div className="text-text-secondary mb-4 pt-4 text-sm">
               <div className="flex flex-wrap items-center gap-3">
@@ -250,8 +279,9 @@ export function HomeworkEditor({
         </main>
       </div>
       {mode === 'settings' && (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-xl px-4 py-6">
+        <div className="min-h-0 flex-1 overflow-y-auto sm:px-5">
+          <div className="bg-background-surface mx-auto my-4 w-full max-w-2xl rounded-2xl p-5 sm:p-8">
+            <h2 className="text-text-primary mb-6 text-xl font-semibold">{t('settingsTitle')}</h2>
             <AssignmentSettings
               locked={blocked}
               description={draft.description}

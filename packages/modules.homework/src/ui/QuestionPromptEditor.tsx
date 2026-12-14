@@ -35,7 +35,9 @@ import { cn } from '@xipkg/utils';
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { File, Code } from '@xipkg/icons';
+import katex from 'katex';
+import { useEffect } from 'react';
+import { File, Code, Undo } from '@xipkg/icons';
 import {
   addRowAfter,
   addColumnAfter,
@@ -53,7 +55,13 @@ import { createQuestion } from '../model';
 import { insertBlock, blockContent, type PromptBlockKind } from './promptBlocks';
 import './promptEditor.css';
 
-const IMAGE_LIMIT = 300 * 1024;
+function MathPreview({ value }: { value: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (ref.current) katex.render(value, ref.current, { throwOnError: false, trust: false });
+  }, [value]);
+  return <span className="block max-w-full overflow-auto py-1" ref={ref} />;
+}
 
 const BLOCKS: { kind: PromptBlockKind; labelKey: string; Icon: typeof Text }[] = [
   { kind: 'paragraph', labelKey: 'blocks.text', Icon: Text },
@@ -132,6 +140,23 @@ export function QuestionPromptEditor({ editor, editable }: { editor: Editor; edi
   const materialRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [formula, setFormula] = useState<string | null>(null);
+  const editAt = useRef<number | null>(null);
+  useEffect(() => {
+    const root = editor.view.dom;
+    const click = (event: globalThis.MouseEvent) => {
+      if (!editor.isEditable || !(event.target instanceof Element)) return;
+      const el = event.target.closest('.tiptap-mathematics-render');
+      if (!el) return;
+      const pos = editor.view.posAtDOM(el, 0);
+      const node = editor.state.doc.nodeAt(pos);
+      if (node?.type.name === 'inlineMath') {
+        editAt.current = pos;
+        setFormula(node.attrs.latex);
+      }
+    };
+    root.addEventListener('click', click);
+    return () => root.removeEventListener('click', click);
+  }, [editor]);
   const inTable = useEditorState({ editor, selector: ({ editor: e }) => isInTable(e.state) });
   const limitReached = open && answers(editor.state.doc).length >= MAX_ANSWERS;
   useEditorState({
@@ -175,10 +200,7 @@ export function QuestionPromptEditor({ editor, editable }: { editor: Editor; edi
 
   const onImage = (file: globalThis.File | undefined, material = false) => {
     if (!file) return;
-    if (!material && file.size > IMAGE_LIMIT) {
-      toast(t('toolbar.imageTooLarge'));
-      return;
-    }
+
     const reader = new FileReader();
     reader.onerror = () => toast.error(t('readError'));
     reader.onload = () => {
@@ -206,11 +228,11 @@ export function QuestionPromptEditor({ editor, editable }: { editor: Editor; edi
     <div>
       {editable && (
         <>
-          <div className="bg-background-page sticky top-0 z-10 flex flex-wrap items-center gap-2 py-2">
+          <div className="bg-background-surface border-border-default sticky top-0 z-10 mb-5 flex flex-wrap items-center gap-1 border-b py-3">
             <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
               <DropdownMenuTrigger asChild>
-                <button className="text-text-secondary hover:bg-background-subtle flex items-center gap-1 rounded-lg px-2 py-1 text-sm">
-                  <Add className="fill-icon-secondary size-5" />
+                <button className="text-text-link bg-status-info-background flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium">
+                  <Add className="fill-icon-brand size-5" />
                   {t('addBlock')}
                 </button>
               </DropdownMenuTrigger>
@@ -257,7 +279,13 @@ export function QuestionPromptEditor({ editor, editable }: { editor: Editor; edi
                   <ImageIcon className="size-5" />
                   {t('toolbar.image')}
                 </DropdownMenuItem>
-                <DropdownMenuItem className={menuItemClass} onSelect={() => setFormula('')}>
+                <DropdownMenuItem
+                  className={menuItemClass}
+                  onSelect={() => {
+                    editAt.current = null;
+                    setFormula('');
+                  }}
+                >
                   <Formula className="size-5" />
                   {t('toolbar.formula')}
                 </DropdownMenuItem>
@@ -291,6 +319,43 @@ export function QuestionPromptEditor({ editor, editable }: { editor: Editor; edi
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <div className="ml-auto flex gap-1">
+              <button
+                className="hw-icon"
+                aria-label={t('toolbar.image')}
+                title={t('toolbar.image')}
+                onClick={() => imageRef.current?.click()}
+              >
+                <ImageIcon className="size-5" />
+              </button>
+              <button
+                className="hw-icon"
+                aria-label={t('toolbar.formula')}
+                title={t('toolbar.formula')}
+                onClick={() => {
+                  editAt.current = null;
+                  setFormula('');
+                }}
+              >
+                <Formula className="size-5" />
+              </button>
+              <button
+                className="hw-icon"
+                aria-label={t('undo')}
+                title={t('undo')}
+                onClick={() => editor.chain().focus().undo().run()}
+              >
+                <Undo className="size-4" />
+              </button>
+              <button
+                className="hw-icon"
+                aria-label={t('redo')}
+                title={t('redo')}
+                onClick={() => editor.chain().focus().redo().run()}
+              >
+                <Undo className="size-4 -scale-x-100" />
+              </button>
+            </div>
             {inTable &&
               Object.entries({
                 addRowAfter,
@@ -312,11 +377,20 @@ export function QuestionPromptEditor({ editor, editable }: { editor: Editor; edi
               ))}
             {formula !== null && (
               <form
-                className="flex min-w-0 basis-full items-center gap-2 text-sm sm:flex-1"
+                className="flex min-w-0 basis-full items-center gap-2 text-sm"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (formula.trim())
-                    editor.chain().focus().insertInlineMath({ latex: formula.trim() }).run();
+                  if (!formula.trim()) return;
+                  try {
+                    katex.renderToString(formula, { throwOnError: true, trust: false });
+                  } catch {
+                    toast.error(t('mathError'));
+                    return;
+                  }
+                  const pos = editAt.current;
+                  if (pos !== null && editor.state.doc.nodeAt(pos)?.type.name === 'inlineMath')
+                    editor.chain().focus().updateInlineMath({ pos, latex: formula.trim() }).run();
+                  else editor.chain().focus().insertInlineMath({ latex: formula.trim() }).run();
                   setFormula(null);
                 }}
               >
@@ -337,6 +411,7 @@ export function QuestionPromptEditor({ editor, editable }: { editor: Editor; edi
                 </button>
               </form>
             )}
+            {formula && <MathPreview value={formula} />}
           </div>
           <BubbleMenu
             editor={editor}

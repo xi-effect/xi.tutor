@@ -73,7 +73,7 @@ export type ReviewQueueItem = {
   studentId: string;
   studentName: string;
   classroom: HomeworkClassroom;
-  submittedAt: string;
+  submittedAt: string | null;
   manualReviewCount: number;
   submittedLate: boolean;
   timerFinished: boolean;
@@ -129,7 +129,7 @@ const latestAttempt = (attempts: HomeworkAttempt[]) =>
 
 const studentWorkStatus = (attempt: HomeworkAttempt | null): StudentWorkStatus => {
   if (!attempt) return 'not_started';
-  if (!attempt.submittedAt) return 'in_progress';
+  if (!attempt.submittedAt && !attempt.timerFinished) return 'in_progress';
   if (attempt.reviewedAt || attempt.manualReviewCount <= 0) return 'reviewed';
   return 'pending_review';
 };
@@ -142,12 +142,12 @@ const workFlags = (
   const dueTime = parseTime(target.dueAt);
   const submittedTime = parseTime(attempt?.submittedAt);
   const phase = getTargetPhase(target, now);
-  const submitted = submittedTime != null;
+  const submitted = submittedTime != null || Boolean(attempt?.timerFinished);
 
   return {
     overdue: !submitted && phase === 'open' && dueTime != null && dueTime < now,
     missed: !submitted && phase === 'closed',
-    submittedLate: submitted && dueTime != null && submittedTime > dueTime,
+    submittedLate: submittedTime != null && dueTime != null && submittedTime > dueTime,
     timerFinished: Boolean(attempt?.timerFinished),
     editingLocked: Boolean(attempt?.editingLocked),
   };
@@ -171,12 +171,16 @@ const pickDue = (dates: string[], now: number) => {
 
 export const countReviewWorks = (item: HomeworkItem) =>
   item.attempts.filter(
-    (attempt) => attempt.submittedAt && !attempt.reviewedAt && attempt.manualReviewCount > 0,
+    (attempt) =>
+      (attempt.submittedAt || attempt.timerFinished) &&
+      !attempt.reviewedAt &&
+      attempt.manualReviewCount > 0,
   ).length;
 
 export const buildAssignmentView = (item: HomeworkItem, now = Date.now()): AssignmentView => {
   const answerCount = item.content.questions.length;
   const students: StudentRowModel[] = [];
+  const submitted = new Set<StudentRowModel>();
 
   assignedTargets(item).forEach((target) => {
     const classroom = item.classrooms.find((entry) => entry.id === target.classroomId);
@@ -197,7 +201,7 @@ export const buildAssignmentView = (item: HomeworkItem, now = Date.now()): Assig
         ),
       );
 
-      students.push({
+      const row: StudentRowModel = {
         studentId,
         studentName: student.name,
         classroom,
@@ -211,7 +215,17 @@ export const buildAssignmentView = (item: HomeworkItem, now = Date.now()): Assig
           attempt?.submittedAt && isSubmittedStatus(studentWorkStatus(attempt))
             ? attempt.submittedAt
             : null,
-      });
+      };
+      students.push(row);
+      if (
+        item.attempts.some(
+          (a) =>
+            a.studentId === studentId &&
+            a.classroomId === classroom.id &&
+            (a.submittedAt || a.timerFinished),
+        )
+      )
+        submitted.add(row);
     });
   });
 
@@ -224,21 +238,19 @@ export const buildAssignmentView = (item: HomeworkItem, now = Date.now()): Assig
   const pendingDues = pendingStudents
     .map((student) => student.dueAt)
     .filter((due): due is string => due != null);
-  const dueAt = pickDue(pendingDues.length > 0 ? pendingDues : nonNullDues, now);
-  const dueTime = parseTime(dueAt);
-  const everyoneSubmitted =
-    students.length > 0 && students.every((student) => isSubmittedStatus(student.status));
+  const dueAt = pickDue(pendingStudents.length > 0 ? pendingDues : nonNullDues, now);
+
   const due: DueSummary = {
     dueAt,
     hasMultiple,
-    highlight: dueTime != null && dueTime < now && !everyoneSubmitted,
+    highlight: students.some((student) => student.flags.overdue),
   };
 
   const displayDueTime = parseTime(due.dueAt);
   const rows = students.map((student) => {
     const studentDueTime = parseTime(student.dueAt);
     const dueDiffers = displayDueTime !== studentDueTime;
-    return { ...student, dueDiffers };
+    return { ...student, dueDiffers, hasSubmitted: submitted.has(student) };
   });
 
   const classroomOrder: HomeworkClassroom[] = [];
@@ -259,7 +271,7 @@ export const buildAssignmentView = (item: HomeworkItem, now = Date.now()): Assig
     return {
       classroom,
       hideHeader: !multipleClassrooms || hideBecauseNameMatches,
-      submittedCount: groupStudents.filter((student) => isSubmittedStatus(student.status)).length,
+      submittedCount: groupStudents.filter((student) => student.hasSubmitted).length,
       studentCount: groupStudents.length,
       students: groupStudents,
     };
@@ -279,7 +291,7 @@ export const buildAssignmentView = (item: HomeworkItem, now = Date.now()): Assig
     status: getAssignmentStatus(item, now),
     subtitle,
     due,
-    submittedCount: rows.filter((student) => isSubmittedStatus(student.status)).length,
+    submittedCount: submitted.size,
     assignedCount: rows.length,
     reviewCount: countReviewWorks(item),
     hasAttempts: item.attempts.length > 0,
@@ -293,10 +305,15 @@ export const buildReviewQueue = (items: HomeworkItem[]): ReviewQueueItem[] => {
   const queue: ReviewQueueItem[] = [];
 
   items.forEach((item) => {
-    if (item.kind !== 'assignment' || item.archived) return;
+    if (item.kind !== 'assignment') return;
 
     item.attempts.forEach((attempt) => {
-      if (!attempt.submittedAt || attempt.reviewedAt || attempt.manualReviewCount <= 0) return;
+      if (
+        (!attempt.submittedAt && !attempt.timerFinished) ||
+        attempt.reviewedAt ||
+        attempt.manualReviewCount <= 0
+      )
+        return;
 
       const student = item.students.find((entry) => entry.id === attempt.studentId);
       const classroom = item.classrooms.find((entry) => entry.id === attempt.classroomId);
@@ -325,7 +342,7 @@ export const buildReviewQueue = (items: HomeworkItem[]): ReviewQueueItem[] => {
 
   return queue.sort(
     (left, right) =>
-      left.submittedAt.localeCompare(right.submittedAt) ||
+      (left.submittedAt ?? '').localeCompare(right.submittedAt ?? '') ||
       left.studentName.localeCompare(right.studentName, 'ru'),
   );
 };

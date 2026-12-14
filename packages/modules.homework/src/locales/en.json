@@ -120,5 +120,12 @@
   "deleteRow": "Delete row",
   "deleteColumn": "Delete column",
   "deleteTable": "Delete table",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "automatic": "Automatic",
+  "manual": "Manual",
+  "archived": "Archived. Restore or copy to edit.",
+  "useTemplate": "Use template",
+  "redo": "Redo",
+  "settingsTitle": "Assignment settings",
+  "mathError": "Check the formula"
 }

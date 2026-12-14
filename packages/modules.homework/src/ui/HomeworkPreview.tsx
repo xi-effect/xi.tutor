@@ -8,9 +8,10 @@ import type { HomeworkQuestion } from '../types';
 type PreviewValue = string | string[];
 export function HomeworkPreview({ question }: { question: HomeworkQuestion }) {
   const report = useContext(PreviewContext);
-  const [value, setValue] = useState<PreviewValue>('');
+  const [value, setValue] = useState<PreviewValue>(() => report?.values?.[question.id] ?? '');
   const onChange = (next: PreviewValue) => {
     setValue(next);
+    if (report?.values) report.values[question.id] = next;
     report?.report(question.id, typeof next === 'string' ? Boolean(next.trim()) : next.length > 0);
   };
   const { t } = useTranslation('homeworkEditor');

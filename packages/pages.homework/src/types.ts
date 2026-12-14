@@ -43,6 +43,9 @@ export type HomeworkAttempt = {
   id: string;
   studentId: string;
   classroomId: string;
+  values?: Record<string, string | string[]>;
+  decisions?: Record<string, boolean>;
+  comment?: string;
   startedAt: string;
   submittedAt: string | null;
   answersFilled: number;

@@ -72,7 +72,7 @@ const cabinet = (
   memberIds: members.map((member) => member.id),
 });
 
-const directoryClassrooms: HomeworkClassroom[] = [
+export const directoryClassrooms: HomeworkClassroom[] = [
   cabinet('c-anna', 'Анна Смирнова', 'individual', [anna]),
   cabinet('c-mikhail', 'Михаил Иванов', 'individual', [mikhail]),
   cabinet('c-maria', 'Мария Волкова', 'individual', [maria]),
@@ -82,7 +82,7 @@ const directoryClassrooms: HomeworkClassroom[] = [
   cabinet('c-algebra', 'Алгебра · 9 класс', 'group', largeStudents),
 ];
 
-const directoryStudents = [
+export const directoryStudents = [
   anna,
   mikhail,
   maria,
@@ -103,7 +103,10 @@ const makeContent = (
   questions: Array.from({ length: count }, (_, index): HomeworkQuestion => ({
     id: `${prefix}-q${index + 1}`,
     type: index < manualCount ? 'long_text' : 'short_text',
-    promptHtml: '<p></p>',
+    promptHtml:
+      index < manualCount
+        ? '<p>Объясните ход решения задания № ' + (index + 1) + '.</p>'
+        : '<p>Запишите ответ на задание № ' + (index + 1) + '.</p>',
     required: true,
     options: [],
     correctAnswer: index < manualCount ? '' : String(index + 1),
@@ -192,7 +195,19 @@ const assignment = (fields: {
     classrooms: directoryClassrooms.filter((entry) => classroomIds.has(entry.id)),
     students: directoryStudents.filter((entry) => studentIds.has(entry.id)),
     targets: fields.targets,
-    attempts: fields.attempts ?? [],
+    attempts: (fields.attempts ?? []).map((attempt) => ({
+      ...attempt,
+      values: Object.fromEntries(
+        fields.content.questions
+          .slice(0, attempt.answersFilled)
+          .map((q, i) => [
+            q.id,
+            q.type === 'long_text'
+              ? 'Подставил значения в формулу, упростил выражение и проверил результат обратной подстановкой.'
+              : String(i + 1),
+          ]),
+      ),
+    })),
     createdAt: fields.createdAt ?? daysFromNow(-21),
     updatedAt: fields.updatedAt ?? daysFromNow(-1),
   };

@@ -21,7 +21,7 @@ const SubmittedDetails = ({ item }: { item: ReviewQueueItem }) => {
   return (
     <div className="min-w-0">
       <p className="text-text-primary text-m-base m-0 leading-5">
-        {formatSubmittedAt(item.submittedAt)}
+        {item.submittedAt ? formatSubmittedAt(item.submittedAt) : '—'}
       </p>
       {item.submittedLate ? (
         <p className="text-text-secondary m-0 text-xs leading-4">{t('flags.submittedLate')}</p>
@@ -143,16 +143,18 @@ export const ReviewTable = ({
       {
         id: 'action',
         header: () => <span className="sr-only">{t('columns.action')}</span>,
-        cell: () => (
+        cell: ({ row }) => (
           <div className="flex justify-end">
-            <CheckButton onCheck={actions.unavailable} />
+            <CheckButton
+              onCheck={() => actions.results(row.original.assignmentId, row.original.id)}
+            />
           </div>
         ),
         size: 132,
         enableSorting: false,
       },
     ],
-    [actions.unavailable, t],
+    [actions, t],
   );
 
   const table = useReactTable({
@@ -206,7 +208,9 @@ export const ReviewTable = ({
                     </p>
                   </div>
                 </div>
-                <CheckButton onCheck={actions.unavailable} />
+                <CheckButton
+                  onCheck={() => actions.results(row.original.assignmentId, row.original.id)}
+                />
               </div>
               <ClampText
                 text={row.original.assignmentTitle}

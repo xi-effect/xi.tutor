@@ -1,3 +1,4 @@
+export { AnswerDocument } from './ui/AnswerDocument';
 export { HomeworkEditor } from './ui/HomeworkEditor';
 export type { HomeworkEditorSaveMeta } from './ui/HomeworkEditor';
 export type {
@@ -8,6 +9,7 @@ export type {
   HomeworkQuestionType,
 } from './types';
 export {
+  checkAnswer,
   cloneHomeworkContent,
   emptyHomeworkContent,
   normalizeHomeworkContent,

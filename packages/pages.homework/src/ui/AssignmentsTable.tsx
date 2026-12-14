@@ -43,17 +43,22 @@ const isInteractiveTarget = (target: EventTarget | null) =>
   target instanceof Element &&
   Boolean(target.closest('button, a, input, textarea, select, [role="button"], [role="menuitem"]'));
 
-const AssignmentTitle = ({ view }: { view: AssignmentView }) => {
+const AssignmentTitle = ({ view, actions }: { view: AssignmentView; actions: HomeworkActions }) => {
   const { t } = useTranslation('homework');
   const subtitle = useSubtitle(view.subtitle);
 
   return (
     <div className="min-w-0">
       <div className="flex min-w-0 items-center gap-1.5">
-        <ClampText
-          text={view.item.title}
-          className="text-text-primary text-m-base leading-5 font-medium"
-        />
+        <button
+          className="min-w-0 text-left hover:underline focus-visible:underline"
+          onClick={() => actions.edit(view.item.id)}
+        >
+          <ClampText
+            text={view.item.title}
+            className="text-text-primary text-m-base leading-5 font-medium"
+          />
+        </button>
         {view.hasAttempts ? (
           <Hint label={t('lock.tooltip')}>
             <Locked className="fill-icon-secondary size-3.5" />
@@ -183,7 +188,7 @@ export const AssignmentsTable = ({
         id: 'title',
         accessorFn: (row) => row.item.title,
         header: ({ column }) => <SortableHeader column={column} label={t('columns.title')} />,
-        cell: ({ row }) => <AssignmentTitle view={row.original} />,
+        cell: ({ row }) => <AssignmentTitle actions={actions} view={row.original} />,
         sortingFn: (left, right) =>
           left.original.item.title.localeCompare(right.original.item.title, 'ru'),
         size: 320,
@@ -217,8 +222,20 @@ export const AssignmentsTable = ({
       {
         id: 'review',
         accessorFn: (row) => row.reviewCount,
-        header: ({ column }) => <SortableHeader column={column} label={t('columns.review')} />,
-        cell: ({ row }) => <ReviewCount count={row.original.reviewCount} />,
+        header: ({ column }) => <SortableHeader column={column} label={t('flow.results')} />,
+        cell: ({ row }) =>
+          row.original.assignedCount ? (
+            <button
+              className="text-text-link hover:underline"
+              onClick={() => actions.results(row.original.item.id)}
+            >
+              {row.original.reviewCount
+                ? t('flow.toCheck', { count: row.original.reviewCount })
+                : t('flow.open')}
+            </button>
+          ) : (
+            <EmptyMark />
+          ),
         sortDescFirst: true,
         size: 124,
       },
@@ -293,7 +310,19 @@ export const AssignmentsTable = ({
                 <AssignmentStudents
                   view={row.original}
                   isMobile={false}
-                  onCheck={actions.unavailable}
+                  onCheck={(student) =>
+                    actions.results(
+                      row.original.item.id,
+                      row.original.item.attempts.find(
+                        (a) =>
+                          a.studentId === student.studentId &&
+                          a.classroomId === student.classroom.id &&
+                          a.submittedAt &&
+                          !a.reviewedAt &&
+                          a.manualReviewCount,
+                      )?.id,
+                    )
+                  }
                 />
               </div>
             ) : null
@@ -310,7 +339,7 @@ export const AssignmentsTable = ({
                 }}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <AssignmentTitle view={view} />
+                  <AssignmentTitle actions={actions} view={view} />
                   <div className="flex shrink-0 items-center">
                     {view.canExpand ? (
                       <Button
@@ -343,11 +372,35 @@ export const AssignmentsTable = ({
                     {t('columns.submitted')} <SubmittedCell view={view} />
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    {t('columns.review')} <ReviewCount count={view.reviewCount} />
+                    {view.assignedCount > 0 && (
+                      <button
+                        className="text-text-link"
+                        onClick={() => actions.results(view.item.id)}
+                      >
+                        {t('flow.results')} · {t('columns.review')}{' '}
+                        <ReviewCount count={view.reviewCount} />
+                      </button>
+                    )}
                   </span>
                 </div>
                 {open && view.canExpand ? (
-                  <AssignmentStudents view={view} isMobile onCheck={actions.unavailable} />
+                  <AssignmentStudents
+                    view={view}
+                    isMobile
+                    onCheck={(student) =>
+                      actions.results(
+                        row.original.item.id,
+                        row.original.item.attempts.find(
+                          (a) =>
+                            a.studentId === student.studentId &&
+                            a.classroomId === student.classroom.id &&
+                            a.submittedAt &&
+                            !a.reviewedAt &&
+                            a.manualReviewCount,
+                        )?.id,
+                      )
+                    }
+                  />
                 ) : null}
               </div>
             );

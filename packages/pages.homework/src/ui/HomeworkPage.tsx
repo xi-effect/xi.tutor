@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Assign } from './Assign';
+import { Results } from './Results';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -58,25 +60,51 @@ export const HomeworkPage = () => {
     });
   };
 
+  const [dialog, setDialog] = useState<{
+    id: string;
+    type: 'assign' | 'results';
+    attempt?: string;
+  } | null>(null);
+  const selected = library.items.find((i) => i.id === dialog?.id);
+  const close = () => setDialog(null);
+  const run = (fn: () => void) => {
+    try {
+      fn();
+    } catch {
+      toast.error(t('flow.saveError'));
+    }
+  };
+  const create = () => run(() => openEditor(library.createAssignment(t('draftTitle'), '')));
   const actions: HomeworkActions = {
     edit: openEditor,
-    duplicate: (id) => {
-      library.duplicateItem(id);
-      toast(t('toast.duplicated'));
-    },
-    archive: (id) => {
-      library.archiveItem(id);
-      toast(t('toast.archived'));
-    },
-    restore: (id) => {
-      library.restoreItem(id);
-      toast(t('toast.restored'));
-    },
+    duplicate: (id) =>
+      run(() => {
+        library.duplicateItem(id);
+        toast(t('toast.duplicated'));
+      }),
+    archive: (id) =>
+      run(() => {
+        library.archiveItem(id);
+        toast(t('toast.archived'));
+      }),
+    restore: (id) =>
+      run(() => {
+        library.restoreItem(id);
+        toast(t('toast.restored'));
+      }),
     remove: setPendingDelete,
-    saveAsTemplate: (id) => {
-      if (library.saveAsTemplate(id)) toast(t('toast.savedAsTemplate'));
-    },
-    unavailable: () => toast(t('toast.notAvailable')),
+    saveAsTemplate: (id) =>
+      run(() => {
+        if (library.saveAsTemplate(id)) toast(t('toast.savedAsTemplate'));
+      }),
+    assign: (id) => setDialog({ type: 'assign', id }),
+    results: (id, attempt) => setDialog({ type: 'results', id, attempt }),
+    createTemplate: () =>
+      run(() =>
+        openEditor(library.createAssignment(t('flow.newTemplate'), '', undefined, 'template')),
+      ),
+    useTemplate: (item) =>
+      run(() => openEditor(library.createAssignment(item.title, item.description, item))),
   };
 
   if (!isTutor) {
@@ -102,7 +130,7 @@ export const HomeworkPage = () => {
               replaceTab(tabId);
               setActiveTab(tabId);
             }}
-            onCreate={() => openEditor(library.createAssignment(t('draftTitle'), ''))}
+            onCreate={create}
           />
         </div>
 
@@ -117,15 +145,27 @@ export const HomeworkPage = () => {
             <ReviewTable items={library.items} actions={actions} />
           ) : (
             <AssignmentsTable
+              key={activeTab}
               items={library.items}
               archived={activeTab === 'archive'}
               actions={actions}
-              onCreate={() => openEditor(library.createAssignment(t('draftTitle'), ''))}
+              onCreate={create}
             />
           )}
         </div>
       </div>
 
+      {selected && dialog?.type === 'assign' && (
+        <Assign
+          item={selected}
+          change={library.change}
+          close={close}
+          edit={() => openEditor(selected.id)}
+        />
+      )}
+      {selected && dialog?.type === 'results' && (
+        <Results item={selected} initial={dialog.attempt} change={library.change} close={close} />
+      )}
       <ConfirmDialog
         open={pendingDelete != null}
         onOpenChange={(open) => {
@@ -140,7 +180,12 @@ export const HomeworkPage = () => {
         onConfirm={() => {
           if (!pendingDelete) return;
           const template = pendingDelete.kind === 'template';
-          library.deleteItem(pendingDelete.id);
+          try {
+            library.deleteItem(pendingDelete.id);
+          } catch {
+            toast.error(t('flow.saveError'));
+            return;
+          }
           setPendingDelete(null);
           toast(t(template ? 'toast.templateDeleted' : 'toast.deleted'));
         }}

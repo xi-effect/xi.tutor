@@ -38,7 +38,7 @@ export const TemplatesSection = ({
         title={t('empty.templatesTitle')}
         description={t('empty.templatesDescription')}
         actionLabel={t('actions.createTemplate')}
-        onAction={actions.unavailable}
+        onAction={actions.createTemplate}
       />
     );
   }
@@ -54,7 +54,7 @@ export const TemplatesSection = ({
             type="button"
             variant="primary"
             className={createButtonClass}
-            onClick={actions.unavailable}
+            onClick={actions.createTemplate}
             data-umami-event="homework-template-create"
           >
             <Plus className="fill-text-on-accent size-4 shrink-0" />
