@@ -68,6 +68,9 @@ describe('getUserFacingErrorMessage', () => {
     expect(getUserFacingErrorMessage(axiosError(409, 'Username already in use'), 'profile')).toBe(
       'Такое имя пользователя уже занято',
     );
+    expect(
+      getUserFacingErrorMessage(axiosError(409, 'Display name already in use'), 'profile'),
+    ).toBeNull();
     expect(getUserFacingErrorMessage(axiosError(409, 'Quantity exceeded'), 'tags')).toBe(
       'Достигнут лимит тегов',
     );

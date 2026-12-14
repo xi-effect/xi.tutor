@@ -12,15 +12,18 @@ import {
   TText,
   Emotions,
   FilePlus,
+  Link,
 } from '@xipkg/icons';
 import i18n from 'i18next';
 import { bytesToMb, getCurrentTariff } from 'common.subscription';
 import { Activity } from '../ui/icons/Activity';
+import { DiceIcon } from '../ui/components/dice/DiceIcon';
 import { boardToolbarIconClass, boardToolbarIconCompactClass } from '../ui/boardTheme';
 
 export type NavbarElementT = {
   action: string;
   title: string;
+  hint?: string;
   icon: ReactNode | null;
   hasAToolTip?: boolean;
   menuPopupContent?: PopupItemT[];
@@ -53,6 +56,9 @@ export const navBarElements: NavbarElementT[] = [
     action: 'pen',
     get title() {
       return t('navbar.pen');
+    },
+    get hint() {
+      return t('navbar.penHint');
     },
     icon: <Pen className={boardToolbarIconClass} />,
     menuPopupContent: [
@@ -88,6 +94,9 @@ export const navBarElements: NavbarElementT[] = [
     action: 'geo',
     get title() {
       return t('navbar.shapes');
+    },
+    get hint() {
+      return t('navbar.shapesHint');
     },
     icon: <Figures className={boardToolbarIconClass} />,
   },
@@ -137,5 +146,19 @@ export const navBarElements: NavbarElementT[] = [
       return t('navbar.activities');
     },
     icon: <Activity className={boardToolbarIconClass} />,
+  },
+  {
+    action: 'embed',
+    get title() {
+      return t('embed.title');
+    },
+    icon: <Link className={boardToolbarIconClass} />,
+  },
+  {
+    action: 'dice',
+    get title() {
+      return t('navbar.dice');
+    },
+    icon: <DiceIcon className={boardToolbarIconClass} />,
   },
 ];

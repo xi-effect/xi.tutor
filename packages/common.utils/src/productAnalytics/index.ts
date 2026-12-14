@@ -97,6 +97,15 @@ export { createAttemptId, measureDurationMs, nowMs } from './attemptId';
 export { nextSignupAttemptNumber, nextEmailResendAttemptNumber } from './attemptCounters';
 export { trackOnce, resetTrackOnceKeys } from './once';
 export {
+  CAMPAIGN_AT_STORAGE_KEY,
+  CAMPAIGN_ID_STORAGE_KEY,
+  campaignIdFromSearch,
+  captureCampaignAttribution,
+  getCampaignEventProps,
+  getCampaignId,
+  normalizeCampaignId,
+} from './campaignAttribution';
+export {
   getFileCategoryFromFile,
   getFileSizeBucket,
   getLimitExceededBy,
@@ -140,11 +149,18 @@ export {
   trackMathTaskInsertNote,
   trackMathTaskNextVariant,
   trackMathTaskOpen,
-  trackMathTaskReport,
   trackMathTaskSolutionOpen,
   type MathBankSearchSnapshot,
   type MathBankTaskSnapshot,
 } from './mathBank';
+export {
+  getTaskReportCommentLengthBucket,
+  mapTaskReportFailure,
+  trackTaskReportFailed,
+  trackTaskReportOpened,
+  trackTaskReportSubmitted,
+  type TaskReportContext,
+} from './taskReport';
 export { createInviteTrackingId, getInviteTrackingId } from './inviteTracking';
 export {
   beginSubscriptionFlow,
@@ -242,9 +258,23 @@ export type {
   ProductLimitBlockedOn,
   ProductLimitObjectKind,
   FileUploadSource,
+  FileUploadSurface,
   FileUploadFileCategory,
   FileUploadSizeBucket,
   LessonRecordingFailureReason,
+  DesktopRemoteControlAction,
+  DesktopRemoteControlSurface,
+  DesktopRemoteControlEndReason,
+  DesktopRemoteControlBlocker,
+  DesktopCallWindowAction,
+  DesktopCallWindowSource,
+  DesktopScreenShareAction,
+  DesktopScreenShareKind,
+  DesktopScreenShareSurface,
+  DesktopAnnotationAction,
+  DesktopAnnotationTool,
+  DesktopAppAction,
+  DesktopAnalyticsShell,
   FileSizeBucket,
   LimitExceededBy,
   FileUploadRejectReason,

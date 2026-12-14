@@ -7,8 +7,8 @@ const TRANSIENT_NETWORK_CODES = new Set([
   'ECONNRESET',
 ]);
 
-/** Первая попытка + 2 быстрых ретрая. Короткий обрыв 1–2 с ещё успевает, спиннер не висит. */
-const MAX_TRANSIENT_RETRIES = 2;
+/** Первая попытка и один повтор. Короткий обрыв ещё успевает, третий home не уходит. */
+const MAX_TRANSIENT_RETRIES = 1;
 const RETRY_DELAY_MS = 400;
 const RETRY_DELAY_MAX_MS = 800;
 
@@ -56,7 +56,7 @@ export const shouldRetryCurrentUserQuery = (failureCount: number, error: unknown
   if (code === 'ERR_CANCELED') return false;
 
   if (status === undefined && code && !TRANSIENT_NETWORK_CODES.has(code)) {
-    return failureCount < 2;
+    return failureCount < MAX_TRANSIENT_RETRIES;
   }
 
   return failureCount < MAX_TRANSIENT_RETRIES;

@@ -1,4 +1,6 @@
 import { app, BrowserWindow } from 'electron';
+import { handleMacInstallerLaunch } from './mac-install';
+import { isMacInstallSource } from './mac-install-policy';
 import { APP_ID } from '../shared/constants';
 import { ConferenceController } from './conference/controller';
 import {
@@ -11,6 +13,7 @@ import { EVENTS } from '../shared/channels';
 import { registerIpc } from './ipc';
 import { configureSovliumSession } from './session';
 import { sendToRenderer } from './send';
+import { startWebUpdates } from './web-bundle';
 import { initUpdater } from './updater';
 import { createMainWindow, showMainWindow } from './windows/main-window';
 import { setDisplaySleepBlocked } from './power';
@@ -20,6 +23,16 @@ export class SovliumDesktopApp {
   private readonly conference = new ConferenceController(() => this.mainWindow);
 
   async start(): Promise<void> {
+    if (
+      process.platform === 'darwin' &&
+      app.isPackaged &&
+      isMacInstallSource(process.execPath, app.getPath('downloads'))
+    ) {
+      await app.whenReady();
+      await handleMacInstallerLaunch();
+      return;
+    }
+
     const gotLock = app.requestSingleInstanceLock();
     if (!gotLock) {
       console.error(
@@ -53,8 +66,9 @@ export class SovliumDesktopApp {
     await app.whenReady();
     // protocol.handle() is only allowed after ready. Calling it earlier
     // kills the packaged app with no window and no visible error.
-    configureSovliumSession();
+    await configureSovliumSession();
     this.mainWindow = createMainWindow();
+    startWebUpdates(this.mainWindow);
     this.attachMainWindow(this.mainWindow);
 
     const bootLink = findDeepLinkInArgv(process.argv) ?? consumePendingDeepLink();

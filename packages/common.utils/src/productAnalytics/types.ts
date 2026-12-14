@@ -49,13 +49,7 @@ export type CallFailureReason =
   | 'unknown';
 
 export type SignupFailureReason =
-  | 'email_exists'
-  | 'username_exists'
-  | 'network_error'
-  | 'timeout'
-  | 'rate_limited'
-  | 'server_error'
-  | 'unknown';
+  'email_exists' | 'network_error' | 'timeout' | 'rate_limited' | 'server_error' | 'unknown';
 
 export type SigninFailureReason =
   'user_not_found' | 'invalid_credentials' | 'network_error' | 'server_error' | 'unknown';
@@ -67,13 +61,13 @@ export type InviteFunnelTrack = 'signup' | 'signin' | 'already_auth';
 
 /** Шаг UI-воронки. `accept_direct` — авторизованный ученик сразу на принятии, без signup/signin. */
 export type InviteFunnelStep =
-  'invite_open' | 'auth' | 'email' | 'welcome_user' | 'welcome_role' | 'accept' | 'accept_direct';
+  'invite_open' | 'auth' | 'email' | 'welcome_role' | 'accept' | 'accept_direct';
 
 export type SignupValidationFailureReason =
   'required_field' | 'invalid_email' | 'weak_password' | 'terms_not_accepted' | 'multiple_fields';
 
 /** Безопасные enum-имена полей для auth_signup_validation_failed (без PII). */
-export type SignupValidationFailedField = 'username' | 'email' | 'password' | 'terms';
+export type SignupValidationFailedField = 'display_name' | 'email' | 'password' | 'terms';
 
 export type ActivationHelpReason = 'need_help' | 'stuck_on_step' | 'contact_support' | 'unknown';
 
@@ -143,11 +137,72 @@ export type LessonRecordingFailureReason =
   | 'conference_unavailable'
   | 'unknown';
 
+/** Действие в режиме удалённого управления компьютером. */
+export type DesktopRemoteControlAction =
+  | 'open'
+  | 'grant'
+  | 'revoke'
+  | 'pause'
+  | 'resume'
+  | 'cancel'
+  | 'allow'
+  | 'deny'
+  | 'download'
+  | 'settings'
+  | 'choose_screen'
+  | 'choose'
+  | 'request'
+  | 'release'
+  | 'ended';
+
+export type DesktopRemoteControlSurface = 'header' | 'dialog' | 'bar' | 'toolbar' | 'viewer';
+
+/** Почему сессия управления закончилась. Совпадает с причинами на стороне репетитора. */
+export type DesktopRemoteControlEndReason =
+  | 'revoked'
+  | 'shortcut'
+  | 'released'
+  | 'left'
+  | 'unavailable'
+  | 'no-response'
+  | 'timeout'
+  | 'disconnected'
+  | 'system'
+  | 'replaced';
+
+export type DesktopRemoteControlBlocker =
+  | 'desktop'
+  | 'unsupported'
+  | 'permission'
+  | 'share'
+  | 'window'
+  | 'display-unknown'
+  | 'display-unreachable';
+
+export type DesktopCallWindowAction = 'open' | 'close';
+export type DesktopCallWindowSource = 'header' | 'compact' | 'minimize' | 'shortcut';
+
+export type DesktopScreenShareAction = 'confirm' | 'cancel' | 'stop';
+export type DesktopScreenShareKind = 'screen' | 'window';
+export type DesktopScreenShareSurface = 'picker' | 'toolbar' | 'overlay';
+
+export type DesktopAnnotationAction = 'tool' | 'color' | 'undo' | 'clear' | 'back_to_call';
+export type DesktopAnnotationTool = 'pointer' | 'pen' | 'highlighter' | 'eraser';
+
+export type DesktopAppAction = 'install' | 'download' | 'check' | 'open_page' | 'support';
+
+export type DesktopAnalyticsShell = 'electron' | 'browser';
+
 export type ProductAnalyticsBoardTrigger = 'duration' | 'objects' | 'collaboration';
 
 export type MathBankAnalyticsSource = 'page' | 'board' | 'editor';
 
 export type MathBankFavoriteAction = 'add' | 'remove';
+
+export type TaskReportCommentLengthBucket = '1_50' | '51_150' | '151_300' | '300_plus';
+
+export type TaskReportFailureReason =
+  'network_error' | 'server_error' | 'validation_error' | 'unknown';
 
 export type ProductLimitType = 'file_size' | 'storage' | 'board_objects' | 'classrooms' | 'other';
 
@@ -169,6 +224,9 @@ export type FileSizeBucket =
 export type ProductLimitSizeBucket = FileSizeBucket;
 
 export type FileUploadSource = 'materials' | 'classroom' | 'board' | 'profile_avatar' | 'other';
+
+/** Экран, на котором пользователь выбирал аватар. Нужен, чтобы не смешивать лимиты welcome и профиля. */
+export type FileUploadSurface = 'welcome' | 'profile';
 
 export type FileUploadFileCategory = ProductLimitFileCategory;
 
@@ -197,10 +255,20 @@ export type ProductAnalyticsFeedbackUsageDurationBucket =
 
 export type ProductAnalyticsFeedbackSupportSource = 'feedback_modal';
 
-export type SubscriptionBillingPeriod = 'month' | 'year';
+export type SubscriptionBillingPeriod = 'month' | 'quarter' | 'half_year' | 'year';
+
+/** Коммерческие поля воронки. Старые события остаются валидными без них. */
+export type SubscriptionOfferAnalytics = {
+  periodDays?: number;
+  apiPeriod?: string;
+  amountRub?: number;
+  discountRub?: number;
+  promoActive?: boolean;
+  shouldAutoRenew?: boolean;
+};
 
 export type SubscriptionAnalyticsSource =
-  | 'announcement'
+  | 'expiry_notice'
   | 'settings'
   | 'pricing'
   | 'product_limit'
@@ -210,7 +278,7 @@ export type SubscriptionAnalyticsSource =
   | 'storage_limit'
   | 'other';
 
-export type SubscriptionActivationType = 'new' | 'upgrade' | 'resume';
+export type SubscriptionActivationType = 'new' | 'upgrade' | 'resume' | 'extend';
 
 export type SubscriptionCheckoutFailureReason =
   'payment_create_failed' | 'invalid_plan' | 'already_subscribed' | 'network_error' | 'unknown';

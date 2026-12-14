@@ -1,9 +1,11 @@
 import { Button } from '@xipkg/button';
-import { Textarea } from '@xipkg/textarea';
 import { Trash, Eyeon, Eyeoff } from '@xipkg/icons';
+import type { DrRichText } from '@ibodr/draw';
+import { TIMECODE_ROW_HEIGHT } from '../AudioShape';
 import { stopEvent } from '../constants';
 import { formatTime } from '../utils';
 import type { AudioTimecode } from '../AudioShape';
+import { RichTimecodeLabel } from './RichTimecodeLabel';
 import { useTranslation } from 'react-i18next';
 
 type AudioTimecodeRowProps = {
@@ -12,7 +14,7 @@ type AudioTimecodeRowProps = {
   canSeek: boolean;
   isInteractive: boolean;
   onSeek: (time: number) => void;
-  onLabelChange: (tcId: string, label: string) => void;
+  onLabelChange: (tcId: string, label: DrRichText) => void;
   onToggleVisibility: (tcId: string) => void;
   onRemove: (tcId: string) => void;
 };
@@ -30,8 +32,12 @@ export function AudioTimecodeRow({
   const { t } = useTranslation('board');
   return (
     <div
-      className="border-border-default group flex max-h-[96px] min-h-7 items-start gap-0 p-1"
-      style={{ fontSize: 10, pointerEvents: isInteractive ? 'auto' : 'none' }}
+      className="border-border-default group flex min-h-0 flex-1 items-start gap-0 p-1"
+      style={{
+        fontSize: 10,
+        minHeight: TIMECODE_ROW_HEIGHT,
+        pointerEvents: isInteractive ? 'auto' : 'none',
+      }}
       data-audio-control=""
     >
       <Button
@@ -55,39 +61,13 @@ export function AudioTimecodeRow({
         {formatTime(tc.time)}
       </Button>
 
-      {isTutor || tc.createdByStudent ? (
-        <Textarea
-          value={tc.label}
-          placeholder={t('audio.descriptionPlaceholder')}
-          maxLength={150}
-          maxRows={3}
-          hideCounter
-          className="text-text-primary placeholder:text-text-disabled flex-1 resize-none border-none bg-transparent p-1 shadow-none outline-none"
-          style={{
-            pointerEvents: isInteractive ? 'auto' : 'none',
-            fontSize: 10,
-            lineHeight: 1.35,
-          }}
-          data-audio-control=""
-          onPointerDown={isInteractive ? stopEvent : undefined}
-          onClick={isInteractive ? stopEvent : undefined}
-          onChange={(e) => onLabelChange(tc.id, e.target.value)}
-        />
-      ) : (
-        <span
-          className="text-text-primary min-w-0 flex-1 p-1 wrap-break-word whitespace-pre-wrap"
-          style={{
-            lineHeight: 1.35,
-            maxHeight: 'calc(3 * 1.35em)',
-            overflow: 'hidden',
-            display: '-webkit-box',
-            WebkitLineClamp: 3,
-            WebkitBoxOrient: 'vertical' as const,
-          }}
-        >
-          {tc.label || '—'}
-        </span>
-      )}
+      <RichTimecodeLabel
+        richText={tc.label}
+        editable={(isTutor || !!tc.createdByStudent) && isInteractive}
+        placeholder={t('audio.descriptionPlaceholder')}
+        onChange={(richText) => onLabelChange(tc.id, richText)}
+        className="text-text-primary h-full min-h-0 self-stretch"
+      />
 
       {(isTutor || tc.createdByStudent) && (
         <div

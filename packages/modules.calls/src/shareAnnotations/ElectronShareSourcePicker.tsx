@@ -5,8 +5,15 @@
  * shared (the annotation canvas is placed over it) and whether it is a window.
  */
 
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
+import { Button } from '@xipkg/button';
 import { isElectronShell, registerShareSourcePicker, type ShareSource } from 'common.platform';
+import { trackDesktopScreenShare } from '../desktopAnalytics';
+
+const modalButtonClass = 'h-auto appearance-none px-5 py-2.5';
+const secondaryButtonClass =
+  'bg-background-page text-text-secondary hover:bg-background-subtle hover:text-text-secondary focus:bg-background-subtle focus:text-text-secondary active:bg-background-subtle active:text-text-secondary h-auto appearance-none px-5 py-2.5';
 
 type Request = {
   sources: ShareSource[];
@@ -27,7 +34,7 @@ function SourceTile({ source, selected, onSelect, onConfirm }: TileProps): React
       onClick={onSelect}
       onDoubleClick={onConfirm}
       aria-pressed={selected}
-      className={`flex min-w-0 flex-col gap-2 rounded-xl border-2 bg-transparent p-2 text-left transition-colors ${
+      className={`flex min-w-0 appearance-none flex-col gap-2 rounded-xl border-2 bg-transparent p-2 text-left transition-colors ${
         selected ? 'border-brand-80' : 'hover:bg-background-page border-transparent'
       }`}
     >
@@ -60,6 +67,11 @@ function PickerDialog({ request, onClose }: { request: Request; onClose(): void 
   const selected = request.sources.find((source) => source.id === selectedId) ?? null;
 
   const finish = (source: ShareSource | null) => {
+    if (source) {
+      trackDesktopScreenShare({ action: 'confirm', kind: source.kind, surface: 'picker' });
+    } else {
+      trackDesktopScreenShare({ action: 'cancel', surface: 'picker' });
+    }
     request.resolve(source);
     onClose();
   };
@@ -95,7 +107,7 @@ function PickerDialog({ request, onClose }: { request: Request; onClose(): void 
 
   return (
     <div
-      className="fixed inset-0 z-1000 flex items-center justify-center bg-black/50 p-6"
+      className="fixed inset-0 z-[4000] flex items-center justify-center bg-black/50 p-6"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) finish(null);
@@ -111,30 +123,34 @@ function PickerDialog({ request, onClose }: { request: Request; onClose(): void 
           <h2 className="text-text-primary text-xl-base font-semibold">Что показать?</h2>
         </div>
         <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-6 py-4">
-          {section('Весь экран', screens, 'рисовать поверх можно только здесь')}
-          {section('Окно', windows)}
+          {section('Весь экран', screens, 'рисование и удалённое управление — только здесь')}
+          {section('Окно', windows, 'управление компьютером недоступно')}
           {request.sources.length === 0 ? (
             <p className="text-text-secondary text-s-base">
-              Нет доступных источников. Проверьте разрешение «Запись экрана» в настройках macOS.
+              Нет доступных экранов или окон. Закройте выбор и попробуйте ещё раз.
             </p>
           ) : null}
         </div>
         <div className="border-border-default flex justify-end gap-2 border-t px-6 py-4">
-          <button
+          <Button
             type="button"
+            variant="none"
+            size="m"
+            className={secondaryButtonClass}
             onClick={() => finish(null)}
-            className="bg-background-page text-text-secondary hover:bg-background-subtle text-s-base rounded-xl px-5 py-2.5 font-medium"
           >
             Отмена
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="primary"
+            size="m"
+            className={modalButtonClass}
             disabled={!selected}
             onClick={() => finish(selected)}
-            className="bg-brand-80 hover:bg-brand-90 active:bg-brand-100 text-text-on-accent disabled:bg-brand-20 disabled:text-text-disabled text-s-base disabled:hover:bg-brand-20 rounded-xl px-5 py-2.5 font-medium"
           >
             Показать
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -157,10 +173,15 @@ export function ElectronShareSourcePicker(): ReactElement | null {
     );
   }, []);
 
+  const requestRef = useRef<Request | null>(null);
+  requestRef.current = request;
   useEffect(() => {
-    return () => request?.resolve(null);
-  }, [request]);
+    return () => requestRef.current?.resolve(null);
+  }, []);
 
   if (!request) return null;
-  return <PickerDialog request={request} onClose={() => setRequest(null)} />;
+  return createPortal(
+    <PickerDialog request={request} onClose={() => setRequest(null)} />,
+    document.body,
+  );
 }

@@ -19,6 +19,7 @@ import {
   getRemainingBoardElements,
   showBoardElementsLimitToast,
 } from '../../../../utils/boardElementLimit';
+import { releaseBoardInteractionLock } from '../../../../utils/releaseBoardInteractionLock';
 
 type BoardSnapshotJson = {
   records?: DrRecord[];
@@ -108,7 +109,11 @@ export const useDropdownActions = () => {
       }
 
       editor.updateShapes(
-        unlockedShapes.map((shape) => ({ id: shape.id, type: shape.type, isLocked: true })),
+        unlockedShapes.map((shape) => ({
+          id: shape.id,
+          type: shape.type,
+          isLocked: true,
+        })) as Parameters<typeof editor.updateShapes>[0],
       );
 
       toast.success(t('toast.lockedCount', { count: unlockedShapes.length }));
@@ -131,7 +136,11 @@ export const useDropdownActions = () => {
       }
 
       editor.updateShapes(
-        lockedShapes.map((shape) => ({ id: shape.id, type: shape.type, isLocked: false })),
+        lockedShapes.map((shape) => ({
+          id: shape.id,
+          type: shape.type,
+          isLocked: false,
+        })) as Parameters<typeof editor.updateShapes>[0],
       );
 
       toast.success(t('toast.unlockedCount', { count: lockedShapes.length }));
@@ -153,9 +162,11 @@ export const useDropdownActions = () => {
 
       // Удаляем все фигуры
       editor.deleteShapes([...shapeIds]);
+      releaseBoardInteractionLock(editor);
       toast.success(t('toast.boardCleared'));
     } catch (error) {
       console.error('Ошибка при очистке доски:', error);
+      releaseBoardInteractionLock(editor);
       toast.error(t('toast.clearError'));
     }
   };

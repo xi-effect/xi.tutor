@@ -4,9 +4,12 @@ import { InfoCircle } from '@xipkg/icons';
 import { Link } from '@xipkg/link';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@xipkg/tooltip';
 import {
+  buildPeriodQuote,
   formatPlanStorage,
   getRemainingSubscriptionDays,
+  isNewYearPromoActive,
   isSubscriptionPeriodActive,
+  resolveCheckoutPeriodDays,
   TRIAL_PROMO_CODE,
   useSubscriptionPlan,
   useSubscriptionUiStore,
@@ -21,13 +24,18 @@ import { getAppLanguage, useAppTimeZone } from 'common.ui';
 import {
   getSubscriptionAnalyticsSource,
   isSubscriptionAnalyticsSource,
+  trackSubscriptionPlanSelected,
   trackSubscriptionPricingViewed,
 } from 'common.utils';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { offerAnalytics, useSubscriptionPurchaseContext } from '../analytics';
 import { getRenewalHoverDate } from '../utils/dates';
+import { NewYearPromoBanner } from './NewYearPromoBanner';
+import { PayAheadButton } from './PayAheadButton';
 import { PromoCodeField } from './PromoCodeField';
 import { UsageBar } from './UsageBar';
+import { useSubscriptionClock } from './useSubscriptionClock';
 
 const SOVLIUM_PRICES_URL = 'https://sovlium.ru/prices';
 
@@ -126,10 +134,17 @@ const RemainingDays = ({ days, date }: { days: string; date: string }) => {
   );
 };
 
+const promocodeDetail = (error: unknown): string | undefined => {
+  if (!error || typeof error !== 'object' || !('response' in error)) return undefined;
+  const detail = (error as { response?: { data?: { detail?: unknown } } }).response?.data?.detail;
+  return typeof detail === 'string' ? detail : undefined;
+};
+
 const ProTrialBanner = () => {
   const { t } = useTranslation('subscription');
   const redeemPromocode = useRedeemPromocode();
   const [error, setError] = useState(false);
+  const [alreadyRedeemed, setAlreadyRedeemed] = useState(false);
 
   const handleActivate = async () => {
     if (redeemPromocode.isPending) return;
@@ -137,10 +152,16 @@ const ProTrialBanner = () => {
 
     try {
       await redeemPromocode.mutateAsync(TRIAL_PROMO_CODE);
-    } catch {
+    } catch (redeemError) {
+      if (promocodeDetail(redeemError) === 'Promocode already redeemed') {
+        setAlreadyRedeemed(true);
+        return;
+      }
       setError(true);
     }
   };
+
+  if (alreadyRedeemed) return null;
 
   return (
     <div className="flex flex-col gap-2">
@@ -236,9 +257,12 @@ const StorageInfoHint = () => {
 export const SubscriptionOverview = () => {
   const { t } = useTranslation('subscription');
   useAppTimeZone();
+  const { now } = useSubscriptionClock();
   const { planId, tariff, isBasic, isPlanError, isPlanLoading, refetchPlan } =
     useSubscriptionPlan();
   const analyticsSource = useSubscriptionUiStore((state) => state.analyticsSource);
+  const openCheckout = useSubscriptionUiStore((state) => state.openCheckout);
+  const purchase = useSubscriptionPurchaseContext();
   const subscriptionQuery = useCurrentSubscription({ enabled: !isPlanLoading && !isPlanError });
   const storageQuery = useStorageUsage();
   const pricingTrackedKey = useRef<string | null>(null);
@@ -282,6 +306,27 @@ export const SubscriptionOverview = () => {
 
   return (
     <div className="flex flex-col gap-6">
+      <NewYearPromoBanner
+        active={isNewYearPromoActive(now)}
+        onActivate={() => {
+          const days = resolveCheckoutPeriodDays(
+            useSubscriptionUiStore.getState().selectedCheckoutDays,
+          );
+          trackSubscriptionPlanSelected({
+            source: purchase.source,
+            currentPlan: purchase.currentPlan,
+            targetPlan: 'pro',
+            wasActive: purchase.wasActive,
+            hadSubscription: purchase.hadSubscription,
+            autoRenewWasOn: purchase.autoRenewWasOn,
+            ...offerAnalytics(
+              buildPeriodQuote(days),
+              purchase.wasActive ? Boolean(purchase.autoRenewWasOn) : true,
+            ),
+          });
+          openCheckout();
+        }}
+      />
       <section className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <p className="text-text-secondary flex items-baseline justify-between gap-4 text-sm leading-6">
@@ -358,6 +403,8 @@ export const SubscriptionOverview = () => {
         )}
       </section>
 
+      {activeSubscription ? <PayAheadButton /> : null}
+
       <section className="bg-background-subtle flex flex-col items-start gap-2 rounded-2xl px-4 py-3">
         <p className="text-text-secondary text-sm">{t('overview.plansDetails')}</p>
         <Link
@@ -374,7 +421,9 @@ export const SubscriptionOverview = () => {
         </Link>
       </section>
 
-      {isBasic && subscriptionQuery.isSuccess && !activeSubscription ? <ProTrialBanner /> : null}
+      {isBasic && subscriptionQuery.isSuccess && !subscription?.subscription ? (
+        <ProTrialBanner />
+      ) : null}
       <PromoCodeField />
     </div>
   );

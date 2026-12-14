@@ -76,6 +76,14 @@ export type ClassroomScheduleFocusNotificationPayload = {
   starts_at?: string;
 };
 
+/** Неуспешное автопродление подписки. */
+export type AutomaticPaymentCanceledNotificationPayload = {
+  kind: 'automatic_payment_canceled_v2';
+  payment_id: string;
+  /** Код cancellation_details.reason ЮKassa, например insufficient_funds. */
+  cancellation_reason: string;
+};
+
 // Типы уведомлений (kind в payload)
 export type NotificationKind =
   | 'classroom_material_created'
@@ -99,7 +107,8 @@ export type NotificationKind =
   | 'student_recipient_invoice_payment_confirmed_v1'
   | ClassroomEventInstanceNotificationKind
   | ClassroomRepeatedEventInstanceNotificationKind
-  | ClassroomScheduleFocusNotificationKind;
+  | ClassroomScheduleFocusNotificationKind
+  | AutomaticPaymentCanceledNotificationPayload['kind'];
 
 /** Остальные payload с прежней гибкой формой полей */
 export type NotificationLegacyPayload = {
@@ -108,6 +117,7 @@ export type NotificationLegacyPayload = {
     | ClassroomEventInstanceNotificationKind
     | ClassroomRepeatedEventInstanceNotificationKind
     | ClassroomScheduleFocusNotificationKind
+    | AutomaticPaymentCanceledNotificationPayload['kind']
   >;
   [key: string]: any;
 };
@@ -116,6 +126,7 @@ export type NotificationPayload =
   | ClassroomEventInstanceNotificationPayload
   | ClassroomRepeatedEventInstanceNotificationPayload
   | ClassroomScheduleFocusNotificationPayload
+  | AutomaticPaymentCanceledNotificationPayload
   | NotificationLegacyPayload;
 
 // Структура уведомления (новый контракт)

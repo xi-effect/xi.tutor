@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/browser';
 import type { ErrorEvent, EventHint } from '@sentry/browser';
 import { env } from 'common.env';
 import { isStaleChunkError } from 'common.utils';
+import { setBoardProblemReporter } from 'modules.board/problems';
 
 /**
  * Проверяет, является ли ошибка CORS ошибкой
@@ -201,7 +202,13 @@ export const initBugsink = () => {
     return;
   }
 
+  const desktop = (
+    window as Window & { __SOVLIUM_WEB_BUILD__?: { buildId: string; shellVersion: string } }
+  ).__SOVLIUM_WEB_BUILD__;
   Sentry.init({
+    initialScope: desktop
+      ? { tags: { web_build: desktop.buildId, desktop_version: desktop.shellVersion } }
+      : undefined,
     dsn,
     environment: env.DEV ? 'development' : 'production',
     integrations: [
@@ -217,9 +224,16 @@ export const initBugsink = () => {
     replaysSessionSampleRate: env.DEV ? 1.0 : 0.01,
     // Реплеи при ошибках - оставляем 100% для эффективной отладки
     replaysOnErrorSampleRate: 1.0,
-    // Сэмплирование ошибок - отправляем 60% ошибок для баланса между объемом и эффективностью
-    sampleRate: env.DEV ? 1.0 : 0.7,
+    // Сэмплирование ошибок — отправляем все ошибки
+    sampleRate: 1.0,
     // Фильтр ошибок перед отправкой
     beforeSend,
+  });
+
+  setBoardProblemReporter((problem) => {
+    Sentry.captureException(problem, {
+      tags: { board_problem: problem.area },
+      extra: problem.details,
+    });
   });
 };

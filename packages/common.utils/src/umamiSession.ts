@@ -1,5 +1,9 @@
 import { UserData } from 'common.types';
 import { setActivationAnalyticsUser } from './productAnalytics/activationFlowId';
+import {
+  getCampaignEventProps,
+  markUmamiUserIdentified,
+} from './productAnalytics/campaignAttribution';
 import { getProductAnalyticsRole } from './productAnalytics/roles';
 
 export type UmamiClientSurface = 'web' | 'pwa' | 'electron' | 'native';
@@ -59,7 +63,7 @@ export function getUmamiClientSurface(): UmamiClientSurface {
 /**
  * Трекинг сессии пользователя в Umami.
  * Первый аргумент identify — distinct id (склейка сессий с 3.3).
- * username и display_name не отправляются.
+ * display_name не отправляется.
  */
 export const trackUmamiSession = async (
   user: UserData,
@@ -68,6 +72,8 @@ export const trackUmamiSession = async (
   if (typeof window === 'undefined') {
     return;
   }
+
+  markUmamiUserIdentified();
 
   try {
     // Ждем загрузки скрипта Umami
@@ -88,6 +94,7 @@ export const trackUmamiSession = async (
       onboarding_stage: user.onboarding_stage,
       source,
       client_surface: getUmamiClientSurface(),
+      ...getCampaignEventProps(),
     });
   } catch (error) {
     console.error('Ошибка при трекинге сессии Umami:', error);

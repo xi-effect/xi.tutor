@@ -1,0 +1,6 @@
+Unmodified woff2 subsets. Copyright lines live in the font files.
+License: OFL.txt (SIL Open Font License 1.1).
+
+OFL: Inter, Playfair Display.
+
+The files are not modified, so Reserved Font Names are unchanged.

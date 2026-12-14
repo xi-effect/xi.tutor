@@ -3,6 +3,7 @@ import { PdfShapeUtil } from './pdf';
 import { AudioShapeUtil } from './audio';
 import { FrameShapeUtil } from './frame';
 import { XiGeoShapeUtil } from './geo';
+import { XiPolygonShapeUtil } from './polygon/XiPolygonShapeUtil';
 import { CustomImageShapeUtil } from './image';
 import { StickerShapeUtil } from './sticker';
 import { EmojiShapeUtil } from './emoji';
@@ -14,7 +15,10 @@ import { TextShapeUtil } from './text';
 import { ArrowShapeUtil } from './arrow';
 import { PresentationShapeUtil } from './presentation';
 import { FlipCardShapeUtil } from './flipCard';
+import { DiceShapeUtil } from './dice';
 import { ActivityShapeUtil } from '../activities';
+import { boardEmbedDefinitions } from './embed/embeddefinitions';
+import { BoardEmbedShapeUtil } from './embed/BoardEmbedShapeUtil';
 import { DrawShapeUtil, HighlightShapeUtil, LineShapeUtil } from './lodShapeUtils';
 import './lineStyles/extendedLineStyles';
 
@@ -25,6 +29,7 @@ export const boardCustomShapeUtils: DrAnyShapeUtilConstructor[] = [
   AudioShapeUtil,
   FrameShapeUtil,
   XiGeoShapeUtil,
+  XiPolygonShapeUtil,
   CustomImageShapeUtil,
   StickerShapeUtil,
   EmojiShapeUtil,
@@ -32,10 +37,12 @@ export const boardCustomShapeUtils: DrAnyShapeUtilConstructor[] = [
   FileShapeUtil,
   CoordinateAxesShapeUtil,
   FlipCardShapeUtil,
+  DiceShapeUtil,
   MathFigureShapeUtil,
   TextShapeUtil,
   ArrowShapeUtil,
   ActivityShapeUtil,
+  BoardEmbedShapeUtil.configure({ embedDefinitions: boardEmbedDefinitions }),
   DrawShapeUtil,
   HighlightShapeUtil,
   LineShapeUtil,

@@ -9,11 +9,13 @@
     "taskList": "Checklist",
     "file": "File",
     "image": "Image",
+    "embed": "Embed from website",
     "fromComputer": "From device",
     "fromCloud": "From cloud",
     "fromMathBank": "From task bank",
     "mathBankAddToNote": "Add to note",
-    "mathBankDescription": "Pick a task from the bank to add its statement to the note",
+    "mathBankDescription": "Pick a task from the bank. It is added as an exercise with the answer, hints, and worked solution",
+    "mathBankInsertFailed": "Could not add the task to the note",
     "fromLink": "From link",
     "cloudAddToNote": "Add to note",
     "cloudFilesDescription": "Pick a file from your materials library to add it to the note",
@@ -34,6 +36,7 @@
     "underline": "Underline",
     "strike": "Strikethrough",
     "link": "Link",
+    "comment": "Comment",
     "align": "Alignment",
     "alignLeft": "Align left",
     "alignCenter": "Align center",
@@ -67,7 +70,8 @@
     "duplicate": "Duplicate",
     "delete": "Delete",
     "extractPage": "Extract as image",
-    "draw": "Draw"
+    "draw": "Draw",
+    "comment": "Comment"
   },
   "file": {
     "loading": "Loading...",
@@ -125,7 +129,9 @@
     "presentationLimitDesc": "A note can contain at most {{max}} presentations.",
     "fileFormatDesc": "Choose a file in one of these formats: DOC, XLS, PPT, TXT, CSV, video, or OpenDocument.",
     "fileLimitTitle": "File limit",
-    "fileLimitDesc": "A note can contain at most {{max}} files."
+    "fileLimitDesc": "A note can contain at most {{max}} files.",
+    "linkCopied": "Link copied",
+    "linkCopyFailed": "Failed to copy link"
   },
   "codeBlock": {
     "copy": "Copy",
@@ -145,11 +151,57 @@
   "mobileToolbar": {
     "hideKeyboard": "Hide keyboard"
   },
+  "embed": {
+    "title": "Embed external content",
+    "hint": "Paste a link or embed code (<iframe>). Only the URL is extracted from the code; everything else is discarded.",
+    "placeholder": "https://www.youtube.com/watch?v=… or <iframe src=\"…\"></iframe>",
+    "supported": "Supported platforms",
+    "detected": "Detected: {{provider}}",
+    "blocked": "Content blocked: the URL failed the security check",
+    "open": "Open in new tab ↗",
+    "loading": "Loading…",
+    "cancel": "Cancel",
+    "insert": "Insert",
+    "errors": {
+      "empty": "Enter a link or embed code",
+      "too_long": "The link or embed code is too long",
+      "invalid_url": "Unable to parse the URL",
+      "insecure_protocol": "Only HTTPS links are allowed",
+      "forbidden_url_parts": "The URL contains disallowed parts (credentials, port, etc.)",
+      "unsupported_markup": "Only a single <iframe> tag without any other code is allowed",
+      "unsupported_host": "This website is not on the list of allowed domains",
+      "unsupported_link": "This link does not point to embeddable content (for VK, use the embed code from “Share → Export”)"
+    }
+  },
   "status": {
     "initializing": "Initializing editor...",
     "loadError": "Load error: {{message}}",
     "placeholder": "Start typing here…",
     "participant": "Participant",
     "accessError": "Access error to the collaborative editing server"
+  },
+  "comments": {
+    "title": "Comments",
+    "show": "Show comments",
+    "hide": "Hide comments",
+    "inDocument": "In document",
+    "empty": "No comments yet",
+    "comment": "Comment",
+    "resolved": "Resolved",
+    "copyLink": "Copy link",
+    "markResolved": "Mark as resolved",
+    "reopen": "Reopen",
+    "deleteComment": "Delete comment",
+    "close": "Close",
+    "deleteMessage": "Delete message",
+    "replyPlaceholder": "Reply…",
+    "reply": "Reply",
+    "writePlaceholder": "Write a comment…",
+    "send": "Send",
+    "cancel": "Cancel",
+    "hideComments": "Hide comments",
+    "showComments": "Show comments",
+    "inEditor": "Comments in the note",
+    "notFound": "Comment not found"
   }
 }

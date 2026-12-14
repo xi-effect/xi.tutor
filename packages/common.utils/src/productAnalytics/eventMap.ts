@@ -22,6 +22,19 @@ import type {
   LessonDurationThreshold,
   LessonFinishReason,
   LessonRecordingFailureReason,
+  DesktopRemoteControlAction,
+  DesktopRemoteControlSurface,
+  DesktopRemoteControlEndReason,
+  DesktopRemoteControlBlocker,
+  DesktopCallWindowAction,
+  DesktopCallWindowSource,
+  DesktopScreenShareAction,
+  DesktopScreenShareKind,
+  DesktopScreenShareSurface,
+  DesktopAnnotationAction,
+  DesktopAnnotationTool,
+  DesktopAppAction,
+  DesktopAnalyticsShell,
   MediaType,
   OnboardingSkipReason,
   OnboardingStepFailReason,
@@ -31,6 +44,8 @@ import type {
   ProductAnalyticsBoardTrigger,
   MathBankAnalyticsSource,
   MathBankFavoriteAction,
+  TaskReportCommentLengthBucket,
+  TaskReportFailureReason,
   ProductLimitBlockedOn,
   ProductLimitFileCategory,
   ProductLimitObjectKind,
@@ -41,6 +56,7 @@ import type {
   FileUploadRejectReason,
   FileUploadSizeBucket,
   FileUploadSource,
+  FileUploadSurface,
   LimitExceededBy,
   ProductAnalyticsDurationBucket,
   ProductAnalyticsInviteKind,
@@ -65,6 +81,16 @@ import type {
 } from './types';
 
 type BaseProps = CommonActivationProperties;
+
+/** Дополнительные поля воронки. `billing_period` сохраняется для уже построенных отчётов. */
+type SubscriptionOfferEventProps = {
+  period_days?: number;
+  api_period?: string;
+  amount_rub?: number;
+  discount_rub?: number;
+  promo_active?: boolean;
+  should_auto_renew?: boolean;
+};
 
 type EventName = (typeof PRODUCT_ANALYTICS_EVENTS)[keyof typeof PRODUCT_ANALYTICS_EVENTS];
 
@@ -251,6 +277,47 @@ export type ProductAnalyticsEventMap = {
     user_role: 'tutor' | 'student' | 'unknown';
     duration_ms?: number;
     completion_path?: 'tour_done' | 'skipped' | 'auto_no_steps' | 'unknown';
+  };
+  first_steps_screen_viewed: BaseProps & {
+    screen: 'welcome' | 'checklist' | 'ready';
+    user_role: 'tutor' | 'student' | 'unknown';
+    steps_resolved?: number;
+    steps_total?: number;
+  };
+  first_steps_action: BaseProps & {
+    action:
+      | 'start'
+      | 'open_step'
+      | 'start_step'
+      | 'review'
+      | 'finish'
+      | 'finish_early'
+      | 'board_hint_home'
+      | 'invite_hint_home';
+    user_role: 'tutor' | 'student' | 'unknown';
+    step?: string;
+  };
+  first_steps_step_resolved: BaseProps & {
+    step: string;
+    mark: 'done' | 'skipped';
+    source: 'skip' | 'auto' | 'tour' | 'copy';
+    user_role: 'tutor' | 'student' | 'unknown';
+  };
+  first_steps_tour: BaseProps & {
+    action: 'started' | 'advanced' | 'finished' | 'closed';
+    step: string;
+    user_role: 'tutor' | 'student' | 'unknown';
+    anchor?: string;
+    step_index?: number;
+    total_steps?: number;
+  };
+  first_steps_call_phase: BaseProps & {
+    phase: string;
+    user_role: 'tutor' | 'student' | 'unknown';
+  };
+  first_steps_demo_cabinet: BaseProps & {
+    status: 'ready' | 'removed' | 'failed';
+    user_role: 'tutor';
   };
 
   student_invite_viewed: BaseProps & {
@@ -711,17 +778,31 @@ export type ProductAnalyticsEventMap = {
     task_type?: string;
     difficulty?: number;
   };
-  math_task_report: {
+  task_report_opened: {
     event_version?: number;
-    source: MathBankAnalyticsSource;
-    session_id?: string;
     task_id: string;
     subject: string;
-    grade: number;
+    grade?: string | number;
     topic_id?: string;
     task_type?: string;
-    difficulty?: number;
-    comment: string;
+    source?: string;
+  };
+  task_report_submitted: {
+    event_version?: number;
+    task_id: string;
+    subject: string;
+    grade?: string | number;
+    topic_id?: string;
+    task_type?: string;
+    source?: string;
+    has_comment: boolean;
+    comment_length_bucket?: TaskReportCommentLengthBucket;
+  };
+  task_report_failed: {
+    event_version?: number;
+    task_id: string;
+    subject: string;
+    reason: TaskReportFailureReason;
   };
 
   product_limit_reached: {
@@ -738,12 +819,14 @@ export type ProductAnalyticsEventMap = {
   file_upload_attempted: {
     event_version?: number;
     source: FileUploadSource;
+    surface?: FileUploadSurface;
     file_category: FileUploadFileCategory;
     size_bucket: FileUploadSizeBucket;
   };
   file_upload_succeeded: {
     event_version?: number;
     source: FileUploadSource;
+    surface?: FileUploadSurface;
     file_category: FileUploadFileCategory;
     size_bucket: FileUploadSizeBucket;
   };
@@ -751,6 +834,7 @@ export type ProductAnalyticsEventMap = {
     | {
         event_version?: number;
         source: FileUploadSource;
+        surface?: FileUploadSurface;
         reason: 'file_too_large';
         file_category: FileUploadFileCategory;
         size_bucket: FileUploadSizeBucket;
@@ -759,18 +843,12 @@ export type ProductAnalyticsEventMap = {
     | {
         event_version?: number;
         source: FileUploadSource;
+        surface?: FileUploadSurface;
         reason: Exclude<FileUploadRejectReason, 'file_too_large'>;
         file_category: FileUploadFileCategory;
         size_bucket: FileUploadSizeBucket;
       };
 
-  subscription_announcement_shown: BaseProps & {
-    user_role: 'tutor';
-  };
-  subscription_announcement_article_opened: BaseProps & {
-    user_role: 'tutor';
-    source: 'announcement';
-  };
   subscription_pricing_viewed: {
     event_version?: number;
     source: SubscriptionAnalyticsSource;
@@ -783,12 +861,12 @@ export type ProductAnalyticsEventMap = {
     current_plan?: string;
     target_plan: string;
     billing_period: SubscriptionBillingPeriod;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_billing_period_changed: {
     event_version?: number;
     billing_period: SubscriptionBillingPeriod;
     previous_billing_period: SubscriptionBillingPeriod;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_checkout_started: {
     event_version?: number;
     subscription_flow_id: string;
@@ -796,34 +874,34 @@ export type ProductAnalyticsEventMap = {
     current_plan?: string;
     target_plan: string;
     billing_period: SubscriptionBillingPeriod;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_payment_redirected: {
     event_version?: number;
     subscription_flow_id: string;
     target_plan: string;
     billing_period: SubscriptionBillingPeriod;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_checkout_failed: {
     event_version?: number;
     subscription_flow_id: string;
     target_plan: string;
     billing_period: SubscriptionBillingPeriod;
     reason: SubscriptionCheckoutFailureReason;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_payment_returned: {
     event_version?: number;
     subscription_flow_id?: string;
     target_plan?: string;
     billing_period?: SubscriptionBillingPeriod;
     result: SubscriptionPaymentReturnResult;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_activated: {
     event_version?: number;
     subscription_flow_id?: string;
     plan: string;
     billing_period: SubscriptionBillingPeriod;
     activation_type: SubscriptionActivationType;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_management_opened: {
     event_version?: number;
     plan: string;
@@ -866,6 +944,18 @@ export type ProductAnalyticsEventMap = {
     new_plan: string;
     reason: SubscriptionDowngradeReason;
   };
+  subscription_expiry_notice_shown: {
+    event_version?: number;
+    hours_left: number;
+  };
+  subscription_expiry_notice_renew_clicked: {
+    event_version?: number;
+    hours_left: number;
+  };
+  subscription_expiry_notice_dismissed: {
+    event_version?: number;
+    hours_left: number;
+  };
   subscription_paywall_shown: {
     event_version?: number;
     source: 'product_limit';
@@ -888,13 +978,6 @@ export type ProductAnalyticsEventMap = {
     event_version?: number;
     reason: SubscriptionPromoFailureReason;
   };
-  subscription_announcement_closed: BaseProps & {
-    user_role: 'tutor';
-  };
-  subscription_announcement_dismissed: BaseProps & {
-    user_role: 'tutor';
-  };
-
   payment_confirmed: {
     event_version?: number;
     revenue: number;
@@ -961,6 +1044,69 @@ export type ProductAnalyticsEventMap = {
     screen: ActivationHelpScreen;
     reason: ActivationHelpReason | string;
   };
+  campaign_visit: BaseProps & {
+    campaign_id: string;
+  };
+
+  desktop_remote_control: {
+    event_version?: number;
+    action: DesktopRemoteControlAction;
+    surface?: DesktopRemoteControlSurface;
+    reason?: DesktopRemoteControlEndReason;
+    blocker?: DesktopRemoteControlBlocker;
+    shell?: DesktopAnalyticsShell;
+    role?: ProductAnalyticsRole;
+  };
+  desktop_call_window: {
+    event_version?: number;
+    action: DesktopCallWindowAction;
+    source: DesktopCallWindowSource;
+    shell?: DesktopAnalyticsShell;
+  };
+  desktop_screen_share: {
+    event_version?: number;
+    action: DesktopScreenShareAction;
+    kind?: DesktopScreenShareKind;
+    surface?: DesktopScreenShareSurface;
+    shell?: DesktopAnalyticsShell;
+  };
+  desktop_annotation: {
+    event_version?: number;
+    action: DesktopAnnotationAction;
+    tool?: DesktopAnnotationTool;
+    shell?: DesktopAnalyticsShell;
+  };
+  desktop_app: {
+    event_version?: number;
+    action: DesktopAppAction;
+    shell?: DesktopAnalyticsShell;
+  };
+
+  shortcut_settings_opened: ShortcutAnalyticsProps;
+  shortcut_binding_changed: ShortcutAnalyticsProps;
+  shortcut_binding_added: ShortcutAnalyticsProps;
+  shortcut_binding_removed: ShortcutAnalyticsProps;
+  shortcut_binding_disabled: ShortcutAnalyticsProps;
+  shortcut_binding_reset: ShortcutAnalyticsProps;
+  shortcut_settings_reset: ShortcutAnalyticsProps;
+  shortcut_conflict_detected: ShortcutAnalyticsProps & { conflict_type?: string };
+  shortcut_conflict_resolved: ShortcutAnalyticsProps & { resolution_type?: string };
+  shortcut_action_triggered: ShortcutAnalyticsProps & {
+    context?: string;
+    input_type?: 'keyboard' | 'mouse' | 'mixed';
+    is_custom?: boolean;
+    is_system_global?: boolean;
+    trigger_mode?: 'press' | 'hold';
+  };
+  shortcut_global_registration_failed: ShortcutAnalyticsProps;
+};
+
+type ShortcutAnalyticsProps = {
+  event_version?: number;
+  action_id?: string;
+  category?: string;
+  platform?: string;
+  app_type?: 'web' | 'electron';
 };
 
 /** Совместимость со старым enum причин ошибки звонка. */

@@ -19,7 +19,7 @@ import {
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocalParticipant, useRemoteParticipants } from '@livekit/components-react';
+import { useLocalParticipant } from '@livekit/components-react';
 import { Brush, Close, Conference, Cursor, Eraser, Laptop, Pen, Trash, Undo } from '@xipkg/icons';
 import { Track } from 'livekit-client';
 import {
@@ -28,12 +28,30 @@ import {
   SHARE_ANNOTATION_TOOLBAR_SIZE,
   focusAppWindow,
   getLastShareSource,
+  getNativeOs,
   isElectronShell,
   layoutShareAnnotations,
   setShareAnnotationDrawing,
   setShareToolbarSize,
   type ShareCaptureSize,
 } from 'common.platform';
+import { useCurrentUser } from 'common.services';
+import {
+  TEXT,
+  asksForControl,
+  blockerText,
+  confirmTitle,
+  confirmWarning,
+  controlledBy,
+  stopShortcutHint,
+  waitingFor,
+} from '../remoteControl/texts';
+import {
+  trackDesktopAnnotation,
+  trackDesktopRemoteControl,
+  trackDesktopScreenShare,
+} from '../desktopAnalytics';
+import { setShareToolbarPresent } from './toolbarPresence';
 import {
   useRemoteControlHost,
   type RemoteControlHost,
@@ -119,21 +137,27 @@ canvas {
 const TOOLBAR_CSS = `
 html, body {
   margin: 0;
-  width: 100%;
-  height: 100%;
+  width: max-content;
+  height: auto;
   overflow: hidden;
   background: transparent !important;
   font-family: Inter, system-ui, -apple-system, sans-serif;
   user-select: none;
   -webkit-user-select: none;
 }
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: max-content;
+  padding: 4px;
+}
 .bar {
   box-sizing: border-box;
-  position: absolute;
-  top: 4px;
-  left: 4px;
+  position: relative;
   width: max-content;
-  height: 44px;
+  min-width: 480px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -142,10 +166,33 @@ html, body {
   background: rgba(22, 26, 34, 0.94);
   color: #f4f6fa;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  -webkit-app-region: drag;
+  -webkit-app-region: no-drag;
 }
 .bar *, .bar *::before, .bar *::after { box-sizing: border-box; }
-.bar button { -webkit-app-region: no-drag; }
+.bar button, .bar button * { -webkit-app-region: no-drag; }
+.drag {
+  -webkit-app-region: drag;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  padding: 0 2px;
+  cursor: grab;
+}
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
 .pulse {
   width: 8px;
   height: 8px;
@@ -198,12 +245,11 @@ html, body {
 .icon.live { background: #16a34a; color: #fff; }
 .panel {
   box-sizing: border-box;
-  position: absolute;
-  top: 52px;
-  left: 4px;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin-top: 4px;
   padding: 12px;
   border-radius: 14px;
   background: rgba(22, 26, 34, 0.96);
@@ -211,8 +257,16 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 13px;
   line-height: 18px;
+  -webkit-app-region: no-drag;
 }
 .panel *, .panel *::before, .panel *::after { box-sizing: border-box; }
+.panel button { -webkit-app-region: no-drag; }
+.hint {
+  color: rgba(244, 246, 250, 0.55);
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .panel.strip { flex-direction: row; align-items: center; padding: 6px 6px 6px 12px; }
 .panel-title { font-weight: 600; }
 .panel-text { color: rgba(244, 246, 250, 0.7); font-size: 12px; }
@@ -240,6 +294,7 @@ html, body {
 .btn.danger { background: #dc2626; color: #fff; }
 .btn.danger:hover { background: #b91c1c; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; flex-shrink: 0; }
+.live-dot.waiting { background: #f59e0b; }
 `;
 
 function isDrawTool(tool: Tool): tool is DrawTool {
@@ -482,155 +537,258 @@ type ToolbarProps = {
   /** Drawing is off while someone else controls the screen. */
   drawLocked: boolean;
   remote: RemoteControlHost;
+  /** Control can be offered from here: a whole screen is shared from a supported computer. */
   remoteAvailable: boolean;
-  people: Person[];
+  /** The sharer is a tutor, so the one who gets control is their student. */
+  tutor: boolean;
 };
-
-type Person = { identity: string; name: string };
 
 const WINDOW_SHARE_HINT = 'Рисовать можно при демонстрации всего экрана';
 const CONTROL_LOCK_HINT = 'Рисование недоступно, пока экраном управляет участник';
-/** Gap between the bar and the panel under it. */
-const PANEL_OFFSET_PX = 52;
-const PANEL_BOTTOM_PADDING_PX = 4;
-
-function nameOf(people: Person[], identity: string): string {
-  return people.find((person) => person.identity === identity)?.name ?? identity;
-}
+/** Later resizes must not be overwritten by one that was measured earlier. */
+let toolbarSizeSerial = 0;
 
 type PanelProps = {
   remote: RemoteControlHost;
-  people: Person[];
+  tutor: boolean;
   menuOpen: boolean;
   onCloseMenu(): void;
 };
 
 function RemoteControlPanel({
   remote,
-  people,
+  tutor,
   menuOpen,
   onCloseMenu,
 }: PanelProps): ReactElement | null {
-  const { status, controller, pending } = remote;
+  const { snapshot, blocker, checking, people, stopShortcut } = remote;
+  const { phase, controller, pending, quiet } = snapshot;
+  const [selected, setSelected] = useState<string | null>(null);
 
-  if (pending) {
-    return (
-      <div className="panel" role="alertdialog" aria-label="Запрос управления">
-        <div className="panel-title">{nameOf(people, pending)} просит управление компьютером</div>
-        <div className="panel-text">
-          У участника на демонстрации появится рамка. Пока курсор над ней, мышь и клавиатура
-          управляют этим компьютером. Забрать управление можно в любой момент.
-        </div>
-        <div className="panel-actions">
-          <button type="button" className="btn" onClick={remote.deny}>
-            Отклонить
+  useEffect(() => {
+    if (!menuOpen) setSelected(null);
+  }, [menuOpen]);
+
+  const takeBack = (
+    <button
+      type="button"
+      className="btn danger"
+      title={stopShortcut ? stopShortcutHint(stopShortcut) : undefined}
+      onClick={() => {
+        trackDesktopRemoteControl({ action: 'revoke', surface: 'toolbar' });
+        remote.revoke();
+      }}
+    >
+      {TEXT.takeBack}
+    </button>
+  );
+
+  const row = (
+    label: string,
+    actions: ReactElement,
+    title?: string,
+    marker?: 'live' | 'waiting',
+  ) => (
+    <div className="inline" role={marker ? 'status' : 'group'} aria-label={TEXT.action}>
+      {marker ? (
+        <div
+          className={marker === 'waiting' ? 'live-dot waiting' : 'live-dot'}
+          aria-hidden="true"
+        />
+      ) : null}
+      <span className="label" title={title ?? label}>
+        {label}
+      </span>
+      {actions}
+    </div>
+  );
+
+  // Whoever is in control stays in this same row, next to pause and take-back.
+  if (phase !== 'idle' && controller) {
+    const name = remote.nameOf(controller);
+    if (phase === 'connecting') {
+      return row(
+        waitingFor(name),
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            trackDesktopRemoteControl({ action: 'cancel', surface: 'toolbar' });
+            remote.revoke();
+          }}
+        >
+          {TEXT.cancel}
+        </button>,
+        undefined,
+        'waiting',
+      );
+    }
+    if (phase === 'paused') {
+      return row(
+        TEXT.pausedTitle,
+        <>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              trackDesktopRemoteControl({ action: 'resume', surface: 'toolbar' });
+              remote.resume();
+            }}
+          >
+            {TEXT.resume}
           </button>
-          <button type="button" className="btn primary" onClick={() => remote.grant(pending)}>
-            Разрешить
-          </button>
-        </div>
-      </div>
+          {takeBack}
+        </>,
+        undefined,
+        'waiting',
+      );
+    }
+    return row(
+      quiet ? TEXT.quiet : controlledBy(name),
+      <>
+        {stopShortcut ? (
+          <span className="hint" title={stopShortcutHint(stopShortcut)}>
+            {stopShortcut}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            trackDesktopRemoteControl({ action: 'pause', surface: 'toolbar' });
+            remote.pause();
+          }}
+        >
+          {TEXT.pause}
+        </button>
+        {takeBack}
+      </>,
+      undefined,
+      'live',
     );
   }
 
-  if (controller && !menuOpen) {
-    return (
-      <div className="panel strip" role="status">
-        <div className="live-dot" aria-hidden="true" />
-        <div className="panel-grow">Управляет {nameOf(people, controller)}</div>
-        <button type="button" className="btn danger" onClick={remote.revoke}>
-          Забрать управление
+  if (pending) {
+    const name = remote.nameOf(pending);
+    return row(
+      asksForControl(name),
+      <>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            trackDesktopRemoteControl({ action: 'deny', surface: 'toolbar' });
+            remote.deny();
+          }}
+        >
+          {TEXT.decline}
         </button>
-      </div>
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => {
+            trackDesktopRemoteControl({ action: 'allow', surface: 'toolbar' });
+            remote.grant(pending);
+          }}
+        >
+          {TEXT.allow}
+        </button>
+      </>,
+      confirmWarning(tutor),
     );
   }
 
   if (!menuOpen) return null;
 
-  if (!status) {
-    return (
-      <div className="panel">
-        <div className="panel-text">Проверяем доступ…</div>
-      </div>
-    );
-  }
+  const dismiss = (
+    <button type="button" className="btn" onClick={onCloseMenu}>
+      {TEXT.close}
+    </button>
+  );
 
-  if (!status.supported) {
-    return (
-      <div className="panel">
-        <div className="panel-title">Управление недоступно</div>
-        <div className="panel-text">
-          Передать управление можно только из приложения для macOS и Windows.
-        </div>
-      </div>
-    );
-  }
+  if (checking) return row(TEXT.checking, dismiss);
 
-  if (!status.trusted) {
-    return (
-      <div className="panel">
-        <div className="panel-title">Нужно разрешение macOS</div>
-        <div className="panel-text">
-          Включите sovlium в «Системные настройки → Конфиденциальность и безопасность →
-          Универсальный доступ». Панель обновится сама.
-        </div>
-        <div className="panel-actions">
-          <button type="button" className="btn primary" onClick={remote.requestAccess}>
-            Открыть настройки
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (controller) {
-    return (
-      <div className="panel">
-        <div className="panel-row">
-          <div className="live-dot" aria-hidden="true" />
-          <div className="panel-grow">Управляет {nameOf(people, controller)}</div>
+  if (blocker) {
+    const { title, text } = blockerText(blocker, tutor);
+    return row(
+      title,
+      <>
+        {blocker === 'permission' ? (
           <button
             type="button"
-            className="btn danger"
+            className="btn primary"
             onClick={() => {
-              remote.revoke();
-              onCloseMenu();
+              trackDesktopRemoteControl({
+                action: 'settings',
+                surface: 'toolbar',
+                blocker: 'permission',
+              });
+              remote.requestAccess();
             }}
           >
-            Забрать управление
+            {TEXT.openSettings}
           </button>
-        </div>
-      </div>
+        ) : null}
+        {dismiss}
+      </>,
+      text,
+    );
+  }
+
+  if (people.length === 0) return row(TEXT.noPeople, dismiss, TEXT.action);
+
+  const target =
+    people.find((person) => person.identity === selected) ??
+    (people.length === 1 ? people[0] : null);
+
+  if (target) {
+    const warning = [confirmWarning(tutor), getNativeOs() === 'windows' ? TEXT.windowsNote : '']
+      .filter(Boolean)
+      .join(' ');
+    return row(
+      confirmTitle(target.name),
+      <>
+        <button
+          type="button"
+          className="btn"
+          onClick={people.length > 1 ? () => setSelected(null) : onCloseMenu}
+        >
+          {people.length > 1 ? TEXT.back : TEXT.cancel}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => {
+            trackDesktopRemoteControl({ action: 'grant', surface: 'toolbar' });
+            if (remote.grant(target.identity)) onCloseMenu();
+          }}
+        >
+          Передать
+        </button>
+      </>,
+      warning,
     );
   }
 
   return (
-    <div className="panel">
-      <div className="panel-title">Передать управление компьютером</div>
-      <div className="panel-text">
-        Участник управляет этим экраном со своей стороны: водит мышью по вашей демонстрации.
+    <div className="inline" role="group" aria-label={TEXT.chooseTitle}>
+      <span className="label">{TEXT.chooseTitle}</span>
+      <div className="group" style={{ overflowX: 'auto', maxWidth: 360 }}>
+        {people.map((person) => (
+          <button
+            key={person.identity}
+            type="button"
+            className="btn"
+            onClick={() => {
+              trackDesktopRemoteControl({ action: 'choose', surface: 'toolbar' });
+              setSelected(person.identity);
+            }}
+          >
+            {person.name}
+          </button>
+        ))}
       </div>
-      {people.length === 0 ? (
-        <div className="panel-text">В звонке пока нет других участников.</div>
-      ) : (
-        <div className="list">
-          {people.map((person) => (
-            <div key={person.identity} className="person">
-              <div className="panel-grow">{person.name}</div>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => {
-                  remote.grant(person.identity);
-                  onCloseMenu();
-                }}
-              >
-                Передать
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      {dismiss}
     </div>
   );
 }
@@ -647,11 +805,10 @@ function AnnotationToolbar({
   drawLocked,
   remote,
   remoteAvailable,
-  people,
+  tutor,
 }: ToolbarProps): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false);
-  const barRef = useRef<HTMLDivElement | null>(null);
-  const panelRef = useRef<HTMLDivElement | null>(null);
+  const stackRef = useRef<HTMLDivElement | null>(null);
   const lastSize = useRef({ width: 0, height: 0 });
   const drawEnabled = canDraw && !drawLocked;
   const drawHint = canDraw ? CONTROL_LOCK_HINT : WINDOW_SHARE_HINT;
@@ -661,99 +818,134 @@ function AnnotationToolbar({
   }, [remoteAvailable]);
 
   useLayoutEffect(() => {
-    const bar = barRef.current;
-    if (!bar) return;
-    const panel = panelRef.current?.firstElementChild as HTMLElement | null;
-    // The panel follows the bar, so the window is exactly as wide as the tools.
-    if (panel) panel.style.width = `${bar.offsetWidth}px`;
-    const width = bar.offsetWidth + PANEL_BOTTOM_PADDING_PX * 2;
-    const height = panel
-      ? PANEL_OFFSET_PX + panel.offsetHeight + PANEL_BOTTOM_PADDING_PX
-      : SHARE_ANNOTATION_TOOLBAR_SIZE.height;
-    if (width === lastSize.current.width && height === lastSize.current.height) return;
-    lastSize.current = { width, height };
-    void setShareToolbarSize({ width, height }).catch((err) => {
-      console.warn('[modules.calls] share toolbar resize failed', err);
-    });
+    const stack = stackRef.current;
+    const view = stack?.ownerDocument.defaultView;
+    if (!stack || !view) return;
+    let cancelled = false;
+    const send = () => {
+      if (cancelled) return;
+      const bounds = stack.getBoundingClientRect();
+      const width = Math.ceil(bounds.width);
+      const height = Math.ceil(bounds.height);
+      if (width < 1 || height < 1) return;
+      if (width === lastSize.current.width && height === lastSize.current.height) return;
+      lastSize.current = { width, height };
+      toolbarSizeSerial += 1;
+      void setShareToolbarSize({ width, height, serial: toolbarSizeSerial }).catch((err) => {
+        console.warn('[modules.calls] share toolbar resize failed', err);
+      });
+    };
+    send();
+    // The popup may not have laid the new panel out on the first read.
+    const frame = view.requestAnimationFrame(send);
+    return () => {
+      cancelled = true;
+      view.cancelAnimationFrame(frame);
+    };
   });
 
-  const controllerName = remote.controller ? nameOf(people, remote.controller) : null;
+  const live = remote.snapshot.phase !== 'idle';
+  const remoteRow = remoteAvailable && (live || Boolean(remote.snapshot.pending) || menuOpen);
 
   return (
-    <>
-      <div ref={barRef} className="bar" role="toolbar" aria-label="Демонстрация экрана">
-        <div
-          className="pulse"
-          aria-hidden="true"
-          title={canDraw ? 'Демонстрация экрана' : 'Демонстрация окна'}
-        />
-        <div className="divider" aria-hidden="true" />
-        <div className="group">
-          {TOOLS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={tool === item.id ? 'icon active' : 'icon'}
-              title={
-                drawEnabled || item.id === 'pointer' ? `${item.label} (${item.shortcut})` : drawHint
-              }
-              aria-label={item.label}
-              aria-pressed={tool === item.id}
-              disabled={!drawEnabled && item.id !== 'pointer'}
-              onClick={() => onTool(item.id)}
-            >
-              <item.Icon />
-            </button>
-          ))}
-        </div>
-        <div className="group" role="group" aria-label="Цвет">
-          {COLORS.map((value, index) => (
-            <button
-              key={value}
-              type="button"
-              className={color === value && tool !== 'eraser' ? 'swatch active' : 'swatch'}
-              style={{ ['--swatch' as string]: value }}
-              title={drawEnabled ? `Цвет (${index + 1})` : drawHint}
-              aria-label={`Цвет ${value}`}
-              disabled={!drawEnabled}
-              onClick={() => onColor(value)}
-            />
-          ))}
-        </div>
-        <div className="group">
-          <button
-            type="button"
-            className="icon"
-            title={`Отменить (${UNDO_SHORTCUT})`}
-            aria-label="Отменить"
-            disabled={!canDraw}
-            onClick={onUndo}
-          >
-            <Undo />
-          </button>
-          <button
-            type="button"
-            className="icon"
-            title="Очистить"
-            aria-label="Очистить"
-            disabled={!canDraw}
-            onClick={onClear}
-          >
-            <Trash />
-          </button>
+    <div ref={stackRef} className="stack">
+      <div className="bar" role="toolbar" aria-label="Демонстрация экрана">
+        <div className="drag" title={canDraw ? 'Демонстрация экрана' : 'Демонстрация окна'}>
+          <div className="pulse" aria-hidden="true" />
         </div>
         <div className="divider" aria-hidden="true" />
+        {remoteRow ? (
+          <RemoteControlPanel
+            remote={remote}
+            tutor={tutor}
+            menuOpen={menuOpen}
+            onCloseMenu={() => setMenuOpen(false)}
+          />
+        ) : drawLocked ? null : (
+          <>
+            <div className="group">
+              {TOOLS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={tool === item.id ? 'icon active' : 'icon'}
+                  title={
+                    drawEnabled || item.id === 'pointer'
+                      ? `${item.label} (${item.shortcut})`
+                      : drawHint
+                  }
+                  aria-label={item.label}
+                  aria-pressed={tool === item.id}
+                  disabled={!drawEnabled && item.id !== 'pointer'}
+                  onClick={() => {
+                    trackDesktopAnnotation({ action: 'tool', tool: item.id });
+                    onTool(item.id);
+                  }}
+                >
+                  <item.Icon />
+                </button>
+              ))}
+            </div>
+            <div className="group" role="group" aria-label="Цвет">
+              {COLORS.map((value, index) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={color === value && tool !== 'eraser' ? 'swatch active' : 'swatch'}
+                  style={{ ['--swatch' as string]: value }}
+                  title={drawEnabled ? `Цвет (${index + 1})` : drawHint}
+                  aria-label={`Цвет ${value}`}
+                  disabled={!drawEnabled}
+                  onClick={() => {
+                    trackDesktopAnnotation({ action: 'color' });
+                    onColor(value);
+                  }}
+                />
+              ))}
+            </div>
+            <div className="group">
+              <button
+                type="button"
+                className="icon"
+                title={`Отменить (${UNDO_SHORTCUT})`}
+                aria-label="Отменить"
+                disabled={!canDraw}
+                onClick={() => {
+                  trackDesktopAnnotation({ action: 'undo' });
+                  onUndo();
+                }}
+              >
+                <Undo />
+              </button>
+              <button
+                type="button"
+                className="icon"
+                title="Очистить"
+                aria-label="Очистить"
+                disabled={!canDraw}
+                onClick={() => {
+                  trackDesktopAnnotation({ action: 'clear' });
+                  onClear();
+                }}
+              >
+                <Trash />
+              </button>
+            </div>
+            <div className="divider" aria-hidden="true" />
+          </>
+        )}
         <div className="group">
-          {remoteAvailable ? (
+          {remoteAvailable && !remoteRow ? (
             <button
               type="button"
-              className={remote.controller ? 'icon live' : menuOpen ? 'icon active' : 'icon'}
-              title={
-                controllerName ? `Управляет ${controllerName}` : 'Передать управление компьютером'
-              }
-              aria-label="Передать управление компьютером"
+              className="icon"
+              title={tutor ? TEXT.action : TEXT.actionToTutor}
+              aria-label={tutor ? TEXT.action : TEXT.actionToTutor}
               aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((open) => !open)}
+              onClick={() => {
+                trackDesktopRemoteControl({ action: 'open', surface: 'toolbar' });
+                setMenuOpen(true);
+              }}
             >
               <Laptop />
             </button>
@@ -763,7 +955,10 @@ function AnnotationToolbar({
             className="icon"
             title="Вернуться в звонок"
             aria-label="Вернуться в звонок"
-            onClick={() => void focusAppWindow()}
+            onClick={() => {
+              trackDesktopAnnotation({ action: 'back_to_call' });
+              void focusAppWindow();
+            }}
           >
             <Conference />
           </button>
@@ -772,29 +967,26 @@ function AnnotationToolbar({
             className="icon danger"
             title="Остановить демонстрацию"
             aria-label="Остановить демонстрацию"
-            onClick={onStop}
+            onClick={() => {
+              trackDesktopScreenShare({ action: 'stop', surface: 'toolbar' });
+              onStop();
+            }}
           >
             <Close />
           </button>
         </div>
       </div>
-      <div ref={panelRef}>
-        {remoteAvailable ? (
-          <RemoteControlPanel
-            remote={remote}
-            people={people}
-            menuOpen={menuOpen}
-            onCloseMenu={() => setMenuOpen(false)}
-          />
-        ) : null}
-      </div>
-    </>
+    </div>
   );
 }
 
 export function ElectronShareAnnotations(): ReactElement | null {
   const { isScreenShareEnabled, localParticipant } = useLocalParticipant();
   const popups = useAnnotationPopups(isElectronShell() && isScreenShareEnabled);
+  useEffect(() => {
+    setShareToolbarPresent(Boolean(popups));
+    return () => setShareToolbarPresent(false);
+  }, [popups]);
   const canvasHandle = useRef<CanvasHandle>(null);
   const [tool, setTool] = useState<Tool>('pointer');
   const [color, setColor] = useState(COLORS[0]);
@@ -826,15 +1018,11 @@ export function ElectronShareAnnotations(): ReactElement | null {
   }, [popups, captureWidth, captureHeight]);
 
   const canDraw = getLastShareSource()?.kind !== 'window';
+  const remote = useRemoteControlHost();
+  const { data: user } = useCurrentUser();
   // Normalized coordinates only map onto a whole display.
-  const remote = useRemoteControlHost(Boolean(popups) && canDraw);
-  const remoteAvailable = Boolean(popups) && canDraw && Boolean(remote.status?.supported);
-  const remoteParticipants = useRemoteParticipants();
-  const people = remoteParticipants.map((participant) => ({
-    identity: participant.identity,
-    name: participant.name || participant.identity,
-  }));
-  const drawLocked = remote.controller !== null;
+  const remoteAvailable = Boolean(popups) && canDraw && remote.blocker !== 'unsupported';
+  const drawLocked = remote.snapshot.phase !== 'idle';
 
   useEffect(() => {
     // Injected clicks would otherwise land on the canvas and draw.
@@ -857,19 +1045,22 @@ export function ElectronShareAnnotations(): ReactElement | null {
   useEffect(() => {
     if (!popups || !canDraw) return;
     const onKey = (event: KeyboardEvent) => {
+      if (drawLocked) return;
       const shortcut = annotationShortcut(event);
       if (!shortcut || (event.repeat && shortcut.type !== 'undo')) return;
       if (shortcut.type === 'undo') {
         event.preventDefault();
+        trackDesktopAnnotation({ action: 'undo' });
         canvasHandle.current?.undo();
         return;
       }
-      if (drawLocked) return;
       event.preventDefault();
       if (shortcut.type === 'tool') {
+        trackDesktopAnnotation({ action: 'tool', tool: shortcut.tool });
         setTool(shortcut.tool);
         return;
       }
+      trackDesktopAnnotation({ action: 'color' });
       setColor(COLORS[shortcut.index]);
       setTool((current) => (current === 'pointer' || current === 'eraser' ? 'pen' : current));
     };
@@ -899,7 +1090,7 @@ export function ElectronShareAnnotations(): ReactElement | null {
           drawLocked={drawLocked}
           remote={remote}
           remoteAvailable={remoteAvailable}
-          people={people}
+          tutor={user?.default_layout === 'tutor'}
           onTool={setTool}
           onColor={(next) => {
             setColor(next);

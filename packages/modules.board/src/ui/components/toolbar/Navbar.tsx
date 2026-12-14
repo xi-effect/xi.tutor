@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect } from 'react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@xipkg/tooltip';
-import { track, useEditor } from '@ibodr/draw';
+import { track, useEditor, useValue } from '@ibodr/draw';
+import { ShortcutLabel, getResolvedShortcuts, useShortcutRevision } from 'modules.shortcuts';
 import { cn } from '@xipkg/utils';
 import { navBarElements, NavbarElementT } from '../../../utils/navBarElements';
 import { CommentPlaceButton, useCommentsUiStore } from '../../../comments';
@@ -23,6 +24,49 @@ import { filterAllowedEmojis, isAllowedEmoji } from '../../../utils/allowedEmoji
 import { stickers } from '../../../config';
 import { AssetUploadControl } from './AssetUploadControl';
 import { runWithoutHistory } from '../../../utils/runWithoutHistory';
+import { EmbedInsertDialog } from '../../../shapes/embed/EmbedInsertDialog';
+import { applyRememberedArrowDash } from '../../../utils/toolDash';
+
+const TOOL_SHORTCUT: Record<string, string> = {
+  select: 'board.tool.select',
+  hand: 'board.tool.hand',
+  pen: 'board.tool.pen',
+  eraser: 'board.tool.eraser',
+  laser: 'board.tool.laser',
+  text: 'board.tool.text',
+  geo: 'board.tool.shapes',
+  arrow: 'board.tool.arrow',
+  frame: 'board.tool.frame',
+};
+
+function ToolShortcut({ action }: { action: string }) {
+  useShortcutRevision();
+  const actionId = TOOL_SHORTCUT[action];
+  if (!actionId) return null;
+  const item = getResolvedShortcuts().find((entry) => entry.action.id === actionId);
+  if (!item || item.source === 'disabled' || item.bindings.length === 0) return null;
+  return <ShortcutLabel bindings={item.bindings} className="mt-1 inline-flex" />;
+}
+
+const toolbarToolByEditorTool: Record<string, string> = {
+  select: 'select',
+  hand: 'hand',
+  draw: 'pen',
+  text: 'text',
+  'xi-geo': 'geo',
+  'xi-triangle': 'geo',
+  'xi-trapezoid': 'geo',
+  arrow: 'arrow',
+  eraser: 'eraser',
+  laser: 'laser',
+  note: 'sticker',
+  frame: 'frame',
+  emoji: 'emoji',
+  'emoji-sticker': 'emoji-sticker',
+  'coordinate-axes': 'coordinate-axes',
+  'flip-card': 'flip-card',
+  'math-figure': 'geo',
+};
 
 const toolMapping: Record<string, string> = {
   select: 'select',
@@ -50,6 +94,7 @@ const toolPopupIdByAction: Record<string, string> = {
   sticker: 'sticker',
   arrow: 'arrow',
   emoji: 'emoji',
+  dice: 'dice',
 };
 
 export const Navbar = track(({ token }: { token: string }) => {
@@ -65,6 +110,9 @@ export const Navbar = track(({ token }: { token: string }) => {
     useDrawStyles();
   const [activePopup, setActivePopup] = React.useState<string | null>(null);
   const [activityPickerOpen, setActivityPickerOpen] = React.useState(false);
+
+  const [embedDialogOpen, setEmbedDialogOpen] = React.useState(false);
+
   const editor = useEditor();
   const { wide, dock } = useBoardChrome();
   const { processQueue, isOnline, addToQueue } = useRetryFileQueue();
@@ -128,6 +176,9 @@ export const Navbar = track(({ token }: { token: string }) => {
 
   useHotkeys();
 
+  const currentToolId = useValue('board-current-tool', () => editor.getCurrentToolId(), [editor]);
+  const currentTool = toolbarToolByEditorTool[currentToolId] ?? 'select';
+
   const handleSelectTool = (toolName: string) => {
     editor.selectNone();
     setPlacingComment(false);
@@ -167,39 +218,34 @@ export const Navbar = track(({ token }: { token: string }) => {
       resetToDefaults();
     }
 
+    if (toolName === 'embed') {
+      if (activePopup && !NO_RESET_ON_CLOSE_POPUPS.has(activePopup)) resetToDefaults();
+      setActivePopup(null);
+      setActivityPickerOpen(false);
+      setEmbedDialogOpen(true);
+      editor.setCurrentTool('select');
+      return;
+    }
+
     const mappedTool = toolMapping[toolName];
     if (mappedTool) {
       editor.setCurrentTool(mappedTool);
+      if (mappedTool === 'arrow') applyRememberedArrowDash(editor);
     }
   };
 
-  const getCurrentTool = () => {
-    const currentToolId = editor.getCurrentToolId();
-    const reverseMapping: Record<string, string> = {
-      select: 'select',
-      hand: 'hand',
-      draw: 'pen',
-      text: 'text',
-      'xi-geo': 'geo',
-      arrow: 'arrow',
-      eraser: 'eraser',
-      laser: 'laser',
-      note: 'sticker',
-      frame: 'frame',
-      emoji: 'emoji',
-      'emoji-sticker': 'emoji-sticker',
-      'coordinate-axes': 'coordinate-axes',
-      'flip-card': 'flip-card',
-      'math-figure': 'geo',
-    };
-
-    return reverseMapping[currentToolId] || 'select';
-  };
-
-  const currentTool = getCurrentTool();
-
   const renderToolbarItem = (item: NavbarElementT) => {
-    const isActive = item.action === 'activity' ? activityPickerOpen : item.action === currentTool;
+    const diceOpen = activePopup === 'dice';
+    const isActive =
+      item.action === 'dice'
+        ? diceOpen
+        : diceOpen
+          ? false
+          : item.action === 'activity'
+            ? activityPickerOpen
+            : item.action === 'embed'
+              ? embedDialogOpen
+              : item.action === currentTool;
 
     if (item.action === 'asset') {
       return (
@@ -220,6 +266,7 @@ export const Navbar = track(({ token }: { token: string }) => {
       item.action === 'hand' ||
       item.action === 'eraser' ||
       item.action === 'laser' ||
+      item.action === 'dice' ||
       item.action === 'text'
     ) {
       return (
@@ -231,11 +278,14 @@ export const Navbar = track(({ token }: { token: string }) => {
                 title={item.title}
                 isActive={isActive}
                 data-board-tool={item.action}
+                data-umami-event={item.action === 'dice' ? 'board-dice-open' : undefined}
                 onClick={() => handleSelectTool(item.action)}
               />
             </TooltipTrigger>
             <TooltipContent>
               <p>{item.title}</p>
+              <ToolShortcut action={item.action} />
+              {item.hint ? <p className="mt-1 max-w-56 text-xs opacity-80">{item.hint}</p> : null}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
@@ -243,13 +293,25 @@ export const Navbar = track(({ token }: { token: string }) => {
     }
 
     return (
-      <NavbarButton
-        icon={item.icon}
-        title={item.title}
-        isActive={isActive}
-        data-board-tool={item.action}
-        onClick={() => handleSelectTool(item.action)}
-      />
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <NavbarButton
+              icon={item.icon}
+              title={item.title}
+              isActive={isActive}
+              data-board-tool={item.action}
+              data-umami-event={item.action === 'dice' ? 'board-dice-open' : undefined}
+              onClick={() => handleSelectTool(item.action)}
+            />
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>{item.title}</p>
+            <ToolShortcut action={item.action} />
+            {item.hint ? <p className="mt-1 max-w-56 text-xs opacity-80">{item.hint}</p> : null}
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     );
   };
 
@@ -267,6 +329,11 @@ export const Navbar = track(({ token }: { token: string }) => {
   const activeSlideIndex = (() => {
     if (isPlacingComment) {
       return toolbarSlides.findIndex((slide) => slide.key === COMMENT_ACTION);
+    }
+
+    if (activePopup === 'dice') {
+      const diceIndex = toolbarSlides.findIndex((slide) => slide.key === 'dice');
+      if (diceIndex >= 0) return diceIndex;
     }
 
     const toolIndex = toolbarSlides.findIndex((slide) => slide.key === currentTool);
@@ -301,6 +368,7 @@ export const Navbar = track(({ token }: { token: string }) => {
 
   return (
     <BoardToolPortal>
+      <EmbedInsertDialog open={embedDialogOpen} onOpenChange={setEmbedDialogOpen} />
       <ActivityPicker open={activityPickerOpen} onOpenChange={setActivityPickerOpen} />
       {wide ? (
         <ToolbarDockFrame dock={dock} options={optionsPanel} tools={desktopTools} />

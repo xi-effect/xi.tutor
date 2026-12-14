@@ -7,7 +7,14 @@ import {
   type onStatusParameters,
   type onSyncedParameters,
 } from '@hocuspocus/provider';
-import { useCurrentUser } from 'common.services';
+import { queryClient } from 'common.config';
+import {
+  isRecoverableCollabAuthReason,
+  recoverCollabSocket,
+  shareCollabRecovery,
+  useCurrentUser,
+  type CollabRecovery,
+} from 'common.services';
 import { useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import {
@@ -36,11 +43,13 @@ import { createAssetTokenHolder, myAssetStore } from '../features/imageStore';
 import { boardStoreShapeUtils } from '../shapes/boardShapeUtils';
 import { commentCustomRecords } from '../comments/commentRecords';
 import { putCachedBoardDoc } from '../utils/boardDocCache';
+import { reportBoardProblem } from '../utils/boardProblem';
 import { hydrateBoardStoreFromYjs } from '../utils/hydrateBoardStoreFromYjs';
 import {
   deleteYjsRecordFully,
   isDocumentRecord,
   normalizeRecordForYjsPersistence,
+  shouldKeepBoardDocumentRemovals,
 } from '../utils/yjsStoreRecords';
 import { BOARD_SCHEMA_VERSION } from '../utils/yjsConstants';
 import { generateUserColor } from '../utils/userColor';
@@ -158,8 +167,13 @@ type SharedEntry = {
   boardBackgroundMap: Y.Map<string>;
   /** Документ из Yjs уже загружен в store — повторный loadSnapshot сбрасывает выделение. */
   yjsDocumentHydrated: boolean;
+  /** Какой именно store получил снимок. Новый store после ремаунта нужно гидрировать заново. */
+  hydratedStore: DrStore | null;
   storageToken: string;
   releaseTimer: number | null;
+  /** Одно восстановление на отклонённый content_token, общее для всех потребителей сокета. */
+  tokenRecovery: CollabRecovery | null;
+  authFailureNotified: boolean;
 };
 
 const shared = new Map<ProviderKey, SharedEntry>();
@@ -220,8 +234,11 @@ function getOrCreateShared(
     commentReadsMap,
     boardBackgroundMap,
     yjsDocumentHydrated: false,
+    hydratedStore: null,
     storageToken,
     releaseTimer: null,
+    tokenRecovery: null,
+    authFailureNotified: false,
   };
 
   const websocketProvider = new HocuspocusProviderWebsocket({
@@ -378,9 +395,35 @@ export function useYjsStore({
 
     const unsubs: Array<() => void> = [];
 
-    const flushPendingChanges = () => {
+    const flushPendingChanges = (reason: 'change' | 'unmount' = 'change') => {
       const pending = pendingChangesRef.current;
       if (!pending) return;
+
+      if (reason === 'unmount') {
+        const removed = Object.values(pending.removed).filter((record) =>
+          isDocumentRecord(store, record),
+        );
+        const live = store.allRecords().filter((record) => isDocumentRecord(store, record)).length;
+        // Пачка при размонтировании — не очистка доски: её пишет таймер, пока редактор жив.
+        if (
+          !shouldKeepBoardDocumentRemovals({
+            reason,
+            removedCount: removed.length,
+            liveCount: live,
+          })
+        ) {
+          for (const record of removed) delete pending.removed[record.id];
+        }
+      }
+
+      if (
+        Object.keys(pending.added).length === 0 &&
+        Object.keys(pending.updated).length === 0 &&
+        Object.keys(pending.removed).length === 0
+      ) {
+        pendingChangesRef.current = null;
+        return;
+      }
 
       pendingChangesRef.current = null;
 
@@ -407,17 +450,56 @@ export function useYjsStore({
       }, FLUSH_MS);
     };
 
-    const handleAuthFailed = ({ reason }: onAuthenticationFailedParameters) => {
+    const reportAuthFailure = (reason: string) => {
+      const error = reportBoardProblem('yjs-auth', `Authentication failed: ${reason}`, {
+        ydocId,
+        reason,
+      });
       setStoreWithStatus({
         status: 'error',
         store,
-        error: new Error(`Authentication failed: ${reason}`),
+        error,
         connectionStatus: 'offline',
       });
+    };
 
-      if (reason === 'permission-denied') {
-        toast(i18n.t('toast.collabAccessError', { ns: 'board' }));
+    const handleAuthFailed = ({ reason }: onAuthenticationFailedParameters) => {
+      if (!isRecoverableCollabAuthReason(reason)) {
+        reportAuthFailure(reason);
+        return;
       }
+
+      const failedToken = sharedEntry.storageToken;
+      const socket = provider.configuration.websocketProvider;
+      // Ответ на уже заменённый токен не должен гасить новое соединение.
+      if (sharedEntry.tokenRecovery && sharedEntry.tokenRecovery.token !== failedToken) return;
+      // Повторный mount эффекта не должен оставлять сокет с тем же токеном.
+      socket.disconnect();
+      sharedEntry.tokenRecovery = shareCollabRecovery(sharedEntry.tokenRecovery, failedToken, () =>
+        recoverCollabSocket({
+          socket,
+          rejectedToken: failedToken,
+          ydocId,
+          queryClient,
+          applyToken: (token) => {
+            sharedEntry.storageToken = token;
+          },
+          shouldReconnect: () => sharedEntry.refs > 0,
+        }),
+      );
+
+      void sharedEntry.tokenRecovery.promise.then((outcome) => {
+        if (outcome === 'refreshed') {
+          sharedEntry.authFailureNotified = false;
+          return;
+        }
+        if (outcome === 'cancelled') return;
+
+        reportAuthFailure(reason);
+        if (sharedEntry.authFailureNotified) return;
+        sharedEntry.authFailureNotified = true;
+        toast(i18n.t('toast.collabAccessError', { ns: 'board' }));
+      });
     };
 
     const handleAuthenticated = ({ scope }: onAuthenticatedParameters) => {
@@ -604,9 +686,7 @@ export function useYjsStore({
         const yClientId = awareness.clientID.toString();
         const drawUserId = createUserId(yClientId);
         const userName =
-          currentUserRef.current?.display_name ||
-          currentUserRef.current?.username ||
-          defaultUserPreferences.name;
+          currentUserRef.current?.display_name?.trim() || defaultUserPreferences.name;
         const userColor = generateUserColor(currentUserRef.current?.id?.toString() || yClientId);
 
         // id здесь сырой: с 0.2.7 getRecordId() сам добавляет префикс `user:`.
@@ -617,8 +697,7 @@ export function useYjsStore({
         const $boardUser = computed<DrUser | null>('boardUser', () => {
           const prefs = getUserPreferences();
           const name =
-            currentUserRef.current?.display_name ||
-            currentUserRef.current?.username ||
+            currentUserRef.current?.display_name?.trim() ||
             prefs.name ||
             defaultUserPreferences.name;
           const color = generateUserColor(currentUserRef.current?.id?.toString() || yClientId);
@@ -811,19 +890,42 @@ export function useYjsStore({
         });
       }
 
-      /** 5) initial seed / migrate (один раз на комнату — повторный loadSnapshot сбрасывает выделение) */
-      if (!sharedEntry.yjsDocumentHydrated) {
-        const result = hydrateBoardStoreFromYjs({
-          store,
-          yDoc,
-          yStore,
-          meta,
-          ydocId,
-          seedIfEmpty: true,
-        });
+      /** 5) initial seed / migrate (один раз на этот store — повторный loadSnapshot сбрасывает выделение) */
+      if (sharedEntry.hydratedStore !== store) {
+        try {
+          const result = hydrateBoardStoreFromYjs({
+            store,
+            yDoc,
+            yStore,
+            meta,
+            ydocId,
+            seedIfEmpty: !sharedEntry.yjsDocumentHydrated,
+          });
 
-        if (result === 'migration-error') return;
-        sharedEntry.yjsDocumentHydrated = true;
+          if (result === 'migration-error') {
+            const problem = reportBoardProblem('yjs-hydrate', 'Schema migration failed', {
+              ydocId,
+            });
+            setStoreWithStatus({
+              status: 'error',
+              store,
+              error: problem,
+              connectionStatus: 'offline',
+            });
+            return;
+          }
+          sharedEntry.hydratedStore = store;
+          sharedEntry.yjsDocumentHydrated = true;
+        } catch (error) {
+          const problem = reportBoardProblem('yjs-hydrate', error, { ydocId, source: 'sync' });
+          setStoreWithStatus({
+            status: 'error',
+            store,
+            error: problem,
+            connectionStatus: 'offline',
+          });
+          return;
+        }
       }
 
       setStoreWithStatus({
@@ -875,14 +977,23 @@ export function useYjsStore({
     yDoc.on('update', onYDocUpdate);
     unsubs.push(() => yDoc.off('update', onYDocUpdate));
 
+    const flushUserEditsThenPersist = () => {
+      if (flushTimeoutRef.current != null) {
+        clearTimeout(flushTimeoutRef.current);
+        flushTimeoutRef.current = null;
+      }
+      // Вкладка ещё жива: очистка доски должна попасть в Y.Doc до перезагрузки.
+      flushPendingChanges('change');
+      flushPersist();
+    };
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') flushPersist();
+      if (document.visibilityState === 'hidden') flushUserEditsThenPersist();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('pagehide', flushPersist);
+    window.addEventListener('pagehide', flushUserEditsThenPersist);
     unsubs.push(() => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('pagehide', flushPersist);
+      window.removeEventListener('pagehide', flushUserEditsThenPersist);
       flushPersist();
     });
 
@@ -903,9 +1014,11 @@ export function useYjsStore({
           seedIfEmpty: false,
         });
         if (result !== 'hydrated') return false;
+        sharedEntry.hydratedStore = store;
         sharedEntry.yjsDocumentHydrated = true;
         return true;
-      } catch {
+      } catch (error) {
+        reportBoardProblem('yjs-hydrate', error, { ydocId, source: 'cache' });
         return false;
       }
     };
@@ -924,11 +1037,12 @@ export function useYjsStore({
     return () => {
       // Сначала дописываем pending в Y.Doc — иначе локальные удаления (ластик)
       // остаются только в store и не уходят в Hocuspocus.
+      // Пачку «сняли весь документ» при размонтировании не пишем: это не очистка доски.
       if (flushTimeoutRef.current != null) {
         clearTimeout(flushTimeoutRef.current);
         flushTimeoutRef.current = null;
       }
-      flushPendingChanges();
+      flushPendingChanges('unmount');
 
       unsubs.forEach((fn) => fn());
 

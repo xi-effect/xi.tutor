@@ -6,7 +6,14 @@ import { getExtensions } from '../config/editorConfig';
 import { editorProps } from '../config/editorProps';
 import { createEditorFileDropProps } from '../utils/editorFileDrop';
 import { toast } from 'sonner';
-import { useCurrentUser } from 'common.services';
+import { queryClient } from 'common.config';
+import {
+  isRecoverableCollabAuthReason,
+  recoverCollabSocket,
+  shareCollabRecovery,
+  useCurrentUser,
+  type CollabRecovery,
+} from 'common.services';
 import { ContentYDocItem } from 'common.types';
 import {
   HocuspocusProvider,
@@ -18,6 +25,7 @@ import {
 import { generateUserColor } from '../utils/userColor';
 import { useCollaborators } from './useCollaborators';
 import { TCollaborator } from '../types';
+import { EditorCommentMessage, EditorCommentThread } from '../comments/commentRecords';
 
 type UseYjsStoreArgs = {
   hostUrl: string;
@@ -25,6 +33,32 @@ type UseYjsStoreArgs = {
   storageToken: string;
   storageItem: ContentYDocItem;
   forceReadOnly?: boolean;
+};
+
+export type ExtendedStoreStatus = {
+  error?: Error;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  isReadonly: boolean;
+  forceReadonly: boolean;
+  toggleReadonly: () => void;
+  /** ID своего presence (для фильтрации в списке коллабораторов). null до первой синхронизации. */
+  myPresenceId: string | null;
+
+  /** Y.Map для хранения текущей страницы PDF по ключу `${shapeId}:${userId}` */
+  pdfPagesMap: Y.Map<number>;
+  /** Y.Map для синхронного воспроизведения аудио: `${shapeId}:playing|time|ts` → number */
+  audioSyncMap: Y.Map<number>;
+  /** Hocuspocus-провайдер (awareness — эфемерное состояние, не в персисте Y.Doc) */
+  provider: HocuspocusProvider;
+  /** Токен для доступа к файлам */
+  token: string;
+  /** Y.Map тредов комментариев редактора: id → метаданные (author, resolved и т.п.) */
+  commentThreadsMap: Y.Map<EditorCommentThread>;
+  /** Y.Map сообщений комментариев редактора: id → сообщение */
+  commentMessagesMap: Y.Map<EditorCommentMessage>;
 };
 
 export type UseCollaborativeTiptapReturn = {
@@ -39,6 +73,9 @@ export type UseCollaborativeTiptapReturn = {
   storageToken: string;
   storageItem: ContentYDocItem;
   audioSyncMap: Y.Map<number>;
+  commentReadsMap: Y.Map<number>;
+  commentThreadsMap: Y.Map<EditorCommentThread>;
+  commentMessagesMap: Y.Map<EditorCommentMessage>;
 };
 
 export function useYjsStore({
@@ -51,6 +88,9 @@ export function useYjsStore({
   const storageTokenRef = useRef(storageToken);
   storageTokenRef.current = storageToken;
   const releaseTimerRef = useRef<number | null>(null);
+  const tokenRecoveryRef = useRef<CollabRecovery | null>(null);
+  const authFailureNotifiedRef = useRef(false);
+  const providerAliveRef = useRef(true);
 
   /* ==========================================================
    * 1. Provider + Y.Doc через useState — React гарантирует
@@ -78,6 +118,9 @@ export function useYjsStore({
   });
 
   const audioSyncMap = ydoc.getMap<number>('audioSync');
+  const commentReadsMap = ydoc.getMap<number>('commentReads');
+  const commentThreadsMap = ydoc.getMap<EditorCommentThread>('commentThreads');
+  const commentMessagesMap = ydoc.getMap<EditorCommentMessage>('commentMessages');
 
   const { awareness } = provider;
   const { setCollaboratorsIfChanged, reset } = useCollaborators();
@@ -96,12 +139,10 @@ export function useYjsStore({
   const userData = useMemo(() => {
     const id = currentUser?.id;
     const name =
-      currentUser?.display_name ||
-      currentUser?.username ||
-      i18n.t('status.participant', { ns: 'editor' });
+      currentUser?.display_name?.trim() || i18n.t('status.participant', { ns: 'editor' });
     const idForColor = currentUser?.id?.toString() ?? 'anonymous';
     return { id, name, color: generateUserColor(idForColor) };
-  }, [currentUser?.id, currentUser?.display_name, currentUser?.username]);
+  }, [currentUser?.id, currentUser?.display_name]);
 
   /* ==========================================================
    * 4. Extensions — мемоизированы, стабильная ссылка
@@ -121,6 +162,7 @@ export function useYjsStore({
       window.clearTimeout(releaseTimerRef.current);
       releaseTimerRef.current = null;
     }
+    providerAliveRef.current = true;
 
     provider.attach();
 
@@ -135,11 +177,43 @@ export function useYjsStore({
     }
 
     const handleAuthFailed = ({ reason }: onAuthenticationFailedParameters) => {
-      setHasSyncError(true);
-      if (reason === 'permission-denied') {
+      if (!isRecoverableCollabAuthReason(reason)) {
+        setHasSyncError(true);
+        return;
+      }
+
+      const failedToken = storageTokenRef.current;
+      // Ответ на уже заменённый токен не должен гасить новое соединение.
+      if (tokenRecoveryRef.current && tokenRecoveryRef.current.token !== failedToken) return;
+      // Повторный mount эффекта не должен оставлять сокет с тем же токеном.
+      websocketProvider.disconnect();
+      tokenRecoveryRef.current = shareCollabRecovery(tokenRecoveryRef.current, failedToken, () =>
+        recoverCollabSocket({
+          socket: websocketProvider,
+          rejectedToken: failedToken,
+          ydocId,
+          queryClient,
+          applyToken: (token) => {
+            storageTokenRef.current = token;
+          },
+          shouldReconnect: () => providerAliveRef.current,
+        }),
+      );
+
+      void tokenRecoveryRef.current.promise.then((outcome) => {
+        if (outcome === 'refreshed') {
+          authFailureNotifiedRef.current = false;
+          setHasSyncError(false);
+          return;
+        }
+        if (outcome === 'cancelled') return;
+
+        setHasSyncError(true);
+        if (authFailureNotifiedRef.current) return;
+        authFailureNotifiedRef.current = true;
         toast(i18n.t('status.accessError', { ns: 'editor' }));
         console.error('hocuspocus: permission-denied');
-      }
+      });
     };
 
     const handleAuthenticated = ({ scope }: onAuthenticatedParameters) => {
@@ -168,6 +242,7 @@ export function useYjsStore({
       // Реальный unmount (смена key / уход со страницы) успеет уничтожить провайдер.
       releaseTimerRef.current = window.setTimeout(() => {
         releaseTimerRef.current = null;
+        providerAliveRef.current = false;
         try {
           provider.destroy();
         } catch {
@@ -180,7 +255,7 @@ export function useYjsStore({
         }
       }, 250);
     };
-  }, [provider, websocketProvider, awareness, userData]);
+  }, [provider, websocketProvider, awareness, userData, ydocId]);
 
   useEffect(() => {
     if (!awareness) return;
@@ -297,6 +372,9 @@ export function useYjsStore({
       storageToken,
       storageItem,
       audioSyncMap,
+      commentReadsMap,
+      commentMessagesMap,
+      commentThreadsMap,
     }),
     [
       editor,
@@ -310,6 +388,9 @@ export function useYjsStore({
       storageToken,
       storageItem,
       audioSyncMap,
+      commentReadsMap,
+      commentMessagesMap,
+      commentThreadsMap,
     ],
   );
 }

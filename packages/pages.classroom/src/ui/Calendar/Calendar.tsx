@@ -7,8 +7,8 @@ import {
   useSetEvents,
   useSetEventsLoading,
   useStudentClassroomSchedule,
+  useSaveLessonMetadata,
   useTutorClassroomSchedule,
-  useUpdateClassroomEvent,
 } from 'modules.calendar';
 import type { ChangeLessonFormData, ICalendarEvent } from 'modules.calendar';
 import { useParams } from '@tanstack/react-router';
@@ -135,7 +135,7 @@ export const Calendar = () => {
     ...scheduleRange,
     enabled: !isUserLoading && isTutor === false,
   });
-  const updateClassroomEvent = useUpdateClassroomEvent();
+  const saveLessonMetadata = useSaveLessonMetadata();
 
   const classroom = isTutor ? tutorQuery.data : studentQuery.data;
   const isPaused = isClassroomOnPause(classroom?.status);
@@ -151,15 +151,15 @@ export const Calendar = () => {
     const eventId = event.scheduler?.eventId;
     if (eventId == null) return;
 
-    const description = data.description?.trim() ?? '';
-    updateClassroomEvent.mutate({
-      classroomId: numericClassroomId,
-      eventId,
-      body: {
-        name: data.title.trim(),
-        description: description === '' ? null : description,
+    saveLessonMetadata(
+      {
+        classroomId: numericClassroomId,
+        eventId,
+        repetitionModeId: event.scheduler?.repetitionModeId,
+        instanceIndex: event.scheduler?.instanceIndex,
       },
-    });
+      data,
+    );
   };
 
   const { openLessonInfo, lessonInfoModal } = useLessonInfoModal({

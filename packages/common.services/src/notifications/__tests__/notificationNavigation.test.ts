@@ -52,6 +52,20 @@ describe('parseNotificationUrl', () => {
     expect(parseNotificationUrl('https://example.com/other')).toBe('external');
   });
 
+  it('оставляет текущий маршрут для ссылки модалки неоплаченного счёта', () => {
+    expect(
+      parseNotificationUrl(
+        '?modal=cancelled-automatic-payment&payment_id=123e4567-e89b-12d3-a456-426614174000',
+      ),
+    ).toEqual({
+      to: '.',
+      search: {
+        modal: 'cancelled-automatic-payment',
+        payment_id: '123e4567-e89b-12d3-a456-426614174000',
+      },
+    });
+  });
+
   it('возвращает null для неизвестных внутренних путей', () => {
     expect(parseNotificationUrl('/settings')).toBeNull();
   });
@@ -70,5 +84,14 @@ describe('buildNotificationHref', () => {
 
   it('собирает /payments без query', () => {
     expect(buildNotificationHref({ to: '/payments' })).toBe('/payments');
+  });
+
+  it('собирает query без смены пути', () => {
+    expect(
+      buildNotificationHref({
+        to: '.',
+        search: { modal: 'cancelled-automatic-payment', payment_id: 'pay-1' },
+      }),
+    ).toBe('?modal=cancelled-automatic-payment&payment_id=pay-1');
   });
 });

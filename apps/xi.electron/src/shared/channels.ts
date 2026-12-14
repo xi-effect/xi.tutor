@@ -30,6 +30,7 @@ export const IPC = {
   remoteControlRequestAccess: 'sovlium:remote-control:request-access',
   remoteControlSetActive: 'sovlium:remote-control:set-active',
   remoteControlInput: 'sovlium:remote-control:input',
+  remoteControlReleaseAll: 'sovlium:remote-control:release-all',
   filesSave: 'sovlium:files:save',
   externalOpenUrl: 'sovlium:external:open-url',
   permissionsStatus: 'sovlium:permissions:status',
@@ -57,6 +58,7 @@ export const IPC = {
   recordingRequestStop: 'sovlium:recording:request-stop',
   recordingReportStatus: 'sovlium:recording:report-status',
   recordingReportPresence: 'sovlium:recording:report-presence',
+  shortcutsSync: 'sovlium:shortcuts:sync',
 } as const;
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC];
@@ -73,6 +75,8 @@ export const EVENTS = {
   recordingCommand: 'sovlium:event:recording-command',
   recordingStatus: 'sovlium:event:recording-status',
   recordingPresence: 'sovlium:event:recording-presence',
+  remoteControlStopped: 'sovlium:event:remote-control-stopped',
+  shortcutFired: 'sovlium:event:shortcut-fired',
 } as const;
 
 export type EventChannel = (typeof EVENTS)[keyof typeof EVENTS];

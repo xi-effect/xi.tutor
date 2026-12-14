@@ -57,7 +57,14 @@ export {
   type NotificationPermissionState,
 } from './src/notifications';
 
-export { writeText, readText, writeHtmlAndText, readHtml } from './src/clipboard';
+export {
+  writeText,
+  readText,
+  writeSystemText,
+  readSystemText,
+  writeHtmlAndText,
+  readHtml,
+} from './src/clipboard';
 
 export { saveBlob, pickFiles, type SaveBlobOptions, type PickFilesOptions } from './src/files';
 
@@ -110,10 +117,12 @@ export {
 
 export {
   registerShareSourcePicker,
+  registerScreenCapturePrompt,
   getLastShareSource,
   SHARE_SOURCE_CHANGE_EVENT,
   type ShareSource,
   type ShareSourcePicker,
+  type ScreenCapturePrompt,
 } from './src/shareSourcePicker';
 
 export {
@@ -121,7 +130,12 @@ export {
   requestRemoteControlAccess,
   setRemoteControlActive,
   sendRemoteInput,
+  releaseRemoteInput,
+  onRemoteControlStopped,
+  type RemoteControlActivation,
+  type RemoteControlDisplay,
   type RemoteControlStatus,
+  type RemoteControlStopReason,
   type RemoteInput,
   type RemoteModifiers,
   type RemoteMouseButton,

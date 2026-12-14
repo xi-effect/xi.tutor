@@ -28,7 +28,36 @@ export {
   formatPlanStorage,
   formatRub,
 } from './src/format';
-export { getRemainingSubscriptionDays, isSubscriptionPeriodActive } from './src/period';
+export {
+  FAILED_AUTOMATIC_PAYMENT_NOTICE_WINDOW_MS,
+  getRemainingSubscriptionDays,
+  isFailedAutomaticRenewalNoticeDue,
+  isSubscriptionExpiryNoticeDue,
+  isSubscriptionPeriodActive,
+  previewSubscriptionAccessEndsAt,
+  SUBSCRIPTION_EXPIRY_NOTICE_WINDOW_MS,
+} from './src/period';
+export {
+  PRO_PERIOD_CATALOG,
+  PRO_PERIOD_DAYS,
+  NEW_YEAR_PROMO_ENDS_AT,
+  NEW_YEAR_PROMO_STARTS_AT,
+  buildPeriodQuote,
+  defaultPeriodDays,
+  isCatalogPeriodDays,
+  isNewYearPromoActive,
+  offeredPeriodDays,
+  paymentMatchesQuote,
+  periodQuoteKey,
+  promoPhase,
+  readPeriodDays,
+  readSubscriptionPeriod,
+  resolveCheckoutPeriodDays,
+  type CatalogPeriodDays,
+  type PeriodQuote,
+  type PeriodQuoteOptions,
+  type PromoPhase,
+} from './src/pricing';
 export { readCachedPlanId } from './src/planCache';
 export { useSubscriptionStore } from './src/store';
 export {

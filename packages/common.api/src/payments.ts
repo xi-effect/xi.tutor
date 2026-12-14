@@ -13,7 +13,19 @@ enum PaymentsQueryKey {
   PaymentUnilateralConfirmation = 'PaymentUnilateralConfirmation',
   PaymentReceiverConfirmation = 'PaymentReceiverConfirmation',
   PaymentSenderConfirmation = 'PaymentSenderConfirmation',
+  TutorRecipientInvoiceStatistics = 'TutorRecipientInvoiceStatistics',
 }
+
+export type RecipientInvoiceStatusStatistics = {
+  count: number;
+  total_sum: string;
+  distinct_student_id_count: number;
+};
+
+export type AllTimeRecipientInvoiceStatistics = {
+  wf_payment: RecipientInvoiceStatusStatistics;
+  wf_confirmation: RecipientInvoiceStatusStatistics;
+};
 
 const paymentsApiConfig = {
   [PaymentsQueryKey.StudentPayments]: {
@@ -77,6 +89,11 @@ const paymentsApiConfig = {
     getUrl: (recipient_invoice_id: string) =>
       `${env.VITE_SERVER_URL_BACKEND}/api/protected/invoice-service/roles/student/recipient-invoices/${recipient_invoice_id}/payment-confirmations/sender/`,
     method: HttpMethod.POST,
+  },
+  [PaymentsQueryKey.TutorRecipientInvoiceStatistics]: {
+    getUrl: () =>
+      `${env.VITE_SERVER_URL_BACKEND}/api/protected/invoice-service/roles/tutor/recipient-invoice-statistics/`,
+    method: HttpMethod.GET,
   },
 };
 

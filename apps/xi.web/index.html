@@ -11,19 +11,6 @@
       });
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!--
-      Не @import из основного CSS: пока fonts.googleapis.com не ответит,
-      браузер не применяет stylesheet и не запускает type=module.
-      media=print не блокирует парсер, onload включает шрифт после ответа.
-    -->
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
     <style>
       #boot-splash {
         position: fixed;
@@ -104,8 +91,33 @@
           'www.sovlium.ru': true,
         };
         var host = location.hostname;
+        var campaignIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+        var campaignTtlMs = 30 * 24 * 60 * 60 * 1000;
+        var readCampaignId = function () {
+          try {
+            var fromUrl = new URLSearchParams(location.search).get('campaign_id');
+            if (fromUrl && campaignIdPattern.test(fromUrl)) {
+              localStorage.setItem('sovlium_campaign_id', fromUrl);
+              localStorage.setItem('sovlium_campaign_at', String(Date.now()));
+              return fromUrl;
+            }
+            var stored = localStorage.getItem('sovlium_campaign_id');
+            var at = Number(localStorage.getItem('sovlium_campaign_at') || 0);
+            if (!stored || !campaignIdPattern.test(stored) || Date.now() - at > campaignTtlMs) {
+              return '';
+            }
+            return stored;
+          } catch (e) {
+            return '';
+          }
+        };
         window.sovliumUmamiBeforeSend = function (_type, payload) {
           if (!allowed[host]) return false;
+          if (!payload || typeof payload !== 'object') return payload;
+          var campaignId = readCampaignId();
+          if (campaignId) {
+            payload.data = Object.assign({}, payload.data || {}, { campaign_id: campaignId });
+          }
           return payload;
         };
         if (!allowed[host]) return;
@@ -134,6 +146,7 @@
       // не стартует и installStaleChunkReload не успевает. Ключ совпадает с
       // STALE_CHUNK_RELOAD_KEY в common.utils.
       (function () {
+        if (window.__SOVLIUM_ELECTRON__) return;
         var key = 'stale-chunk-reload-at';
         var cooldownMs = 15000;
         var reloadOnce = function () {

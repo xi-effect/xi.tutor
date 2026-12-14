@@ -30,12 +30,15 @@ type AnnotationWindowKind = 'canvas' | 'toolbar';
 const TOOLBAR_TOP_OFFSET_PX = 16;
 
 const windows: Partial<Record<AnnotationWindowKind, BrowserWindow>> = {};
+let sharedKind: 'screen' | 'window' | null = null;
 let sharedDisplayId: string | null = null;
 let captureSize: ShareCaptureSize | null = null;
 let drawing = false;
 let ownerBounds: Rectangle | null = null;
 let toolbarWidth: number = SHARE_ANNOTATION_TOOLBAR_SIZE.width;
 let toolbarHeight: number = SHARE_ANNOTATION_TOOLBAR_SIZE.height;
+/** A resize measured earlier must not land after a newer one and clip the panel. */
+let toolbarSizeSerial = 0;
 
 function kindOf(details: { url: string; frameName: string }): AnnotationWindowKind | null {
   if (details.url !== '' && details.url !== 'about:blank') return null;
@@ -50,9 +53,10 @@ function alive(kind: AnnotationWindowKind): BrowserWindow | null {
   return window && !window.isDestroyed() ? window : null;
 }
 
-/** Display id reported by `desktopCapturer` when the shell picked the source itself. */
-export function rememberSharedDisplay(displayId: string | undefined): void {
-  sharedDisplayId = displayId ? String(displayId) : null;
+/** Source granted to `getDisplayMedia`; `displayId` is what `desktopCapturer` reported for a screen. */
+export function rememberSharedSource(kind: 'screen' | 'window', displayId?: string): void {
+  sharedKind = kind;
+  sharedDisplayId = kind === 'screen' && displayId ? String(displayId) : null;
 }
 
 function physicalSize(display: Display): ShareCaptureSize {
@@ -86,6 +90,30 @@ export function sharedDisplay(): Display {
   const sameRatio = displays.filter((d) => Math.abs(d.size.width / d.size.height - ratio) < 0.01);
   if (sameRatio.some((d) => d.id === owner.id)) return owner;
   return sameRatio[0] ?? owner;
+}
+
+/**
+ * The shared display for remote control, where a guess is not good enough:
+ * input sent to the wrong monitor clicks on something the controller never saw.
+ * `null` when no whole screen is shared; `exact: false` when the display had to be guessed.
+ */
+export function resolveSharedDisplay(): { display: Display; exact: boolean } | null {
+  if (sharedKind !== 'screen') return null;
+  const displays = screen.getAllDisplays();
+  const byId = sharedDisplayId ? displays.find((d) => String(d.id) === sharedDisplayId) : undefined;
+  if (byId) return { display: byId, exact: true };
+  // The id is known but matches nothing: that display was disconnected. Another one is a guess.
+  if (sharedDisplayId) return { display: sharedDisplay(), exact: false };
+  if (displays.length === 1) return { display: displays[0], exact: true };
+  if (captureSize) {
+    const { width, height } = captureSize;
+    const sameSize = displays.filter((d) => {
+      const size = physicalSize(d);
+      return size.width === width && size.height === height;
+    });
+    if (sameSize.length === 1) return { display: sameSize[0], exact: true };
+  }
+  return { display: sharedDisplay(), exact: false };
 }
 
 function pin(window: BrowserWindow, level: 'pop-up-menu' | 'screen-saver'): void {
@@ -186,6 +214,7 @@ export function configureShareAnnotationsWindow(
     else {
       toolbarWidth = SHARE_ANNOTATION_TOOLBAR_SIZE.width;
       toolbarHeight = SHARE_ANNOTATION_TOOLBAR_SIZE.height;
+      toolbarSizeSerial = 0;
     }
   });
 
@@ -213,8 +242,10 @@ function clampToolbar(width: number, height: number): { width: number; height: n
   };
 }
 
-/** Keeps the dragged position; size follows the bar and the panel under it. */
-export function setShareToolbarSize(width: number, height: number): void {
+/** Keeps the dragged position; size follows the single toolbar row. */
+export function setShareToolbarSize(width: number, height: number, serial = 0): void {
+  if (serial > 0 && serial < toolbarSizeSerial) return;
+  if (serial > 0) toolbarSizeSerial = serial;
   const size = clampToolbar(width, height);
   toolbarWidth = size.width;
   toolbarHeight = size.height;

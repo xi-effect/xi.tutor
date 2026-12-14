@@ -9,7 +9,7 @@ export const ScreenBackButton = ({ onClick }: { onClick: () => void }) => {
       type="button"
       variant="ghost"
       size="s"
-      className="text-text-secondary mb-3 h-8 self-start px-0"
+      className="text-text-secondary h-8 self-start px-0"
       onClick={onClick}
     >
       {t('compare.back')}

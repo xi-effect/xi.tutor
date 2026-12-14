@@ -1,6 +1,7 @@
 import type { MathFigureKind } from './kinds';
 import { MATH_FIGURE_VISUAL } from './visualStyles';
 import { buildChemFigureGeometry } from './buildChemFigureGeometry';
+import { buildTrigCircle } from './buildTrigCircle';
 
 export type MathFigurePoint = { x: number; y: number };
 
@@ -39,6 +40,8 @@ export type MathFigureGeometry = {
   ellipses: MathFigureEllipse[];
   visibleArcs: MathFigureArc[];
   hiddenArcs: MathFigureArc[];
+  visibleCurves: MathFigurePoint[][];
+  hiddenCurves: MathFigurePoint[][];
   marks: MathFigurePoint[][];
   extraDots: MathFigurePoint[];
   labels: MathFigureLabel[];
@@ -85,6 +88,8 @@ function emptyGeometry(): MathFigureGeometry {
     ellipses: [],
     visibleArcs: [],
     hiddenArcs: [],
+    visibleCurves: [],
+    hiddenCurves: [],
     marks: [],
     extraDots: [],
     labels: [],
@@ -262,28 +267,18 @@ function rightAngleMark(
   ];
 }
 
-function buildCube(
-  w: number,
-  h: number,
+function obliqueBoxGeometry(
+  A: MathFigurePoint,
+  B: MathFigurePoint,
+  C: MathFigurePoint,
+  D: MathFigurePoint,
+  A1: MathFigurePoint,
+  B1: MathFigurePoint,
+  C1: MathFigurePoint,
+  D1: MathFigurePoint,
   showHidden: boolean,
   showLabels: boolean,
 ): MathFigureGeometry {
-  const pad = MATH_FIGURE_VISUAL.figurePad;
-  const depth = Math.min(w, h) * 0.32;
-  const frontW = Math.max(24, w - depth - pad * 2);
-  const frontH = Math.max(24, h - depth - pad * 2);
-  const ox = pad;
-  const oy = pad + depth;
-
-  const A = pt(ox, oy);
-  const B = pt(ox + frontW, oy);
-  const C = pt(ox + frontW, oy + frontH);
-  const D = pt(ox, oy + frontH);
-  const A1 = pt(A.x + depth, A.y - depth);
-  const B1 = pt(B.x + depth, B.y - depth);
-  const C1 = pt(C.x + depth, C.y - depth);
-  const D1 = pt(D.x + depth, D.y - depth);
-
   return {
     ...emptyGeometry(),
     visibleEdges: [
@@ -311,6 +306,59 @@ function buildCube(
         ]
       : [],
   };
+}
+
+function buildCube(
+  w: number,
+  h: number,
+  showHidden: boolean,
+  showLabels: boolean,
+): MathFigureGeometry {
+  const pad = MATH_FIGURE_VISUAL.figurePad;
+  const depth = Math.min(w, h) * 0.32;
+  const frontW = Math.max(24, w - depth - pad * 2);
+  const frontH = Math.max(24, h - depth - pad * 2);
+  const ox = pad;
+  const oy = pad + depth;
+
+  const A = pt(ox, oy);
+  const B = pt(ox + frontW, oy);
+  const C = pt(ox + frontW, oy + frontH);
+  const D = pt(ox, oy + frontH);
+  const A1 = pt(A.x + depth, A.y - depth);
+  const B1 = pt(B.x + depth, B.y - depth);
+  const C1 = pt(C.x + depth, C.y - depth);
+  const D1 = pt(D.x + depth, D.y - depth);
+
+  return obliqueBoxGeometry(A, B, C, D, A1, B1, C1, D1, showHidden, showLabels);
+}
+
+/** Куб в кабинетной проекции: передняя грань — квадрат, глубина вдвое короче ребра. */
+function buildRegularCube(
+  w: number,
+  h: number,
+  showHidden: boolean,
+  showLabels: boolean,
+): MathFigureGeometry {
+  const pad = MATH_FIGURE_VISUAL.figurePad;
+  const span = Math.max(48, Math.min(w, h) - pad * 2);
+  const depthScale = 0.5 / Math.SQRT2;
+  const side = span / (1 + depthScale);
+  const depth = side * depthScale;
+  const content = side + depth;
+  const ox = (w - content) / 2;
+  const oy = (h - content) / 2 + depth;
+
+  const A = pt(ox, oy);
+  const B = pt(ox + side, oy);
+  const C = pt(ox + side, oy + side);
+  const D = pt(ox, oy + side);
+  const A1 = pt(A.x + depth, A.y - depth);
+  const B1 = pt(B.x + depth, B.y - depth);
+  const C1 = pt(C.x + depth, C.y - depth);
+  const D1 = pt(D.x + depth, D.y - depth);
+
+  return obliqueBoxGeometry(A, B, C, D, A1, B1, C1, D1, showHidden, showLabels);
 }
 
 function buildPyramid(
@@ -370,6 +418,88 @@ function buildCylinder(
     ellipses: [{ cx, cy: topCy, rx, ry }],
     ...ellipseFrontBackArcs(cx, bottomCy, rx, ry, showHidden),
     labels: showLabels ? [sideLabel(pt(cx, topCy), 'O₁'), sideLabel(pt(cx, bottomCy), 'O')] : [],
+  };
+}
+
+const SPHERE_SIN_TILT = 0.36;
+const SPHERE_MERIDIAN_ANGLE = Math.PI / 3;
+const SPHERE_MERIDIAN_STEPS = 80;
+
+/** Точка меридиана: вид чуть сверху, φ = 0 — северный полюс. */
+function sphereMeridianPoint(
+  cx: number,
+  cy: number,
+  radius: number,
+  phi: number,
+  cosA: number,
+  sinB: number,
+  cosB: number,
+): MathFigurePoint {
+  const sinP = Math.sin(phi);
+  const cosP = Math.cos(phi);
+  return pt(
+    cx + radius * sinP * cosB,
+    cy + radius * (-cosP * cosA + sinP * sinB * SPHERE_SIN_TILT),
+  );
+}
+
+function sphereMeridianFront(phi: number, cosA: number, sinB: number): boolean {
+  return Math.cos(phi) * SPHERE_SIN_TILT + Math.sin(phi) * sinB * cosA >= 0;
+}
+
+/**
+ * Меридиан шара при взгляде чуть сверху.
+ * Сплошная дуга — ближняя, через северный полюс. Пунктир — дальняя, и он
+ * начинается на контуре, а не посередине эллипса.
+ */
+function sphereMeridian(
+  cx: number,
+  cy: number,
+  radius: number,
+): { visible: MathFigurePoint[][]; hidden: MathFigurePoint[][] } {
+  const cosA = Math.sqrt(1 - SPHERE_SIN_TILT * SPHERE_SIN_TILT);
+  const sinB = Math.sin(SPHERE_MERIDIAN_ANGLE);
+  const cosB = Math.cos(SPHERE_MERIDIAN_ANGLE);
+  const phi0 = Math.atan2(-SPHERE_SIN_TILT, sinB * cosA);
+  const halves = [phi0, phi0 + Math.PI].map((phiStart) => {
+    const points: MathFigurePoint[] = [];
+    for (let step = 0; step <= SPHERE_MERIDIAN_STEPS; step += 1) {
+      const phi = phiStart + (Math.PI * step) / SPHERE_MERIDIAN_STEPS;
+      points.push(sphereMeridianPoint(cx, cy, radius, phi, cosA, sinB, cosB));
+    }
+    return { front: sphereMeridianFront(phiStart + Math.PI / 2, cosA, sinB), points };
+  });
+
+  return {
+    visible: halves.filter((half) => half.front).map((half) => half.points),
+    hidden: halves.filter((half) => !half.front).map((half) => half.points),
+  };
+}
+
+/** Шар: контур, экватор и меридиан. Дальняя сторона пунктиром. */
+function buildSphere(
+  w: number,
+  h: number,
+  showHidden: boolean,
+  showLabels: boolean,
+): MathFigureGeometry {
+  const pad = MATH_FIGURE_VISUAL.figurePad;
+  const radius = Math.max(16, (Math.min(w, h) - pad * 2) / 2);
+  const cx = w / 2;
+  const cy = h / 2;
+  const O = pt(cx, cy);
+  const equator = ellipseFrontBackArcs(cx, cy, radius, radius * SPHERE_SIN_TILT, showHidden);
+  const meridian = sphereMeridian(cx, cy, radius);
+
+  return {
+    ...emptyGeometry(),
+    ellipses: [{ cx, cy, rx: radius, ry: radius }],
+    visibleArcs: equator.visibleArcs,
+    hiddenArcs: equator.hiddenArcs,
+    visibleCurves: meridian.visible,
+    hiddenCurves: showHidden ? meridian.hidden : [],
+    extraDots: [O],
+    labels: showLabels ? [outsideLabel(O, 'below-right', 'O')] : [],
   };
 }
 
@@ -592,12 +722,16 @@ export function buildMathFigureGeometry(input: MathFigureGeometryInput): MathFig
   switch (kind) {
     case 'cube':
       return buildCube(w, h, showHiddenEdges, showLabels);
+    case 'regular-cube':
+      return buildRegularCube(w, h, showHiddenEdges, showLabels);
     case 'pyramid':
       return buildPyramid(w, h, showHiddenEdges, showLabels, showHeight);
     case 'cylinder':
       return buildCylinder(w, h, showHiddenEdges, showLabels);
     case 'cone':
       return buildCone(w, h, showHiddenEdges, showLabels, showHeight);
+    case 'sphere':
+      return buildSphere(w, h, showHiddenEdges, showLabels);
     case 'number-line':
       return buildNumberLine(w, h, showLabels);
     case 'triangle':
@@ -610,6 +744,8 @@ export function buildMathFigureGeometry(input: MathFigureGeometryInput): MathFig
       return buildRectangle(w, h, showLabels);
     case 'circle':
       return buildCircle(w, h, showLabels);
+    case 'trig-circle':
+      return buildTrigCircle(w, h, showLabels);
     default: {
       const chem = buildChemFigureGeometry(kind, w, h, showLabels);
       return chem ?? emptyGeometry();

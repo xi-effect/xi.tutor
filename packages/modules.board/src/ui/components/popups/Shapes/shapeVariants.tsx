@@ -1,8 +1,12 @@
-import { Circle, Rectangle, Trapezoid, Triangle, Star, Diamond } from '@xipkg/icons';
+import { Circle, Rectangle, Triangle, Star, Diamond } from '@xipkg/icons';
 import {
   ConeIcon,
+  SphereIcon,
   CubeIcon,
+  CuboidIcon,
   CylinderIcon,
+  EllipseIcon,
+  FreeTrapezoidIcon,
   HexagonIcon,
   NumberLineIcon,
   OctagonIcon,
@@ -11,11 +15,15 @@ import {
   ParallelogramIcon,
   PentagonIcon,
   PyramidIcon,
+  ScaleneTriangleIcon,
+  SquareIcon,
+  TrapezoidIcon,
   AxesIcon,
   VectorIcon,
   TriangleElementsIcon,
   IsoscelesTriangleIcon,
   CircleElementsIcon,
+  TrigCircleIcon,
   IonicBondIcon,
   CovalentBondIcon,
   PolarBondIcon,
@@ -33,10 +41,40 @@ export const shapes: TShapeOption[] = [
     icon: <Rectangle />,
     geo: 'rectangle',
     labelKey: 'shapesPopup.geo.rectangle',
+    hintKey: 'shapesPopup.hints.rectangle',
   },
-  { name: 'ellipse', icon: <Circle />, geo: 'ellipse', labelKey: 'shapesPopup.geo.ellipse' },
+  {
+    name: 'square',
+    icon: <SquareIcon />,
+    geo: 'rectangle',
+    lockAspect: true,
+    labelKey: 'shapesPopup.geo.square',
+    hintKey: 'shapesPopup.hints.square',
+  },
+  {
+    name: 'ellipse',
+    icon: <EllipseIcon />,
+    geo: 'ellipse',
+    labelKey: 'shapesPopup.geo.ellipse',
+    hintKey: 'shapesPopup.hints.ellipse',
+  },
+  {
+    name: 'circle',
+    icon: <Circle />,
+    geo: 'ellipse',
+    lockAspect: true,
+    labelKey: 'shapesPopup.geo.circle',
+    hintKey: 'shapesPopup.hints.circle',
+  },
   { name: 'oval', icon: <OvalIcon />, geo: 'oval', labelKey: 'shapesPopup.geo.oval' },
   { name: 'triangle', icon: <Triangle />, geo: 'triangle', labelKey: 'shapesPopup.geo.triangle' },
+  {
+    name: 'free-triangle',
+    icon: <ScaleneTriangleIcon />,
+    tool: 'xi-triangle',
+    labelKey: 'shapesPopup.geo.freeTriangle',
+    hintKey: 'shapesPopup.hints.freeTriangle',
+  },
   { name: 'diamond', icon: <Diamond />, geo: 'diamond', labelKey: 'shapesPopup.geo.diamond' },
   {
     name: 'rhombus',
@@ -52,9 +90,16 @@ export const shapes: TShapeOption[] = [
   },
   {
     name: 'trapezoid',
-    icon: <Trapezoid />,
+    icon: <TrapezoidIcon />,
     geo: 'trapezoid',
     labelKey: 'shapesPopup.geo.trapezoid',
+  },
+  {
+    name: 'free-trapezoid',
+    icon: <FreeTrapezoidIcon />,
+    tool: 'xi-trapezoid',
+    labelKey: 'shapesPopup.geo.freeTrapezoid',
+    hintKey: 'shapesPopup.hints.freeTrapezoid',
   },
   {
     name: 'pentagon',
@@ -68,20 +113,24 @@ export const shapes: TShapeOption[] = [
 ];
 
 export const solidFigures: SolidFigureOption[] = [
-  { kind: 'cube', icon: <CubeIcon />, labelKey: 'shapesPopup.kinds.cube' },
+  { kind: 'cube', icon: <CuboidIcon />, labelKey: 'shapesPopup.kinds.cuboid' },
+  { kind: 'regular-cube', icon: <CubeIcon />, labelKey: 'shapesPopup.kinds.cube' },
   { kind: 'pyramid', icon: <PyramidIcon />, labelKey: 'shapesPopup.kinds.pyramid' },
   { kind: 'cylinder', icon: <CylinderIcon />, labelKey: 'shapesPopup.kinds.cylinder' },
   { kind: 'cone', icon: <ConeIcon />, labelKey: 'shapesPopup.kinds.cone' },
+  { kind: 'sphere', icon: <SphereIcon />, labelKey: 'shapesPopup.kinds.sphere' },
 ];
 
 export const boardTemplateGroups: BoardTemplateGroup[] = [
   {
     subjectKey: 'math',
     items: [
-      { id: 'cube', icon: <CubeIcon />, labelKey: 'shapesPopup.kinds.cube' },
+      { id: 'cube', icon: <CuboidIcon />, labelKey: 'shapesPopup.kinds.cuboid' },
+      { id: 'regular-cube', icon: <CubeIcon />, labelKey: 'shapesPopup.kinds.cube' },
       { id: 'pyramid', icon: <PyramidIcon />, labelKey: 'shapesPopup.kinds.pyramid' },
       { id: 'cylinder', icon: <CylinderIcon />, labelKey: 'shapesPopup.kinds.cylinder' },
       { id: 'cone', icon: <ConeIcon />, labelKey: 'shapesPopup.kinds.cone' },
+      { id: 'sphere', icon: <SphereIcon />, labelKey: 'shapesPopup.kinds.sphere' },
       { id: 'number-line', icon: <NumberLineIcon />, labelKey: 'shapesPopup.kinds.numberLine' },
       { id: 'triangle', icon: <TriangleElementsIcon />, labelKey: 'shapesPopup.kinds.triangle' },
       { id: 'right-triangle', icon: <Triangle />, labelKey: 'shapesPopup.kinds.rightTriangle' },
@@ -92,6 +141,7 @@ export const boardTemplateGroups: BoardTemplateGroup[] = [
       },
       { id: 'rectangle', icon: <Rectangle />, labelKey: 'shapesPopup.kinds.rectangle' },
       { id: 'circle', icon: <CircleElementsIcon />, labelKey: 'shapesPopup.kinds.circle' },
+      { id: 'trig-circle', icon: <TrigCircleIcon />, labelKey: 'shapesPopup.kinds.trigCircle' },
       { id: 'axes', icon: <AxesIcon />, labelKey: 'shapesPopup.templates.axes' },
     ],
   },

@@ -27,6 +27,8 @@
   "free_slot_minutes_few": "{{count}} минуты",
   "free_slot_minutes_many": "{{count}} минут",
   "free_slot_minutes_other": "{{count}} минут",
+  "lesson_duration_hours": "{{count}} ч",
+  "lesson_duration_minutes": "{{count}} м",
   "overlap_warning": "Занятия накладываются",
   "overlap_warning_aria": "Занятия накладываются с {{start}} до {{end}}",
   "nearest_lesson": "Ближайшее занятие",

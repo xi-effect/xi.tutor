@@ -1,9 +1,15 @@
 import { prepareContentUpload } from 'common.services';
 import { nanoid } from 'nanoid';
-import { Editor, DrAssetId, DrShapeId } from '@ibodr/draw';
+import { Editor, DrAssetId, DrShapeId, type VecLike } from '@ibodr/draw';
 import { toast } from 'sonner';
-import { myAssetStore } from './imageStore';
-import { resolveShapeCoordinates } from '../utils';
+import { getOversizedImageMessage, myAssetStore } from './imageStore';
+import { getRememberedInsertPoint } from '../utils/boardInsertPoint';
+import {
+  fitDisplaySize,
+  isPointInsideViewport,
+  placementAtPoint,
+  resolveShapeCoordinates,
+} from '../utils/resolveShapeCoordinates';
 import { runWithoutHistory } from '../utils/runWithoutHistory';
 import { waitForResolvedAssetUrl } from '../utils/resolveAssetUrl';
 import { toastBoardUploadError } from '../utils/boardUploadError';
@@ -29,6 +35,7 @@ export async function insertImage(
   file: File,
   token: string,
   placement?: InsertImagePlacement,
+  point?: VecLike,
 ) {
   // Клон: временный <input> могут убрать из DOM до чтения File (Safari / первый выбор).
   file = prepareContentUpload(
@@ -49,6 +56,17 @@ export async function insertImage(
     throw new Error(i18n.t('toast.fileTooLarge', { ns: 'board' }));
   }
 
+  // До декодирования: файл с сотнями мегапикселей не должен дойти до createImageBitmap.
+  const oversizedMessage = await getOversizedImageMessage(file);
+  if (oversizedMessage) {
+    attempt.reject('unknown');
+    toast.error(i18n.t('toast.imageUploadFailed', { ns: 'board' }), {
+      description: oversizedMessage,
+      duration: 5000,
+    });
+    throw new Error(oversizedMessage);
+  }
+
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
@@ -67,11 +85,26 @@ export async function insertImage(
   const tempAssetId = `asset:${nanoid()}` as DrAssetId;
   const shapeId = `shape:${nanoid()}` as DrShapeId;
 
+  const viewport = editor.getViewportPageBounds();
+  const fitted = fitDisplaySize(w, h, viewport.w, viewport.h);
+  const requestedPoint = point ?? getRememberedInsertPoint();
+  const explicitPoint =
+    requestedPoint &&
+    isPointInsideViewport(requestedPoint, {
+      x: viewport.x,
+      y: viewport.y,
+      w: viewport.w,
+      h: viewport.h,
+    })
+      ? requestedPoint
+      : null;
   const position = placement
     ? { x: placement.x, y: placement.y }
-    : resolveShapeCoordinates(editor, w, h);
-  const shapeW = placement ? placement.w : w;
-  const shapeH = placement ? placement.h : h;
+    : explicitPoint
+      ? placementAtPoint(explicitPoint, fitted.w, fitted.h)
+      : resolveShapeCoordinates(editor, fitted.w, fitted.h);
+  const shapeW = placement ? placement.w : fitted.w;
+  const shapeH = placement ? placement.h : fitted.h;
 
   editor.createTemporaryAssetPreview(tempAssetId, file);
   editor.createAssets([
@@ -111,8 +144,12 @@ export async function insertImage(
     return;
   }
 
+  editor.setCurrentTool('select');
   editor.setSelectedShapes([shapeId]);
+  const insertedId = shapeId;
   Promise.resolve().then(() => {
+    const bounds = editor.getShapePageBounds(insertedId);
+    if (!bounds || editor.getViewportPageBounds().collides(bounds)) return;
     editor.zoomToSelection({ animation: { duration: 200 } });
   });
 

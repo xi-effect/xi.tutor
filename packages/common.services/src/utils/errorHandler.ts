@@ -35,7 +35,6 @@ export type ErrorType =
 const userFacingDetails: Partial<Record<ErrorType, Record<string, string>>> = {
   profile: {
     'Username already in use': 'Такое имя пользователя уже занято',
-    'Display name already in use': 'Такое отображаемое имя уже занято',
     'Wrong password': 'Неверный пароль',
   },
   email: {

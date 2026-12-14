@@ -2,6 +2,7 @@ export type NativeOs = 'macos' | 'windows' | 'linux' | 'ios' | 'android' | 'unkn
 export type ConferencePresentation = 'hidden' | 'inline' | 'floating';
 
 export interface AppInfo {
+  nativeApiVersion?: number;
   name: string;
   version: string;
   /** Short git SHA baked in at build time, or `dev`. */
@@ -57,16 +58,35 @@ export type RemoteInput =
       mods: RemoteModifiers;
       origin: RemoteOrigin;
     }
-  | { type: 'wheel'; dx: number; dy: number }
+  | { type: 'wheel'; dx: number; dy: number; mods: RemoteModifiers; origin: RemoteOrigin }
   | { type: 'text'; text: string }
   | { type: 'key'; key: string; mods: RemoteModifiers; origin: RemoteOrigin };
+
+/**
+ * Whether the shared screen can be driven:
+ * `none` — no whole screen is shared; `unknown` — it cannot be told apart from
+ * another display; `unreachable` — the native module cannot click on it.
+ */
+export type RemoteControlDisplay = 'ok' | 'none' | 'unknown' | 'unreachable';
 
 export interface RemoteControlStatus {
   /** Input injection is available on this OS and the native module loaded. */
   supported: boolean;
   /** macOS Accessibility permission; always `true` elsewhere. */
   trusted: boolean;
+  display: RemoteControlDisplay;
 }
+
+export interface RemoteControlActivation {
+  /** `false` when the shell refused: no permission, no display, or another window holds control. */
+  active: boolean;
+  /** Label of the system-wide shortcut that stops control, when it could be registered. */
+  stopShortcut: string | null;
+}
+
+/** Why the shell itself stopped injecting input. */
+export type RemoteControlStopReason =
+  'shortcut' | 'expired' | 'display' | 'permission' | 'input-error';
 
 export interface ConferenceState {
   active: boolean;
@@ -118,6 +138,9 @@ export type DesktopNotificationPermission = 'granted' | 'denied' | 'default';
 export type UpdaterStatus =
   'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error';
 
+/** `auto` downloads and installs. `manual` only opens the download page. */
+export type UpdateDelivery = 'auto' | 'manual';
+
 /** Safe updater snapshot from the Electron main process. */
 export interface UpdaterState {
   status: UpdaterStatus;
@@ -126,6 +149,8 @@ export interface UpdaterState {
   releaseUrl: string | null;
   /** The package is downloaded and quitAndInstall is allowed. */
   canInstall: boolean;
+  /** How this platform installs a detected update. */
+  delivery: UpdateDelivery;
   message: string | null;
 }
 
@@ -175,13 +200,20 @@ export interface SovliumDesktopAPI {
     selectSource(id: string | null): Promise<void>;
     layoutAnnotations(capture: ShareCaptureSize | null): Promise<void>;
     setAnnotationDrawing(enabled: boolean): Promise<void>;
-    setToolbarSize(size: { width: number; height: number }): Promise<void>;
+    setToolbarSize(size: { width: number; height: number; serial?: number }): Promise<void>;
   };
   remoteControl: {
     status(): Promise<RemoteControlStatus>;
     requestAccess(): Promise<RemoteControlStatus>;
-    setActive(enabled: boolean): Promise<void>;
+    /**
+     * `true` starts injection or renews its lease: the shell stops on its own
+     * unless this is repeated every few seconds. `false` stops at once.
+     */
+    setActive(enabled: boolean, heldOnRenew?: boolean): Promise<RemoteControlActivation>;
     input(event: RemoteInput): void;
+    /** Lifts held buttons and modifiers without ending control. */
+    releaseAll(): void;
+    onStopped(handler: (reason: RemoteControlStopReason) => void): () => void;
   };
   files: {
     save(request: SaveFileRequest): Promise<boolean>;
@@ -232,10 +264,16 @@ export interface SovliumDesktopAPI {
     check(): Promise<UpdaterState>;
     /** Download the detected update. No-op unless status is `available`. */
     download(): Promise<boolean>;
-    /** Quit and run the downloaded installer. No-op unless `canInstall`. */
+    /** Silently install the downloaded update and relaunch. No-op unless `canInstall`. */
     install(): Promise<boolean>;
-    /** Open the GitHub Release page for the detected version. */
+    /** Open the official desktop download page for a manual update. */
     openRelease(): Promise<boolean>;
+  };
+  shortcuts?: {
+    sync(
+      entries: Array<{ actionId: string; accelerator: string }>,
+    ): Promise<{ entries: Array<{ actionId: string; accelerator: string; ok: boolean }> }>;
+    onFired(handler: (actionId: string) => void): () => void;
   };
   events: {
     subscribe(channel: string, handler: (payload: unknown) => void): () => void;

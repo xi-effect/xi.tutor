@@ -2,6 +2,7 @@
  * @fileoverview Утилиты для работы с форматированием richText и маркдауном
  */
 
+import { TEXT_FONT_MARK } from '../boardFonts';
 import { DrRichTextWithNodesT, MarkFormatT, RichNodeT } from '../types';
 
 type ToggleMarkTypeT = {
@@ -56,7 +57,10 @@ export const getMarkTypes = (richTexts: DrRichTextWithNodesT[]): MarkFormatT[] =
   const allTextNodes = getTextNodes(richTexts);
 
   const allMarkTypesSet = allTextNodes.reduce((sum, textNode) => {
-    textNode.marks?.forEach((mark) => sum.add(mark.type));
+    textNode.marks?.forEach((mark) => {
+      // Метка гарнитуры не является форматированием — в статусы кнопок не попадает
+      if (mark.type !== TEXT_FONT_MARK) sum.add(mark.type);
+    });
 
     return sum;
   }, new Set<MarkFormatT>());

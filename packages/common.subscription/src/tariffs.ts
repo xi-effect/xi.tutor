@@ -1,3 +1,5 @@
+import { PRO_PERIOD_CATALOG } from './pricing';
+
 export const PLAN_IDS = ['basic', 'pro'] as const;
 
 export type PlanId = (typeof PLAN_IDS)[number];
@@ -33,9 +35,9 @@ export const TARIFFS: Record<PlanId, TariffLimits> = {
   },
   pro: {
     id: 'pro',
-    priceMonthlyRub: 1499,
-    // Годовая цена зафиксирована: 14 990 ₽. Не менять без явного разрешения.
-    priceYearlyRub: 14990,
+    priceMonthlyRub: PRO_PERIOD_CATALOG[30].regularRub,
+    // 360 дней: 13 990 ₽. Источник — каталог периодов, не процент скидки.
+    priceYearlyRub: PRO_PERIOD_CATALOG[360].regularRub,
     maxActiveClassrooms: 60,
     storageBytes: 20 * GB,
     maxImageBytes: 5 * MB,

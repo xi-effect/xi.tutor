@@ -1,6 +1,9 @@
+/// <reference lib="dom" />
 import { contextBridge, ipcRenderer } from 'electron';
 import { EVENTS, IPC } from '../shared/channels';
+import { DESKTOP_DOWNLOAD_PAGE_URL } from '../shared/constants';
 import {
+  REMOTE_CONTROL_STOP_REASONS,
   UPDATER_STATUSES,
   type ConferenceState,
   type MediaPermissionKind,
@@ -12,6 +15,17 @@ import {
   type UpdaterState,
   type UpdaterStatus,
 } from '../shared/types';
+
+if (process.isMainFrame && location.origin === 'https://app.sovlium.ru') {
+  window.addEventListener('online', () => ipcRenderer.send('desktop-web:online'));
+  window.addEventListener('sovlium-web-ready', () => ipcRenderer.send('desktop-web:ready'), {
+    once: true,
+  });
+  contextBridge.exposeInMainWorld('__SOVLIUM_WEB_BUILD__', {
+    buildId: process.argv.find((arg) => arg.startsWith('--sovlium-web-build='))?.split('=')[1],
+    shellVersion: process.argv.find((arg) => arg.startsWith('--sovlium-version='))?.split('=')[1],
+  });
+}
 
 function nativeOs(): 'macos' | 'windows' | 'linux' | 'unknown' {
   if (process.platform === 'darwin') return 'macos';
@@ -41,22 +55,22 @@ function readUpdaterState(payload: unknown): UpdaterState {
       ? Math.max(0, Math.min(100, Math.round(record.percent)))
       : null;
   const releaseUrl =
-    typeof record.releaseUrl === 'string' &&
-    /^https:\/\/github\.com\/xi-effect\/xi\.tutor\/releases\/tag\/electron-v\d+\.\d+\.\d+$/.test(
-      record.releaseUrl,
-    )
+    typeof record.releaseUrl === 'string' && record.releaseUrl === DESKTOP_DOWNLOAD_PAGE_URL
       ? record.releaseUrl
       : null;
+  const delivery = record.delivery === 'manual' ? 'manual' : 'auto';
   const message =
-    status === 'error' && typeof record.message === 'string'
-      ? record.message.replace(/\s+/g, ' ').slice(0, 180)
+    (status === 'error' || status === 'available' || status === 'not-available') &&
+    typeof record.message === 'string'
+      ? record.message.replace(/\s+/g, ' ').trim().slice(0, 180)
       : null;
   return {
     status,
     version,
     percent,
     releaseUrl,
-    canInstall: record.canInstall === true && status === 'downloaded',
+    canInstall: delivery === 'auto' && record.canInstall === true && status === 'downloaded',
+    delivery,
     message,
   };
 }
@@ -173,8 +187,15 @@ const api: SovliumDesktopAPI = {
   remoteControl: {
     status: () => ipcRenderer.invoke(IPC.remoteControlStatus),
     requestAccess: () => ipcRenderer.invoke(IPC.remoteControlRequestAccess),
-    setActive: (enabled) => ipcRenderer.invoke(IPC.remoteControlSetActive, enabled),
+    setActive: (enabled, heldOnRenew) =>
+      ipcRenderer.invoke(IPC.remoteControlSetActive, enabled, heldOnRenew),
     input: (event) => ipcRenderer.send(IPC.remoteControlInput, event),
+    releaseAll: () => ipcRenderer.send(IPC.remoteControlReleaseAll),
+    onStopped: (handler) =>
+      subscribe(EVENTS.remoteControlStopped, (payload) => {
+        const reason = REMOTE_CONTROL_STOP_REASONS.find((item) => item === payload);
+        if (reason) handler(reason);
+      }),
   },
   files: {
     save: (request) => ipcRenderer.invoke(IPC.filesSave, request),
@@ -242,6 +263,15 @@ const api: SovliumDesktopAPI = {
     download: () => ipcRenderer.invoke(IPC.updaterDownload),
     install: () => ipcRenderer.invoke(IPC.updaterInstall),
     openRelease: () => ipcRenderer.invoke(IPC.updaterOpenRelease),
+  },
+  shortcuts: {
+    sync: (entries) => ipcRenderer.invoke(IPC.shortcutsSync, { entries }),
+    onFired: (handler) =>
+      subscribe(EVENTS.shortcutFired, (payload) => {
+        if (typeof payload === 'string' && /^[a-z][a-zA-Z0-9.]{0,80}$/.test(payload)) {
+          handler(payload);
+        }
+      }),
   },
   events: {
     subscribe,

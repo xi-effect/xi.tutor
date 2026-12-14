@@ -3,6 +3,7 @@ import { getSovliumDesktop } from './electron';
 import { invokeCommand } from './native';
 
 export interface AppInfo {
+  nativeApiVersion?: number;
   name: string;
   version: string;
   platform: 'windows' | 'macos' | 'linux' | 'ios' | 'android' | 'unknown';

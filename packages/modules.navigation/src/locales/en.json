@@ -1,16 +1,6 @@
 {
   "profileDrawerTitle": "Profile",
   "installApp": "Install app",
-  "installHints": {
-    "generic": "Open the site in a supported browser (Chrome, Edge, Safari) and use the menu to install the app.",
-    "ios": "Tap the Share button (□↑) at the bottom of the screen, then choose “Add to Home Screen”.",
-    "androidChrome": "Open the browser menu (⋮) → “Install app” or “Add to Home screen”.",
-    "android": "Open the browser menu and look for “Add to Home screen” or “Install app”.",
-    "desktopChrome": "Click the install icon in the address bar on the right, or open the menu (⋮) → “Install sovlium”.",
-    "safari": "In the File menu choose “Add to Dock” (macOS), or use Share → “Add to Home Screen” on iPad.",
-    "firefox": "In the browser menu (≡) choose “Install” or “Install sovlium” if available.",
-    "fallback": "Use the browser menu to install the app, or open the site in Chrome/Edge and refresh the page."
-  },
   "notifications": "Notifications",
   "notificationsEmpty": "No notifications",
   "notificationsLoading": "Loading...",
@@ -24,10 +14,25 @@
   "homework": "Homework",
   "mathBank": "Task bank",
   "payments": "Payments",
+  "help": "Help",
   "support": "Support",
   "maintenance": {
     "title": "Maintenance",
     "description": "Overnight from 22 to 23 October, 22:00–6:00 MSK, sovlium may be unstable.",
+    "dismiss": "Hide notice"
+  },
+  "unpaidRenewal": {
+    "title": "Couldn't renew the subscription",
+    "description": "We couldn't charge your account. Top up its balance or change the payment method.",
+    "details": "Details",
+    "pay": "Pay",
+    "bindCard": "Link a card"
+  },
+  "subscriptionExpiry": {
+    "title": "Subscription ending soon",
+    "description": "Paid Pro days last until {{date}}. Auto-renewal is off.",
+    "descriptionNoDate": "Paid Pro days are ending soon. Auto-renewal is off.",
+    "renew": "Renew subscription",
     "dismiss": "Hide notice"
   },
   "board": "Board",
@@ -96,15 +101,5 @@
     "thanksTitle": "Thank you!",
     "thanksGood": "This helps us improve sovlium.",
     "thanksLow": "Thanks for the feedback. It looks like there were problems during the lesson."
-  },
-  "releaseNote": {
-    "title": "Your plan is «{{plan}}»",
-    "titlePending": "Your plan",
-    "intro": "We launched plans and the ability to pay for a subscription!",
-    "lead": "We prepared an article with answers and a promo code for 14 days of the <bold>«{{plan}}»</bold> plan.",
-    "leadNext": "You can activate it now and keep working in sovlium.",
-    "read": "Read the blog",
-    "activate": "Activate promo code",
-    "dismiss": "Don’t show again"
   }
 }

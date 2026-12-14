@@ -136,7 +136,7 @@ export const NotificationAvatar = ({ classroomId, recipientInvoiceId, kind }: Us
     return <RecipientInvoiceAvatarByTutor recipientInvoiceId={recipientInvoiceId} />;
   }
 
-  if (kind === 'custom_v1') {
+  if (kind === 'custom_v1' || kind === 'automatic_payment_canceled_v2') {
     return (
       <div
         className={cn(

@@ -12,10 +12,12 @@ import {
   markSubscriptionPaymentRedirected,
   readSubscriptionFlowRecord,
   rememberSubscriptionBillingPeriod,
+  rememberSubscriptionOffer,
   resolveSubscriptionActivationType,
   setSubscriptionAnalyticsSource,
   toSubscriptionBillingPeriod,
   type SubscriptionFlowDraft,
+  type SubscriptionFlowState,
 } from './subscriptionFlow';
 import { trackProductEvent } from './umami';
 import type {
@@ -23,6 +25,7 @@ import type {
   SubscriptionBillingPeriod,
   SubscriptionCheckoutFailureReason,
   SubscriptionDowngradeReason,
+  SubscriptionOfferAnalytics,
   SubscriptionPaymentReturnResult,
   SubscriptionPaywallLimitType,
   SubscriptionPromoFailureReason,
@@ -55,8 +58,7 @@ export type SubscriptionPurchaseContext = {
   wasActive?: boolean;
   hadSubscription?: boolean;
   autoRenewWasOn?: boolean;
-  shouldAutoRenew?: boolean;
-};
+} & SubscriptionOfferAnalytics;
 
 export type SubscriptionLifecycleSnapshot = {
   plan: string;
@@ -119,7 +121,36 @@ function draftFromContext(context: SubscriptionPurchaseContext): SubscriptionFlo
     wasActive: Boolean(context.wasActive),
     autoRenewWasOn: Boolean(context.autoRenewWasOn),
     shouldAutoRenew: context.shouldAutoRenew,
+    periodDays: context.periodDays,
+    apiPeriod: context.apiPeriod,
+    amountRub: context.amountRub,
+    discountRub: context.discountRub,
+    promoActive: context.promoActive,
   };
+}
+
+function offerEventProps(flow: SubscriptionFlowState | null | undefined) {
+  if (!flow) return {};
+  return definedProps({
+    period_days: flow.periodDays ?? undefined,
+    api_period: flow.apiPeriod ?? undefined,
+    amount_rub: flow.amountRub ?? undefined,
+    discount_rub: flow.discountRub ?? undefined,
+    promo_active: flow.promoActive ?? undefined,
+    should_auto_renew: flow.shouldAutoRenew ?? undefined,
+  });
+}
+
+function offerFromInput(offer?: SubscriptionOfferAnalytics) {
+  if (!offer) return {};
+  return definedProps({
+    period_days: offer.periodDays,
+    api_period: offer.apiPeriod,
+    amount_rub: offer.amountRub,
+    discount_rub: offer.discountRub,
+    promo_active: offer.promoActive,
+    should_auto_renew: offer.shouldAutoRenew,
+  });
 }
 
 export function mapSubscriptionCheckoutFailure(error: unknown): SubscriptionCheckoutFailureReason {
@@ -223,6 +254,7 @@ export function trackSubscriptionPlanSelected(context: SubscriptionPurchaseConte
       current_plan: flow.currentPlan,
       target_plan: flow.targetPlan,
       billing_period: flow.billingPeriod,
+      ...offerEventProps(flow),
       event_version: EVENT_VERSION,
     }),
   );
@@ -232,12 +264,17 @@ export function trackSubscriptionPlanSelected(context: SubscriptionPurchaseConte
 export function trackSubscriptionBillingPeriodChanged(
   billingPeriod: SubscriptionBillingPeriod,
   previousBillingPeriod: SubscriptionBillingPeriod,
+  offer?: SubscriptionOfferAnalytics,
 ): void {
   if (billingPeriod === previousBillingPeriod) return;
   rememberSubscriptionBillingPeriod(billingPeriod);
+  if (offer) {
+    rememberSubscriptionOffer({ ...offer, billingPeriod });
+  }
   trackProductEvent(PRODUCT_ANALYTICS_EVENTS.SUBSCRIPTION_BILLING_PERIOD_CHANGED, {
     billing_period: billingPeriod,
     previous_billing_period: previousBillingPeriod,
+    ...offerFromInput(offer),
     event_version: EVENT_VERSION,
   });
 }
@@ -253,6 +290,7 @@ export function trackSubscriptionCheckoutStarted(context: SubscriptionPurchaseCo
         current_plan: flow.currentPlan,
         target_plan: flow.targetPlan,
         billing_period: flow.billingPeriod,
+        ...offerEventProps(flow),
         event_version: EVENT_VERSION,
       }),
     );
@@ -269,6 +307,7 @@ export function trackSubscriptionPaymentRedirected(): void {
     subscription_flow_id: flow.id,
     target_plan: flow.targetPlan,
     billing_period: flow.billingPeriod,
+    ...offerEventProps(flow),
     event_version: EVENT_VERSION,
   });
 }
@@ -283,6 +322,7 @@ export function trackSubscriptionCheckoutFailed(
     subscription_flow_id: flow.id,
     target_plan: flow.targetPlan,
     billing_period: flow.billingPeriod,
+    ...offerEventProps(flow),
     reason,
     event_version: EVENT_VERSION,
   });
@@ -294,6 +334,7 @@ export function trackSubscriptionPaymentReturned(props: {
   targetPlan?: string;
   billingPeriod?: SubscriptionBillingPeriod;
   subscriptionDays?: number;
+  amountRub?: number;
 }): void {
   const flow = getSubscriptionFlow();
   const billingPeriod =
@@ -309,6 +350,8 @@ export function trackSubscriptionPaymentReturned(props: {
       subscription_flow_id: flow?.id,
       target_plan: props.targetPlan ?? flow?.targetPlan,
       billing_period: billingPeriod,
+      period_days: props.subscriptionDays,
+      amount_rub: props.amountRub,
       result: props.result,
       event_version: EVENT_VERSION,
     }),
@@ -334,6 +377,7 @@ export function trackSubscriptionActivatedFromFlow(overrides?: {
     plan,
     billing_period: billingPeriod,
     activation_type: flow.activationType,
+    ...offerEventProps(flow),
     event_version: EVENT_VERSION,
   });
 
@@ -354,6 +398,8 @@ export function trackConfirmedSubscriptionActivation(input: {
   paymentId: string;
   plan: string;
   billingPeriod: SubscriptionBillingPeriod;
+  periodDays?: number;
+  amountRub?: number;
 }): void {
   if (!input.paymentId || activatedPaymentIds.has(input.paymentId)) return;
 
@@ -379,6 +425,8 @@ export function trackConfirmedSubscriptionActivation(input: {
   trackProductEvent(PRODUCT_ANALYTICS_EVENTS.SUBSCRIPTION_ACTIVATED, {
     plan: input.plan,
     billing_period: input.billingPeriod,
+    period_days: input.periodDays,
+    amount_rub: input.amountRub,
     activation_type: record?.activationType ?? 'new',
     event_version: EVENT_VERSION,
     ...(record && !record.finished ? { subscription_flow_id: record.id } : {}),
@@ -511,6 +559,13 @@ function daysBetween(fromIso: string, toIso: string): number | null {
   return (to - from) / 86_400_000;
 }
 
+const RENEWAL_DAY_WINDOWS: Record<SubscriptionBillingPeriod, readonly [number, number]> = {
+  month: [27, 33],
+  quarter: [85, 95],
+  half_year: [170, 190],
+  year: [350, 370],
+};
+
 function isRenewalExtension(
   previousEndsAt: string,
   nextEndsAt: string,
@@ -518,9 +573,8 @@ function isRenewalExtension(
 ): boolean {
   const days = daysBetween(previousEndsAt, nextEndsAt);
   if (days === null || days <= 0) return false;
-  if (period === 'year') return days >= 350 && days <= 370;
-  if (period === 'month') return days >= 27 && days <= 33;
-  return (days >= 27 && days <= 33) || (days >= 350 && days <= 370);
+  const windows = period ? [RENEWAL_DAY_WINDOWS[period]] : Object.values(RENEWAL_DAY_WINDOWS);
+  return windows.some(([min, max]) => days >= min && days <= max);
 }
 
 function trackRenewalSucceeded(snapshot: SubscriptionLifecycleSnapshot): void {

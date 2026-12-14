@@ -6,7 +6,8 @@ import { useCurrentUser } from 'common.services';
 import {
   useTutorClassroomSchedule,
   useStudentClassroomSchedule,
-  useUpdateClassroomEvent,
+  useLessonEditMetadata,
+  useSaveLessonMetadata,
   type ScheduleItem,
 } from 'modules.calendar';
 import type { ChangeLessonFormData } from 'features.lesson.change';
@@ -151,7 +152,7 @@ export const UpcomingLessonsSection = () => {
 
   const scheduleQuery = isTutor ? tutorScheduleQuery : studentScheduleQuery;
   const isLoading = isUserLoading || scheduleQuery.isLoading;
-  const updateClassroomEvent = useUpdateClassroomEvent();
+  const saveLessonMetadata = useSaveLessonMetadata();
   const [moveItem, setMoveItem] = useState<ScheduleItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<ScheduleItem | null>(null);
   const [editItem, setEditItem] = useState<ScheduleItem | null>(null);
@@ -167,17 +168,51 @@ export const UpcomingLessonsSection = () => {
       }));
   }, [scheduleQuery.data, timeZone]);
 
+  const editMetadata = useLessonEditMetadata({
+    enabled: editItem != null,
+    classroomId,
+    instanceKind: editItem?.instanceKind,
+    eventInstanceId:
+      editItem != null && 'id' in editItem.eventInstance ? editItem.eventInstance.id : undefined,
+    repetitionModeId:
+      editItem != null && 'repetition_mode_id' in editItem.eventInstance
+        ? editItem.eventInstance.repetition_mode_id
+        : undefined,
+    instanceIndex: editItem?.instanceIndex,
+    fallbackTitle: editItem?.title ?? '',
+    fallbackDescription: editItem?.description ?? '',
+    fallbackRepetitionKind: editItem?.repetitionKind ?? null,
+    fallbackWeeklyBitmask:
+      editItem?.repetitionMode?.kind === 'weekly'
+        ? editItem.repetitionMode.weekly_starting_bitmask
+        : null,
+    fallbackStartsAt: editItem?.startsAt,
+    fallbackSeriesStartsAt: editItem?.repetitionMode?.starts_at,
+    fallbackDurationSeconds: editItem?.repetitionMode?.duration_seconds,
+    fallbackActivePeriodDays: editItem?.repetitionMode?.active_period_days,
+    fallbackStartTime:
+      editItem != null ? formatTime(instantToWallClock(editItem.startsAt, timeZone)) : null,
+    fallbackEndTime:
+      editItem != null ? formatTime(instantToWallClock(editItem.endsAt, timeZone)) : null,
+    fallbackOccurrenceStart:
+      editItem != null ? instantToWallClock(editItem.startsAt, timeZone) : null,
+  });
+
   const handleEditSave = (data: ChangeLessonFormData) => {
     if (editItem == null || !isTutor) return;
-    const description = data.description?.trim() ?? '';
-    updateClassroomEvent.mutate({
-      classroomId,
-      eventId: editItem.eventId,
-      body: {
-        name: data.title.trim(),
-        description: description === '' ? null : description,
+    const repetitionModeId =
+      'repetition_mode_id' in editItem.eventInstance
+        ? editItem.eventInstance.repetition_mode_id
+        : undefined;
+    saveLessonMetadata(
+      {
+        classroomId,
+        eventId: editItem.eventId,
+        repetitionModeId,
+        instanceIndex: editItem.instanceIndex,
       },
-    });
+      data,
+    );
   };
 
   return (
@@ -298,8 +333,19 @@ export const UpcomingLessonsSection = () => {
           }}
           hideClassroomAndSubject
           classroomName=""
-          defaultTitle={editItem.title}
-          defaultDescription={editItem.description ?? ''}
+          repeating={editMetadata.repeating}
+          metadataLoading={editMetadata.loading}
+          metadataError={editMetadata.error}
+          onRetryMetadata={editMetadata.retry}
+          defaultTitle={editMetadata.repeating ? editMetadata.seriesTitle : editItem.title}
+          defaultDescription={
+            editMetadata.repeating ? editMetadata.seriesDescription : (editItem.description ?? '')
+          }
+          defaultInstanceTitle={editMetadata.instanceTitle}
+          defaultInstanceDescription={editMetadata.instanceDescription}
+          seriesRepetition={editMetadata.seriesRepetition}
+          instanceStartsAt={editMetadata.occurrenceStart}
+          instanceEndsAt={editMetadata.occurrenceEnd}
           onSave={handleEditSave}
         />
       ) : null}

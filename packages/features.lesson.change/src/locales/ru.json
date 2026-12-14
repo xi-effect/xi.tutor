@@ -1,10 +1,35 @@
 {
   "title": "Изменить занятие",
   "aboutLesson": "О занятии",
+  "seriesSection": "Серия занятий",
+  "instanceSection": "Это занятие",
+  "instanceSectionWhen": "Это занятие, {{date}}, {{start}}–{{end}}",
+  "instanceSectionWhenStart": "Это занятие, {{date}}, {{start}}",
+  "instanceSectionWhenSpan": "Это занятие, {{startDate}}, {{start}} – {{endDate}}, {{end}}",
+  "seriesHint": "Название и описание будут одинаковыми для всех занятий серии",
+  "instanceHint": "Только это занятие. Его текст не подставляется в серию",
+  "repetitionDaily": "Каждый день",
+  "repetitionWeekdays": "По будням",
+  "repetitionWeeklyUnknown": "Каждую неделю",
+  "repetitionEveryMasculine": "Каждый {{day}}",
+  "repetitionEveryFeminine": "Каждую {{day}}",
+  "repetitionEveryNeuter": "Каждое {{day}}",
+  "repetitionEveryMany": "По {{days}}",
+  "repetitionAnd": "и",
+  "repetitionTimeRange": "с {{start}} по {{end}}",
+  "repetitionDateRange": "с {{start}} по {{end}}",
+  "repetitionFromDate": "с {{date}}",
+  "weekdaysEvery": "понедельник,вторник,среду,четверг,пятницу,субботу,воскресенье",
+  "weekdaysEveryMany": "понедельникам,вторникам,средам,четвергам,пятницам,субботам,воскресеньям",
   "descriptionPlaceholder": "Добавить описание",
+  "metadataLoading": "Загружаем название и описание",
+  "metadataError": "Не удалось загрузить название и описание",
+  "retry": "Повторить",
   "cancel": "Отменить",
   "save": "Сохранить",
   "validation": {
-    "titleRequired": "Введите название"
+    "titleRequired": "Введите название",
+    "titleMax": "Не больше 100 символов",
+    "descriptionMax": "Не больше 1000 символов"
   }
 }

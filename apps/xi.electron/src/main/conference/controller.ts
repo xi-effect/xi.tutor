@@ -1,4 +1,4 @@
-import { BrowserWindow, WebContentsView, type Rectangle } from 'electron';
+import { BrowserWindow, WebContentsView, type Rectangle, type WebContents } from 'electron';
 import { FLOATING_CONFERENCE } from '../../shared/constants';
 import { EVENTS } from '../../shared/channels';
 import type { ConferenceState, SlotBounds } from '../../shared/types';
@@ -30,6 +30,10 @@ export class ConferenceController {
 
   isFloating(): boolean {
     return false;
+  }
+
+  ownsWebContents(contents: WebContents): boolean {
+    return Boolean(this.view) && this.view?.webContents === contents;
   }
 
   /** Сообщение в рендерер конференции, где живёт LiveKit. */

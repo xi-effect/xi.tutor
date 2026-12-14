@@ -1,4 +1,5 @@
 import type { AudioTimecode } from '../AudioShape';
+import type { DrRichText } from '@ibodr/draw';
 import { AudioTimecodeRow } from './AudioTimecodeRow';
 
 type AudioTimecodesListProps = {
@@ -7,7 +8,7 @@ type AudioTimecodesListProps = {
   canSeekTimecodes: boolean;
   isInteractive: boolean;
   onSeek: (time: number) => void;
-  onLabelChange: (tcId: string, label: string) => void;
+  onLabelChange: (tcId: string, label: DrRichText) => void;
   onToggleVisibility: (tcId: string) => void;
   onRemove: (tcId: string) => void;
 };
@@ -25,7 +26,10 @@ export function AudioTimecodesList({
   if (timecodes.length === 0) return null;
 
   return (
-    <div className="border-border-default flex flex-col border-t" style={{ pointerEvents: 'none' }}>
+    <div
+      className="border-border-default flex min-h-0 flex-1 flex-col border-t"
+      style={{ pointerEvents: 'none' }}
+    >
       {timecodes.map((tc) => (
         <AudioTimecodeRow
           key={tc.id}

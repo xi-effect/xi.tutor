@@ -11,7 +11,9 @@
     "effects": "Effects",
     "tags": "Tags",
     "board": "Board",
+    "shortcuts": "Shortcuts",
     "report": "Report",
+    "about": "About",
     "logout": "Log out",
     "logoutConfirmTitle": "Sign out?",
     "logoutConfirmDescription": "You will be signed out and returned to the login screen",
@@ -28,8 +30,7 @@
   },
   "personalData": {
     "title": "Personal data",
-    "displayName": "Display name",
-    "username": "Username",
+    "displayName": "Name",
     "save": "Save"
   },
   "userPreview": {
@@ -161,6 +162,9 @@
   },
   "board": {
     "title": "Board",
+    "pointerDevice": "Board navigation",
+    "pointerDeviceShared": "The same setting as in the board menu. It stays on this device and does not move anyone else's camera.",
+    "cameraReset": "Restore defaults",
     "pencil": "Pencil",
     "autoCloseDrawShapes": "Close pencil strokes into shapes",
     "autoCloseDrawShapesHint": "If a stroke almost closes, the pencil turns it into a filled shape. On a tablet with a stylus this often happens by accident",
@@ -272,9 +276,38 @@
       "disabled": "disabled"
     }
   },
+  "about": {
+    "name": "sovlium Desktop",
+    "beta": "Beta",
+    "version": "Version",
+    "build": "Build",
+    "updates": "Updates",
+    "links": "Links",
+    "downloadPage": "Download page",
+    "support": "Support",
+    "restart": "Restart and update",
+    "later": "Later",
+    "downloadUpdate": "Download update",
+    "retry": "Try again",
+    "check": "Check for updates",
+    "manualUpdate": "A new version of sovlium is available. On Mac, updates are installed manually for now.",
+    "available": "Version {{version}} is available",
+    "downloading": "Downloading the update",
+    "downloadingProgress": "Version {{version}} · {{percent}}%",
+    "readyTitle": "Update is ready",
+    "ready": "The new version of sovlium is already downloaded. Select Restart and update to install it.",
+    "readyVersion": "Version {{version}} is ready. The new version is already downloaded. Select Restart and update to install it.",
+    "downloadFailed": "The update could not be downloaded",
+    "callTitle": "A lesson is in progress",
+    "callBody": "Installing the update restarts sovlium. The lesson will end.",
+    "continueLesson": "Continue the lesson",
+    "checking": "Checking for updates…",
+    "checkFailed": "Could not check for updates. Try again later."
+  },
   "validation": {
     "required": "Required field",
     "minLength": "Minimum {{count}} characters",
+    "maxLength": "Maximum {{count}} characters",
     "emailFormat": "Invalid data format",
     "passwordsMismatch": "Passwords do not match"
   }

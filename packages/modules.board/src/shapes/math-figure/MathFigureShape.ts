@@ -4,6 +4,7 @@ import {
   MATH_FIGURE_DEFAULT_SIZE,
   kindHasHeight,
   kindHasHiddenEdges,
+  kindShowsLabelsByDefault,
   type MathFigureKind,
 } from './utils/kinds';
 
@@ -56,7 +57,7 @@ export function getMathFigureDefaultProps(kind: MathFigureKind = 'cube'): MathFi
     h,
     kind,
     showHiddenEdges: kindHasHiddenEdges(kind),
-    showLabels: true,
+    showLabels: kindShowsLabelsByDefault(kind),
     showHeight: kindHasHeight(kind),
     showMedian: false,
     showBisector: false,
