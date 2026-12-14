@@ -16,6 +16,17 @@ export const formatDueDate = (isoDate: string, now: Date = new Date()): string =
   );
 };
 
+export const formatSubmittedAt = (isoDate: string): string => {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '';
+
+  return formatInAppTimeZone(
+    date,
+    { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' },
+    getDateLocale(),
+  );
+};
+
 /** Относительная метка, как на карточках материалов. */
 export const formatUpdatedLabel = (isoDate: string, t: DateTranslator): string => {
   const date = new Date(isoDate);

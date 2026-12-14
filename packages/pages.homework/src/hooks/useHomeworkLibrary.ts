@@ -1,30 +1,36 @@
 import { useRef, useState } from 'react';
 import { cloneHomeworkContent, emptyHomeworkContent, type HomeworkDraft } from 'modules.homework';
 import { readHomeworkLibrary, writeHomeworkLibrary } from '../storage';
-import type { HomeworkItem } from '../types';
+import { MAX_HOMEWORK_TITLE_LENGTH, type HomeworkItem } from '../types';
 
 const copySuffix = ' (копия)';
 
 const withCopySuffix = (title: string) => {
-  const maxBase = Math.max(1, 100 - copySuffix.length);
+  const maxBase = Math.max(1, MAX_HOMEWORK_TITLE_LENGTH - copySuffix.length);
   return `${title.trim().slice(0, maxBase).trim()}${copySuffix}`;
 };
 
 const nowIso = () => new Date().toISOString();
 
-const questionCountFor = (content: HomeworkItem['content'], fallback: number) =>
-  content.questions.length > 0 ? content.questions.length : fallback;
+const readLibrary = () => {
+  try {
+    return { items: readHomeworkLibrary(), isError: false };
+  } catch {
+    return { items: [] as HomeworkItem[], isError: true };
+  }
+};
 
 export const useHomeworkLibrary = () => {
-  const [items, setItems] = useState<HomeworkItem[]>(() => readHomeworkLibrary());
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
+  const [snapshot, setSnapshot] = useState(readLibrary);
+  const [isLoading, setIsLoading] = useState(false);
+  const itemsRef = useRef(snapshot.items);
+  itemsRef.current = snapshot.items;
 
   const commit = (updater: (current: HomeworkItem[]) => HomeworkItem[]) => {
     const next = updater(itemsRef.current);
     itemsRef.current = next;
     writeHomeworkLibrary(next);
-    setItems(next);
+    setSnapshot({ items: next, isError: false });
     return next;
   };
 
@@ -34,7 +40,7 @@ export const useHomeworkLibrary = () => {
     );
   };
 
-  const saveDraft = (id: string, draft: HomeworkDraft, questionsChanged: boolean) => {
+  const saveDraft = (id: string, draft: HomeworkDraft) => {
     commit((current) =>
       current.map((item) => {
         if (item.id !== id) return item;
@@ -43,7 +49,6 @@ export const useHomeworkLibrary = () => {
           title: draft.title,
           description: draft.description,
           content: draft.content,
-          questionCount: questionsChanged ? draft.content.questions.length : item.questionCount,
           updatedAt: nowIso(),
         };
       }),
@@ -55,13 +60,13 @@ export const useHomeworkLibrary = () => {
     const next: HomeworkItem = {
       id: crypto.randomUUID(),
       kind: 'assignment',
-      feed: 'active',
-      originFeed: 'active',
+      archived: false,
       title,
       description,
       students: [],
-      dueAt: null,
-      questionCount: 0,
+      classrooms: [],
+      targets: [],
+      attempts: [],
       content: emptyHomeworkContent(),
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -76,14 +81,22 @@ export const useHomeworkLibrary = () => {
       if (!source) return current;
 
       const timestamp = nowIso();
-      const content = cloneHomeworkContent(source.content);
       const copy: HomeworkItem = {
         ...source,
         id: crypto.randomUUID(),
+        archived: false,
         title: withCopySuffix(source.title),
-        students: source.students.map((student) => ({ ...student, id: crypto.randomUUID() })),
-        content,
-        questionCount: questionCountFor(content, source.questionCount),
+        content: cloneHomeworkContent(source.content),
+        classrooms: source.classrooms.map((classroom) => ({
+          ...classroom,
+          memberIds: [...classroom.memberIds],
+        })),
+        students: source.students.map((student) => ({ ...student })),
+        targets: source.targets.map((target) => ({
+          ...target,
+          studentIds: [...target.studentIds],
+        })),
+        attempts: [],
         createdAt: timestamp,
         updatedAt: timestamp,
       };
@@ -94,13 +107,8 @@ export const useHomeworkLibrary = () => {
   const archiveItem = (id: string) => {
     commit((current) =>
       current.map((item) => {
-        if (item.id !== id || item.feed === 'archive') return item;
-        return {
-          ...item,
-          originFeed: item.feed === 'templates' ? 'templates' : 'active',
-          feed: 'archive' as const,
-          updatedAt: nowIso(),
-        };
+        if (item.id !== id || item.archived || item.kind !== 'assignment') return item;
+        return { ...item, archived: true, updatedAt: nowIso() };
       }),
     );
   };
@@ -108,52 +116,65 @@ export const useHomeworkLibrary = () => {
   const restoreItem = (id: string) => {
     commit((current) =>
       current.map((item) => {
-        if (item.id !== id || item.feed !== 'archive') return item;
-        return {
-          ...item,
-          feed: item.originFeed,
-          updatedAt: nowIso(),
-        };
+        if (item.id !== id || !item.archived) return item;
+        return { ...item, archived: false, updatedAt: nowIso() };
       }),
     );
   };
 
-  const createFromTemplate = (id: string) => {
-    let createdId: string | null = null;
+  const deleteItem = (id: string) => {
+    commit((current) => current.filter((item) => item.id !== id));
+  };
+
+  const saveAsTemplate = (id: string) => {
+    let created = false;
     commit((current) => {
-      const template = current.find((item) => item.id === id && item.kind === 'template');
-      if (!template) return current;
+      const source = current.find((item) => item.id === id && item.kind === 'assignment');
+      if (!source) return current;
 
       const timestamp = nowIso();
-      const content = cloneHomeworkContent(template.content);
-      const assignment: HomeworkItem = {
+      const template: HomeworkItem = {
         id: crypto.randomUUID(),
-        kind: 'assignment',
-        feed: 'active',
-        originFeed: 'active',
-        title: template.title,
-        description: template.description,
+        kind: 'template',
+        archived: false,
+        title: source.title,
+        description: source.description,
+        content: cloneHomeworkContent(source.content),
+        classrooms: [],
         students: [],
-        dueAt: null,
-        questionCount: questionCountFor(content, template.questionCount),
-        content,
+        targets: [],
+        attempts: [],
         createdAt: timestamp,
         updatedAt: timestamp,
       };
-      createdId = assignment.id;
-      return [assignment, ...current];
+      created = true;
+      return [template, ...current];
     });
-    return createdId;
+    return created;
+  };
+
+  const reload = () => {
+    setIsLoading(true);
+    window.setTimeout(() => {
+      const next = readLibrary();
+      itemsRef.current = next.items;
+      setSnapshot(next);
+      setIsLoading(false);
+    }, 240);
   };
 
   return {
-    items,
+    items: snapshot.items,
+    isLoading,
+    isError: snapshot.isError,
     updateItem,
     saveDraft,
     createAssignment,
     duplicateItem,
     archiveItem,
     restoreItem,
-    createFromTemplate,
+    deleteItem,
+    saveAsTemplate,
+    reload,
   };
 };

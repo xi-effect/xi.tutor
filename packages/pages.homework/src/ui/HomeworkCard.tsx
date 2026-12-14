@@ -1,113 +1,64 @@
 import { useTranslation } from 'react-i18next';
-import { Badge } from '@xipkg/badge';
-import { File, TaskFile } from '@xipkg/icons';
+import { Button } from '@xipkg/button';
+import { File } from '@xipkg/icons';
 import { cn } from '@xipkg/utils';
-import { cardAccessBadgeClass, cardTypeIconBoxClass } from 'common.ui';
-import { useHomeworkPresentation } from '../hooks/useHomeworkPresentation';
-import { homeworkStatusBadgeClass } from '../status';
+import { cardTypeIconBoxClass } from 'common.ui';
 import type { HomeworkItem } from '../types';
+import type { HomeworkActions } from './actions';
+import { ClampText } from './ClampText';
 import { HomeworkActionsMenu } from './HomeworkActionsMenu';
 
 type HomeworkCardProps = {
   item: HomeworkItem;
+  actions: HomeworkActions;
   className?: string;
-  onOpen: (id: string) => void;
-  onDuplicate: (id: string) => void;
-  onArchive: (id: string) => void;
-  onRestore: (id: string) => void;
-  onCreateFromTemplate: (id: string) => void;
 };
 
-export const HomeworkCard = ({
-  item,
-  className,
-  onOpen,
-  onDuplicate,
-  onArchive,
-  onRestore,
-  onCreateFromTemplate,
-}: HomeworkCardProps) => {
+export const HomeworkCard = ({ item, actions, className }: HomeworkCardProps) => {
   const { t } = useTranslation('homework');
-  const { status, description, primaryLine, dateLine } = useHomeworkPresentation(item);
-  const Icon = item.kind === 'template' ? File : TaskFile;
-  const openEditor = () => onOpen(item.id);
+  const answerCount = item.content.questions.length;
+  const minutes = item.content.estimatedMinutes;
 
   return (
-    <>
-      <div
-        onClick={openEditor}
-        className={cn(
-          'group bg-background-surface relative flex h-44 min-h-44 w-full min-w-0 shrink-0 cursor-pointer flex-col overflow-hidden rounded-2xl p-5 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.08)] transition-shadow duration-200 ease-linear hover:shadow-[0px_4px_12px_0px_rgba(0,0,0,0.1)]',
-          className,
-        )}
-        data-umami-event="homework-card-open"
-        data-umami-event-kind={item.kind}
-        data-umami-event-feed={item.feed}
-      >
-        <div className="flex w-full min-w-0 shrink-0 items-center gap-2">
-          <div className={cardTypeIconBoxClass}>
-            <Icon />
-          </div>
-
-          {status ? (
-            <Badge
-              variant="default"
-              title={t(`status.${status}`)}
-              className={cn(
-                cardAccessBadgeClass,
-                homeworkStatusBadgeClass[status],
-                'max-w-[calc(100%-5.5rem)]',
-              )}
-            >
-              {t(`status.${status}`)}
-            </Badge>
-          ) : null}
-
-          <div
-            className="ml-auto flex size-9 shrink-0 items-center justify-center"
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <HomeworkActionsMenu
-              item={item}
-              onOpen={openEditor}
-              onEdit={openEditor}
-              onDuplicate={() => onDuplicate(item.id)}
-              onArchive={() => onArchive(item.id)}
-              onRestore={() => onRestore(item.id)}
-              onCreateFromTemplate={() => onCreateFromTemplate(item.id)}
-            />
-          </div>
+    <div
+      className={cn(
+        'bg-background-surface flex h-full min-h-44 w-full min-w-0 flex-col rounded-2xl p-5 shadow-[0px_2px_8px_0px_rgba(0,0,0,0.08)]',
+        className,
+      )}
+    >
+      <div className="flex w-full min-w-0 items-start justify-between gap-2">
+        <div className={cardTypeIconBoxClass}>
+          <File />
         </div>
+        <HomeworkActionsMenu item={item} actions={actions} />
+      </div>
 
-        <p
-          className={cn(
-            'text-text-primary mt-4 w-full max-w-full min-w-0 shrink-0 overflow-hidden text-base leading-5 font-medium break-words',
-            description ? 'line-clamp-1' : 'line-clamp-2',
-          )}
-          title={item.title}
-        >
-          {item.title}
+      <ClampText
+        text={item.title}
+        lines={2}
+        className="text-text-primary mt-4 text-base leading-5 font-medium"
+      />
+
+      <div className="mt-2 flex flex-col gap-0.5">
+        <p className="text-text-secondary m-0 text-xs leading-4">
+          {t('meta.answers', { count: answerCount })}
         </p>
-
-        {description ? (
-          <p className="text-text-secondary mt-1 line-clamp-1 w-full text-xs leading-4 font-normal break-words">
-            {description}
+        {minutes ? (
+          <p className="text-text-secondary m-0 text-xs leading-4">
+            {t('meta.timeLimit', { count: minutes })}
           </p>
         ) : null}
-
-        <div className="mt-auto flex w-full min-w-0 flex-col items-start gap-0.5 overflow-hidden pt-2">
-          <p
-            className="text-text-secondary w-full truncate text-xs leading-4 font-normal"
-            title={primaryLine}
-          >
-            {primaryLine}
-          </p>
-          <p className="text-text-secondary w-full truncate text-xs leading-4 font-normal">
-            {dateLine}
-          </p>
-        </div>
       </div>
-    </>
+
+      <Button
+        type="button"
+        variant="secondary"
+        className="mt-auto h-9 w-full"
+        onClick={actions.unavailable}
+        data-umami-event="homework-use-template"
+      >
+        {t('actions.useTemplate')}
+      </Button>
+    </div>
   );
 };

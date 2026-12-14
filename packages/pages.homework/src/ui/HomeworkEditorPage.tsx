@@ -19,7 +19,7 @@ export const HomeworkEditorPage = () => {
     return <NotFoundPage withLogo={false} />;
   }
 
-  const tab = item.feed;
+  const tab = item.archived ? 'archive' : item.kind === 'template' ? 'templates' : 'all';
 
   return (
     <HomeworkEditor
@@ -30,7 +30,7 @@ export const HomeworkEditorPage = () => {
         content: item.content,
       }}
       fallbackTitle={t('draftTitle')}
-      onSave={(draft, meta) => saveDraft(item.id, draft, meta.questionsChanged)}
+      onSave={(draft) => saveDraft(item.id, draft)}
       onBack={() => {
         // @ts-ignore
         navigate({ to: '/homework', search: { tab } });

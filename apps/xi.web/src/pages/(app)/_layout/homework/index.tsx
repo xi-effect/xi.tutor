@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 const searchSchema = z
   .object({
-    tab: z.enum(['active', 'templates', 'archive']).optional(),
+    tab: z.enum(['all', 'review', 'templates', 'archive', 'active']).optional(),
     role: z.enum(['tutor', 'student']).optional(),
     read_notification_id: z.string().optional(),
   })

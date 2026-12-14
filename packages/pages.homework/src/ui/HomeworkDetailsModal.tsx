@@ -1,12 +1,9 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge } from '@xipkg/badge';
 import { Button } from '@xipkg/button';
 import { Modal, ModalContent, ModalTitle } from '@xipkg/modal';
-import { cn } from '@xipkg/utils';
 import {
   ModalCloseIcon,
-  cardAccessBadgeClass,
   modalBodyClass,
   modalCancelButtonClass,
   modalConfirmButtonClass,
@@ -15,9 +12,9 @@ import {
   modalHeaderRowClass,
   modalTitleClass,
 } from 'common.ui';
-import { useHomeworkPresentation } from '../hooks/useHomeworkPresentation';
-import { homeworkStatusBadgeClass } from '../status';
+import { buildAssignmentView } from '../model';
 import type { HomeworkItem } from '../types';
+import { StatusLabel } from './labels';
 import { cleanupBodyScrollLock } from './modalLock';
 
 type HomeworkDetailsModalProps = {
@@ -34,7 +31,8 @@ export const HomeworkDetailsModal = ({
   onEdit,
 }: HomeworkDetailsModalProps) => {
   const { t } = useTranslation('homework');
-  const { status, description, primaryLine, dateLine } = useHomeworkPresentation(item);
+  const view = item.kind === 'assignment' ? buildAssignmentView(item) : null;
+  const description = item.description.trim();
 
   useEffect(() => cleanupBodyScrollLock, []);
 
@@ -64,14 +62,7 @@ export const HomeworkDetailsModal = ({
             <ModalCloseIcon onClick={handleClose} />
           </div>
 
-          {status ? (
-            <Badge
-              variant="default"
-              className={cn('w-fit', cardAccessBadgeClass, homeworkStatusBadgeClass[status])}
-            >
-              {t(`status.${status}`)}
-            </Badge>
-          ) : null}
+          {view ? <StatusLabel kind="assignment" status={view.status} /> : null}
 
           {description ? (
             <p className="text-m-base text-text-secondary m-0 leading-5 break-words">
@@ -79,25 +70,22 @@ export const HomeworkDetailsModal = ({
             </p>
           ) : null}
 
-          <div className="flex flex-col gap-1">
-            <p className="text-s-base text-text-primary m-0 leading-5">{primaryLine}</p>
-            <p className="text-s-base text-text-secondary m-0 leading-5">{dateLine}</p>
-          </div>
-
-          {item.students.length > 0 ? (
+          {view && view.groups.some((group) => group.students.length > 0) ? (
             <div className="flex flex-col gap-2">
               <p className="text-s-base text-text-primary m-0 font-medium">
                 {t('details.students')}
               </p>
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {item.students.map((student) => (
-                  <li key={student.id} className="flex items-center justify-between gap-3">
-                    <span className="text-s-base text-text-primary truncate">{student.name}</span>
-                    <span className="text-text-secondary shrink-0 text-xs leading-4">
-                      {t(`studentState.${student.state}`)}
-                    </span>
-                  </li>
-                ))}
+                {view.groups.flatMap((group) =>
+                  group.students.map((student) => (
+                    <li key={student.studentId} className="flex items-center justify-between gap-3">
+                      <span className="text-s-base text-text-primary truncate">
+                        {student.studentName}
+                      </span>
+                      <StatusLabel kind="student" status={student.status} />
+                    </li>
+                  )),
+                )}
               </ul>
             </div>
           ) : null}

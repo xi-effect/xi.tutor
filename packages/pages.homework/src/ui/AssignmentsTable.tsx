@@ -1,0 +1,359 @@
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
+import {
+  getCoreRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type Column,
+  type ColumnDef,
+  type SortingState,
+} from '@tanstack/react-table';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@xipkg/button';
+import { ChevronSmallBottom, ChevronSmallRight, ChevronSmallTop, Locked } from '@xipkg/icons';
+import { cn } from '@xipkg/utils';
+import {
+  assignmentMatches,
+  buildAssignmentView,
+  collectClassrooms,
+  type AssignmentSubtitle,
+  type AssignmentView,
+} from '../model';
+import type { AssignmentStatus, HomeworkItem } from '../types';
+import type { HomeworkActions } from './actions';
+import { AssignmentStudents } from './AssignmentStudents';
+import { ClampText, Hint } from './ClampText';
+import { HomeworkFilterBar } from './HomeworkFilterBar';
+import { HomeworkActionsMenu } from './HomeworkActionsMenu';
+import { HomeworkDataTable } from './HomeworkDataTable';
+import { HomeworkFilteredEmpty, HomeworkSectionEmpty } from './HomeworkStates';
+import { homeworkMobileCardClass } from './homeworkTable';
+import { DueLabel, EmptyMark, FlagList, RatioLabel, ReviewCount, StatusLabel } from './labels';
+
+const useSubtitle = (subtitle: AssignmentSubtitle) => {
+  const { t } = useTranslation('homework');
+  if (subtitle.type === 'unassigned') return t('meta.unassigned');
+  if (subtitle.type === 'student' || subtitle.type === 'classroom') return subtitle.name;
+  return t('meta.spread', {
+    classrooms: t('meta.classrooms', { count: subtitle.classrooms }),
+    students: t('meta.students', { count: subtitle.students }),
+  });
+};
+
+const isInteractiveTarget = (target: EventTarget | null) =>
+  target instanceof Element &&
+  Boolean(target.closest('button, a, input, textarea, select, [role="button"], [role="menuitem"]'));
+
+const AssignmentTitle = ({ view }: { view: AssignmentView }) => {
+  const { t } = useTranslation('homework');
+  const subtitle = useSubtitle(view.subtitle);
+
+  return (
+    <div className="min-w-0">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <ClampText
+          text={view.item.title}
+          className="text-text-primary text-m-base leading-5 font-medium"
+        />
+        {view.hasAttempts ? (
+          <Hint label={t('lock.tooltip')}>
+            <Locked className="fill-icon-secondary size-3.5" />
+          </Hint>
+        ) : null}
+      </div>
+      <p className="text-text-secondary m-0 truncate text-xs leading-4">{subtitle}</p>
+    </div>
+  );
+};
+
+const SortableHeader = ({
+  column,
+  label,
+}: {
+  column: Column<AssignmentView, unknown>;
+  label: string;
+}) => {
+  const sorted = column.getIsSorted();
+
+  return (
+    <button
+      type="button"
+      className="inline-flex items-center gap-1 bg-transparent text-inherit"
+      onClick={column.getToggleSortingHandler()}
+    >
+      {label}
+      {sorted === 'asc' ? <ChevronSmallTop className="size-4 fill-current" /> : null}
+      {sorted === 'desc' ? <ChevronSmallBottom className="size-4 fill-current" /> : null}
+    </button>
+  );
+};
+
+const AssignmentStatusCell = ({ view }: { view: AssignmentView }) => (
+  <div className="flex min-w-0 flex-col items-start gap-0.5">
+    <StatusLabel kind="assignment" status={view.status} />
+    {view.single ? <StatusLabel kind="student" status={view.single.status} /> : null}
+    {view.single ? <FlagList flags={view.single.flags} /> : null}
+  </div>
+);
+
+const SubmittedCell = ({ view }: { view: AssignmentView }) =>
+  view.status === 'draft' ? (
+    <EmptyMark />
+  ) : (
+    <RatioLabel done={view.submittedCount} total={view.assignedCount} withBar />
+  );
+
+export const AssignmentsTable = ({
+  items,
+  archived,
+  actions,
+  onCreate,
+}: {
+  items: HomeworkItem[];
+  archived: boolean;
+  actions: HomeworkActions;
+  onCreate: () => void;
+}) => {
+  const { t } = useTranslation('homework');
+  const [now, setNow] = useState(() => Date.now());
+  const [query, setQuery] = useState('');
+  const [classroomIds, setClassroomIds] = useState<string[]>([]);
+  const [statuses, setStatuses] = useState<AssignmentStatus[]>([]);
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'due', desc: false }]);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const toggle = useCallback((id: string) => {
+    setExpanded((current) => ({ ...current, [id]: !current[id] }));
+  }, []);
+
+  const sectionItems = useMemo(
+    () => items.filter((item) => item.kind === 'assignment' && item.archived === archived),
+    [archived, items],
+  );
+  const views = useMemo(
+    () => sectionItems.map((item) => buildAssignmentView(item, now)),
+    [now, sectionItems],
+  );
+  const classrooms = useMemo(() => collectClassrooms(sectionItems), [sectionItems]);
+  const normalizedQuery = query.trim().toLocaleLowerCase('ru');
+  const filtered = useMemo(
+    () => views.filter((view) => assignmentMatches(view, normalizedQuery, classroomIds, statuses)),
+    [classroomIds, normalizedQuery, statuses, views],
+  );
+
+  const columns = useMemo<ColumnDef<AssignmentView>[]>(
+    () => [
+      {
+        id: 'expand',
+        header: () => <span className="sr-only">{t('columns.expand')}</span>,
+        cell: ({ row }) => {
+          const view = row.original;
+          if (!view.canExpand) return <span className="inline-block size-8" />;
+          const open = Boolean(expanded[view.item.id]);
+          return (
+            <Button
+              type="button"
+              variant="ghost"
+              size="s"
+              className="text-text-secondary hover:text-text-link h-8 w-8 rounded-full border-none bg-transparent p-0 shadow-none hover:border-transparent hover:bg-transparent"
+              aria-expanded={open}
+              aria-label={t(open ? 'rows.collapse' : 'rows.expand')}
+              onClick={(event) => {
+                event.stopPropagation();
+                toggle(view.item.id);
+              }}
+            >
+              <ChevronSmallRight
+                className={cn(
+                  'fill-icon-secondary size-4 transition-transform',
+                  open && 'rotate-90',
+                )}
+              />
+            </Button>
+          );
+        },
+        size: 48,
+        enableSorting: false,
+      },
+      {
+        id: 'title',
+        accessorFn: (row) => row.item.title,
+        header: ({ column }) => <SortableHeader column={column} label={t('columns.title')} />,
+        cell: ({ row }) => <AssignmentTitle view={row.original} />,
+        sortingFn: (left, right) =>
+          left.original.item.title.localeCompare(right.original.item.title, 'ru'),
+        size: 320,
+      },
+      {
+        id: 'status',
+        header: t('columns.status'),
+        cell: ({ row }) => <AssignmentStatusCell view={row.original} />,
+        size: 168,
+        enableSorting: false,
+      },
+      {
+        id: 'due',
+        accessorFn: (row) => {
+          if (!row.due.dueAt) return undefined;
+          const time = Date.parse(row.due.dueAt);
+          return Number.isNaN(time) ? undefined : time;
+        },
+        header: ({ column }) => <SortableHeader column={column} label={t('columns.due')} />,
+        cell: ({ row }) => <DueLabel due={row.original.due} />,
+        sortUndefined: 'last',
+        size: 156,
+      },
+      {
+        id: 'submitted',
+        header: t('columns.submitted'),
+        cell: ({ row }) => <SubmittedCell view={row.original} />,
+        size: 148,
+        enableSorting: false,
+      },
+      {
+        id: 'review',
+        accessorFn: (row) => row.reviewCount,
+        header: ({ column }) => <SortableHeader column={column} label={t('columns.review')} />,
+        cell: ({ row }) => <ReviewCount count={row.original.reviewCount} />,
+        sortDescFirst: true,
+        size: 124,
+      },
+      {
+        id: 'actions',
+        header: () => <span className="sr-only">{t('columns.actions')}</span>,
+        cell: ({ row }) => (
+          <div className="flex justify-end">
+            <HomeworkActionsMenu item={row.original.item} actions={actions} />
+          </div>
+        ),
+        size: 56,
+        enableSorting: false,
+      },
+    ],
+    [actions, expanded, t, toggle],
+  );
+
+  const table = useReactTable({
+    data: filtered,
+    columns,
+    state: { sorting },
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getRowId: (row) => row.item.id,
+  });
+
+  const resetFilters = () => {
+    setQuery('');
+    setClassroomIds([]);
+    setStatuses([]);
+  };
+
+  if (sectionItems.length === 0) {
+    return (
+      <HomeworkSectionEmpty
+        title={t(archived ? 'empty.archiveTitle' : 'empty.allTitle')}
+        description={t(archived ? 'empty.archiveDescription' : 'empty.allDescription')}
+        actionLabel={archived ? undefined : t('create')}
+        onAction={archived ? undefined : onCreate}
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      <HomeworkFilterBar
+        query={query}
+        onQueryChange={setQuery}
+        placeholder={t('filters.searchAssignments')}
+        classrooms={classrooms}
+        classroomIds={classroomIds}
+        onClassroomsChange={setClassroomIds}
+        statuses={statuses}
+        onStatusesChange={setStatuses}
+      />
+
+      {filtered.length === 0 ? (
+        <HomeworkFilteredEmpty onReset={resetFilters} />
+      ) : (
+        <HomeworkDataTable
+          table={table}
+          flexColumnId="title"
+          onRowClick={(row, event) => {
+            if (!row.original.canExpand || isInteractiveTarget(event.target)) return;
+            toggle(row.original.item.id);
+          }}
+          renderBelow={(row) =>
+            expanded[row.original.item.id] && row.original.canExpand ? (
+              <div className="px-3 pb-1">
+                <AssignmentStudents
+                  view={row.original}
+                  isMobile={false}
+                  onCheck={actions.unavailable}
+                />
+              </div>
+            ) : null
+          }
+          renderMobile={(row) => {
+            const view = row.original;
+            const open = Boolean(expanded[view.item.id]);
+            return (
+              <div
+                className={cn(homeworkMobileCardClass, view.canExpand && 'cursor-pointer')}
+                onClick={(event: MouseEvent<HTMLDivElement>) => {
+                  if (!view.canExpand || isInteractiveTarget(event.target)) return;
+                  toggle(view.item.id);
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <AssignmentTitle view={view} />
+                  <div className="flex shrink-0 items-center">
+                    {view.canExpand ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="s"
+                        className="text-text-secondary hover:text-text-link h-8 w-8 rounded-full border-none bg-transparent p-0 shadow-none hover:border-transparent hover:bg-transparent"
+                        aria-expanded={open}
+                        aria-label={t(open ? 'rows.collapse' : 'rows.expand')}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggle(view.item.id);
+                        }}
+                      >
+                        <ChevronSmallRight
+                          className={cn(
+                            'fill-icon-secondary size-4 transition-transform',
+                            open && 'rotate-90',
+                          )}
+                        />
+                      </Button>
+                    ) : null}
+                    <HomeworkActionsMenu item={view.item} actions={actions} />
+                  </div>
+                </div>
+                <AssignmentStatusCell view={view} />
+                <DueLabel due={view.due} />
+                <div className="text-text-secondary flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  <span className="inline-flex items-center gap-1">
+                    {t('columns.submitted')} <SubmittedCell view={view} />
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    {t('columns.review')} <ReviewCount count={view.reviewCount} />
+                  </span>
+                </div>
+                {open && view.canExpand ? (
+                  <AssignmentStudents view={view} isMobile onCheck={actions.unavailable} />
+                ) : null}
+              </div>
+            );
+          }}
+        />
+      )}
+    </div>
+  );
+};

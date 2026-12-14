@@ -7,35 +7,148 @@
     "template": "Шаблон"
   },
   "tabs": {
-    "active": "Активные",
+    "all": "Все задания",
+    "review": "На проверке",
+    "reviewCount": "На проверке · {{count}}",
     "templates": "Шаблоны",
     "archive": "Архив"
   },
   "status": {
     "draft": "Черновик",
-    "assigned": "Назначено",
-    "awaiting_review": "Ожидает проверки",
-    "overdue": "Просрочено",
-    "completed": "Завершено"
+    "scheduled": "Запланировано",
+    "open": "Открыто",
+    "closed": "Закрыто"
   },
-  "studentState": {
-    "not_submitted": "Не сдано",
-    "submitted": "На проверке",
+  "studentStatus": {
+    "not_started": "Не начато",
+    "in_progress": "Выполняется",
+    "pending_review": "На проверке",
     "reviewed": "Проверено"
   },
+  "flags": {
+    "overdue": "Просрочено",
+    "submittedLate": "Сдано с опозданием",
+    "missed": "Не сдано",
+    "timerFinished": "Завершено по таймеру",
+    "editingLocked": "Редактирование недоступно"
+  },
+  "lock": {
+    "label": "Редактирование недоступно",
+    "tooltip": "Задание нельзя редактировать, поскольку ученики уже начали его выполнять."
+  },
+  "columns": {
+    "expand": "Раскрытие",
+    "title": "Название",
+    "status": "Статус",
+    "due": "Срок сдачи",
+    "submitted": "Сдано",
+    "review": "На проверке",
+    "actions": "Действия",
+    "student": "Ученик",
+    "assignment": "Задание",
+    "classroom": "Кабинет",
+    "submittedAt": "Сдано",
+    "manual": "Требуют проверки",
+    "action": "Действие",
+    "answers": "Ответы"
+  },
   "meta": {
-    "notAssigned": "Пока не назначено",
-    "assignees_one": "Назначено {{count}} ученику",
-    "assignees_few": "Назначено {{count}} ученикам",
-    "assignees_many": "Назначено {{count}} ученикам",
-    "assignees_other": "Назначено {{count}} ученикам",
-    "questions_one": "{{count}} вопрос",
-    "questions_few": "{{count}} вопроса",
-    "questions_many": "{{count}} вопросов",
-    "questions_other": "{{count}} вопросов",
-    "due": "сдать до {{date}}",
-    "created": "Создано {{date}}",
-    "updated": "Обновлено {{date}}"
+    "unassigned": "Не назначено",
+    "spread": "{{classrooms}} · {{students}}",
+    "classrooms_one": "{{count}} кабинет",
+    "classrooms_few": "{{count}} кабинета",
+    "classrooms_many": "{{count}} кабинетов",
+    "classrooms_other": "{{count}} кабинетов",
+    "students_one": "{{count}} ученик",
+    "students_few": "{{count}} ученика",
+    "students_many": "{{count}} учеников",
+    "students_other": "{{count}} учеников",
+    "answers_one": "{{count}} элемент ответа",
+    "answers_few": "{{count}} элемента ответа",
+    "answers_many": "{{count}} элементов ответа",
+    "answers_other": "{{count}} элементов ответа",
+    "timeLimit": "{{count}} мин"
+  },
+  "counts": {
+    "ratio": "{{done}} из {{total}}"
+  },
+  "symbols": {
+    "empty": "—"
+  },
+  "due": {
+    "none": "Без срока",
+    "multiple": "несколько сроков",
+    "student": "до {{date}}"
+  },
+  "filters": {
+    "searchAssignments": "Поиск по названию",
+    "searchReview": "Поиск по ученику или заданию",
+    "searchTemplates": "Поиск по названию",
+    "classroom": "Кабинет",
+    "classroomCount": "Кабинеты · {{count}}",
+    "status": "Статус",
+    "statusCount": "Статусы · {{count}}",
+    "reset": "Сбросить",
+    "resetAll": "Сбросить фильтры",
+    "empty": "Нет подходящих вариантов"
+  },
+  "rows": {
+    "expand": "Показать учеников",
+    "collapse": "Скрыть учеников"
+  },
+  "students": {
+    "showMore": "Показать ещё {{count}}"
+  },
+  "list": {
+    "showMore": "Показать ещё {{count}}"
+  },
+  "actions": {
+    "check": "Проверить",
+    "useTemplate": "Использовать шаблон",
+    "createTemplate": "Создать шаблон"
+  },
+  "menu": {
+    "view": "Просмотреть",
+    "edit": "Редактировать",
+    "assign": "Назначить",
+    "assignMore": "Назначить ещё",
+    "duplicate": "Дублировать",
+    "saveAsTemplate": "Сохранить как шаблон",
+    "archive": "Архивировать",
+    "restore": "Восстановить из архива",
+    "delete": "Удалить",
+    "useTemplate": "Использовать шаблон"
+  },
+  "empty": {
+    "allTitle": "Пока нет домашних заданий",
+    "allDescription": "Создайте задание и назначьте его ученикам",
+    "reviewTitle": "Нет работ на проверке",
+    "reviewDescription": "Здесь появятся работы учеников, которые нужно проверить",
+    "templatesTitle": "Пока нет шаблонов",
+    "templatesDescription": "Создавайте шаблоны, чтобы использовать задания повторно",
+    "archiveTitle": "Архив пуст",
+    "archiveDescription": "Здесь будут храниться архивированные задания",
+    "searchTitle": "Ничего не найдено",
+    "searchDescription": "Попробуйте изменить запрос или сбросить фильтры"
+  },
+  "states": {
+    "loading": "Загрузка домашних заданий",
+    "errorTitle": "Не удалось загрузить задания",
+    "errorDescription": "Проверьте соединение и попробуйте ещё раз",
+    "retry": "Повторить"
+  },
+  "delete": {
+    "assignmentTitle": "Удалить задание?",
+    "assignmentDescription": "Задание, назначения и результаты учеников будут удалены без возможности восстановления.",
+    "templateTitle": "Удалить шаблон?",
+    "templateDescription": "Шаблон будет удалён без возможности восстановления.",
+    "confirm": "Удалить",
+    "cancel": "Отмена"
+  },
+  "sort": {
+    "title": "Сортировать по названию",
+    "due": "Сортировать по сроку сдачи",
+    "review": "Сортировать по количеству работ на проверке"
   },
   "date": {
     "justNow": "только что",
@@ -52,23 +165,6 @@
     "daysAgo_few": "{{count}} дня назад",
     "daysAgo_many": "{{count}} дней назад",
     "daysAgo_other": "{{count}} дней назад"
-  },
-  "menu": {
-    "open": "Открыть",
-    "edit": "Редактировать",
-    "duplicate": "Дублировать",
-    "createFromTemplate": "Создать по шаблону",
-    "archive": "Переместить в архив",
-    "restore": "Восстановить из архива"
-  },
-  "empty": {
-    "activeTitle": "Домашних заданий пока нет",
-    "activeDescription": "Создайте задание — оно появится в этом списке.",
-    "templatesTitle": "У вас пока нет шаблонов",
-    "templatesDescription": "Сохранённые шаблоны появятся в этом списке.",
-    "archiveTitle": "Архив пуст",
-    "archiveDescription": "Задания, которые вы отправите в архив, появятся здесь.",
-    "helpLink": "Подробнее в базе знаний"
   },
   "details": {
     "students": "Ученики",
@@ -93,9 +189,10 @@
     "saved": "Изменения сохранены",
     "duplicated": "Создана копия",
     "archived": "Задание перемещено в архив",
-    "templateArchived": "Шаблон перемещён в архив",
-    "restored": "Задание снова в списке активных",
-    "templateRestored": "Шаблон восстановлен",
-    "createdFromTemplate": "Задание создано по шаблону"
+    "restored": "Задание снова в списке",
+    "deleted": "Задание удалено",
+    "templateDeleted": "Шаблон удалён",
+    "savedAsTemplate": "Шаблон сохранён",
+    "notAvailable": "Этот сценарий пока недоступен"
   }
 }
