@@ -1,12 +1,14 @@
 {
+  "readError": "Could not read the file",
   "back": "Back to list",
   "save": "Save",
   "openPreview": "Preview",
   "backToEdit": "Back to editing",
   "status": {
-    "saved": "Saved",
+    "saved": "All changes saved",
     "saving": "Saving…",
-    "dirty": "Unsaved changes"
+    "dirty": "Unsaved changes",
+    "error": "Could not save"
   },
   "title": "Title",
   "titlePlaceholder": "Assignment title",
@@ -18,15 +20,10 @@
     "preview": "Preview",
     "settings": "Settings"
   },
-  "hideSettings": "Hide settings",
   "minutes": "Estimated time, min",
   "allowRetake": "Allow another attempt",
-  "showCorrectAnswers": "Show correct answers after completion",
-  "questions": "Questions",
-  "emptyQuestions": "No answer blocks yet",
-  "addQuestion": "Add question",
-  "emptyPrompt": "Question without a prompt",
-  "promptPlaceholder": "Assignment description",
+  "showCorrectAnswers": "Show correct answers",
+  "promptPlaceholder": "Write your assignment or add an element",
   "required": "Required answer",
   "questionType": "Answer type",
   "duplicate": "Duplicate",
@@ -50,10 +47,9 @@
     "single_choice": "Single choice",
     "multiple_choice": "Multiple choice",
     "dropdown": "Dropdown",
-    "number": "Number",
     "file": "File upload"
   },
-  "addBlock": "Add a block",
+  "addBlock": "Insert",
   "blocks": {
     "hint": "Choose a block type — it appears below the current one",
     "text": "Text",
@@ -85,7 +81,7 @@
     "imageTooLarge": "Image is larger than 300 KB"
   },
   "preview": {
-    "banner": "This is the student view. Answers stay on this screen.",
+    "banner": "Assignment preview",
     "shortPlaceholder": "Answer",
     "longPlaceholder": "Long answer",
     "numberPlaceholder": "Number",
@@ -93,5 +89,36 @@
     "file": "Attach a file",
     "fileChosen": "File: {{name}}",
     "minutes": "About {{count}} min"
-  }
+  },
+  "assign": "Assign",
+  "copy": "Create copy",
+  "retry": "Retry",
+  "reset": "Reset answers",
+  "locked": "Editing is unavailable because students have started the assignment.",
+  "conflict": "Your latest changes will be included in the copy.",
+  "leave": "Leave this page and discard unsaved changes?",
+  "answerHint": "Correct answer for automatic checking (optional)",
+  "alternative": "Another accepted answer",
+  "optionLimit": "You can add up to 50 options per field",
+  "answerLimit": "An assignment can contain up to 200 answers. Remove some fields and try again",
+  "timer": "Time limit",
+  "timerHint": "Time starts when the student begins the assignment",
+  "retakeHint": "Students can try again after finishing their previous attempt",
+  "hours": "h",
+  "mins": "min",
+  "review": "After tutor review",
+  "completion": "After completion",
+  "never": "Never",
+  "responses": "Student answers",
+  "content": "Content",
+  "material": "Attach material",
+  "code": "Code",
+  "quote": "Quote",
+  "table": "Table",
+  "addRowAfter": "+ Row",
+  "addColumnAfter": "+ Column",
+  "deleteRow": "Delete row",
+  "deleteColumn": "Delete column",
+  "deleteTable": "Delete table",
+  "cancel": "Cancel"
 }

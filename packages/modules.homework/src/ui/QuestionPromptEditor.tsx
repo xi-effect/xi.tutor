@@ -1,12 +1,7 @@
-import Image from '@tiptap/extension-image';
-import { Mathematics } from '@tiptap/extension-mathematics';
-import { TextAlign } from '@tiptap/extension-text-align';
-import { Placeholder } from '@tiptap/extensions';
 import type { EditorState } from '@tiptap/pm/state';
 import { TextSelection } from '@tiptap/pm/state';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
-import StarterKit from '@tiptap/starter-kit';
 import { Button } from '@xipkg/button';
 import {
   DropdownMenu,
@@ -37,18 +32,25 @@ import {
   Underline as UnderlineIcon,
 } from '@xipkg/icons';
 import { cn } from '@xipkg/utils';
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { insertPromptBlock, topLevelBlock, type PromptBlockKind } from './promptBlocks';
+import { File, Code } from '@xipkg/icons';
+import {
+  addRowAfter,
+  addColumnAfter,
+  deleteRow,
+  deleteColumn,
+  deleteTable,
+  isInTable,
+} from '@tiptap/pm/tables';
+import type { Editor } from '@tiptap/core';
+import { answerNode, answers } from '../document';
+import { emptyTable } from '../tables';
+import { QUESTION_TYPES, MAX_ANSWERS } from '../types';
+import { QUESTION_TYPE_ICONS } from './questionTypeIcons';
+import { createQuestion } from '../model';
+import { insertBlock, blockContent, type PromptBlockKind } from './promptBlocks';
 import './promptEditor.css';
 
 const IMAGE_LIMIT = 300 * 1024;
@@ -74,19 +76,6 @@ const menuItemClass =
 
 const menuContentClass =
   'border-border-default bg-background-surface text-text-primary flex w-auto flex-col gap-1 rounded-lg border p-2';
-
-type QuestionPromptEditorProps = {
-  value: string;
-  onChange: (html: string) => void;
-  onReady?: () => void;
-  placeholder?: string;
-};
-
-export type QuestionPromptEditorHandle = {
-  insertBlock: (kind: PromptBlockKind) => boolean;
-  pickImage: () => boolean;
-  insertFormula: () => boolean;
-};
 
 const keepFocus = (event: MouseEvent) => {
   event.preventDefault();
@@ -137,78 +126,23 @@ const FormatButton = ({
   </Button>
 );
 
-export const QuestionPromptEditor = forwardRef<
-  QuestionPromptEditorHandle,
-  QuestionPromptEditorProps
->(function QuestionPromptEditor({ value, onChange, onReady, placeholder }, ref) {
+export function QuestionPromptEditor({ editor, editable }: { editor: Editor; editable: boolean }) {
   const { t } = useTranslation('homeworkEditor');
   const imageRef = useRef<HTMLInputElement>(null);
-  const onChangeRef = useRef(onChange);
-  const [, setRevision] = useState(0);
-  onChangeRef.current = onChange;
-
-  const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
-        codeBlock: false,
-        blockquote: false,
-        horizontalRule: false,
-        link: {
-          openOnClick: false,
-          autolink: true,
-          HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
-        },
-      }),
-      TextAlign.configure({ types: ['heading', 'paragraph'] }),
-      Image.configure({ allowBase64: true }),
-      Placeholder.configure({ placeholder: placeholder ?? t('promptPlaceholder') }),
-      Mathematics.configure({ katexOptions: { throwOnError: false } }),
-    ],
-    content: value,
-    editorProps: {
-      attributes: {
-        class: 'homework-rich',
-      },
-    },
-    onUpdate: ({ editor: current }) => onChangeRef.current(current.getHTML()),
-    onTransaction: () => setRevision((revision) => revision + 1),
+  const materialRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [formula, setFormula] = useState<string | null>(null);
+  const inTable = useEditorState({ editor, selector: ({ editor: e }) => isInTable(e.state) });
+  const limitReached = open && answers(editor.state.doc).length >= MAX_ANSWERS;
+  useEditorState({
+    editor,
+    selector: ({ editor: e }) =>
+      e.state.selection.empty
+        ? null
+        : ['bold', 'italic', 'underline', 'strike', 'link', ...ALIGNS.map((a) => a.value)].map(
+            (key, i) => (i < 5 ? e.isActive(key) : e.isActive({ textAlign: key })),
+          ),
   });
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      insertBlock: (kind) => {
-        if (!editor) return false;
-        insertPromptBlock(editor, kind, topLevelBlock(editor));
-        return true;
-      },
-      pickImage: () => {
-        if (!imageRef.current) return false;
-        imageRef.current.click();
-        return true;
-      },
-      insertFormula: () => {
-        if (!editor) return false;
-        window.setTimeout(() => {
-          const latex = window.prompt(t('toolbar.formula'), '');
-          if (!latex?.trim()) return;
-          editor.chain().focus().insertInlineMath({ latex: latex.trim() }).run();
-        }, 0);
-        return true;
-      },
-    }),
-    [editor, t],
-  );
-
-  useEffect(() => {
-    if (editor) onReady?.();
-  }, [editor, onReady]);
-
-  if (!editor) {
-    return <div className="min-h-16" />;
-  }
-
   const currentAlign = () => {
     const heading = editor.getAttributes('heading').textAlign;
     const paragraph = editor.getAttributes('paragraph').textAlign;
@@ -239,16 +173,28 @@ export const QuestionPromptEditor = forwardRef<
       .run();
   };
 
-  const onImage = (file: File | undefined) => {
+  const onImage = (file: globalThis.File | undefined, material = false) => {
     if (!file) return;
-    if (file.size > IMAGE_LIMIT) {
+    if (!material && file.size > IMAGE_LIMIT) {
       toast(t('toolbar.imageTooLarge'));
       return;
     }
     const reader = new FileReader();
+    reader.onerror = () => toast.error(t('readError'));
     reader.onload = () => {
-      if (typeof reader.result !== 'string') return;
-      editor.chain().focus().setImage({ src: reader.result }).run();
+      if (editor.isDestroyed || typeof reader.result !== 'string') return;
+      insertBlock(
+        editor,
+        material
+          ? {
+              type: 'homeworkMaterial',
+              attrs: {
+                filename: file.name,
+                data: 'data:application/octet-stream;base64,' + reader.result.split(',')[1],
+              },
+            }
+          : { type: 'image', attrs: { src: reader.result } },
+      );
     };
     reader.readAsDataURL(file);
   };
@@ -258,139 +204,234 @@ export const QuestionPromptEditor = forwardRef<
 
   return (
     <div>
-      <BubbleMenu
-        editor={editor}
-        className="border-border-default bg-background-surface flex gap-1 rounded-lg border p-2 shadow-lg"
-        shouldShow={({ state }) => canShowBubble(state)}
-        options={{ placement: 'top' }}
-      >
-        <FormatButton
-          label={t('toolbar.bold')}
-          active={editor.isActive('bold')}
-          onClick={() => editor.chain().focus().toggleBold().run()}
-        >
-          <Bold />
-        </FormatButton>
-        <FormatButton
-          label={t('toolbar.italic')}
-          active={editor.isActive('italic')}
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-        >
-          <Italic />
-        </FormatButton>
-        <FormatButton
-          label={t('toolbar.underline')}
-          active={editor.isActive('underline')}
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-        >
-          <UnderlineIcon />
-        </FormatButton>
-        <FormatButton
-          label={t('toolbar.strike')}
-          active={editor.isActive('strike')}
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-        >
-          <Stroke />
-        </FormatButton>
-        <FormatButton
-          label={t('toolbar.link')}
-          active={editor.isActive('link')}
-          onClick={toggleLink}
-        >
-          <LinkIcon />
-        </FormatButton>
-        <span className="bg-border-default mx-0.5 w-px self-stretch" />
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="none"
-              aria-label={t('align.menu')}
-              className="[&_svg]:fill-icon-primary h-6 w-6 rounded-[2px] p-1 [&_svg]:size-4"
-              onMouseDown={keepFocus}
-            >
-              <AlignIcon />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            className={menuContentClass}
-            onCloseAutoFocus={(event) => event.preventDefault()}
-          >
-            {ALIGNS.map(({ value, labelKey, Icon }) => (
-              <DropdownMenuItem
-                key={value}
-                className={menuItemClass}
-                onSelect={() => editor.chain().focus().setTextAlign(value).run()}
+      {editable && (
+        <>
+          <div className="bg-background-page sticky top-0 z-10 flex flex-wrap items-center gap-2 py-2">
+            <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+              <DropdownMenuTrigger asChild>
+                <button className="text-text-secondary hover:bg-background-subtle flex items-center gap-1 rounded-lg px-2 py-1 text-sm">
+                  <Add className="fill-icon-secondary size-5" />
+                  {t('addBlock')}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className={cn(
+                  menuContentClass,
+                  'max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto',
+                )}
+                onCloseAutoFocus={(e) => e.preventDefault()}
               >
-                <Icon size="sm" className="size-5" />
-                <span>{t(labelKey)}</span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </BubbleMenu>
+                <DropdownMenuLabel>{t('responses')}</DropdownMenuLabel>
+                {QUESTION_TYPES.map((type) => {
+                  const Icon = QUESTION_TYPE_ICONS[type];
+                  return (
+                    <DropdownMenuItem
+                      key={type}
+                      className={menuItemClass}
+                      disabled={limitReached}
+                      onSelect={() => insertBlock(editor, answerNode(createQuestion(type)))}
+                    >
+                      <Icon className="size-5" />
+                      {t('types.' + type)}
+                    </DropdownMenuItem>
+                  );
+                })}
+                {limitReached && <small className="max-w-56">{t('answerLimit')}</small>}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t('content')}</DropdownMenuLabel>
+                {BLOCKS.map(({ kind, labelKey, Icon }) => (
+                  <DropdownMenuItem
+                    key={kind}
+                    className={menuItemClass}
+                    onSelect={() => insertBlock(editor, blockContent(kind))}
+                  >
+                    <Icon className="size-5" />
+                    {t(labelKey)}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuItem
+                  className={menuItemClass}
+                  onSelect={() => imageRef.current?.click()}
+                >
+                  <ImageIcon className="size-5" />
+                  {t('toolbar.image')}
+                </DropdownMenuItem>
+                <DropdownMenuItem className={menuItemClass} onSelect={() => setFormula('')}>
+                  <Formula className="size-5" />
+                  {t('toolbar.formula')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className={menuItemClass}
+                  onSelect={() => materialRef.current?.click()}
+                >
+                  <File className="size-5" />
+                  {t('material')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className={menuItemClass}
+                  onSelect={() => insertBlock(editor, emptyTable)}
+                >
+                  <span className="w-5 text-center">▦</span>
+                  {t('table')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className={menuItemClass}
+                  onSelect={() => insertBlock(editor, blockContent('codeBlock'))}
+                >
+                  <Code className="size-5" />
+                  {t('code')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className={menuItemClass}
+                  onSelect={() => insertBlock(editor, blockContent('blockquote'))}
+                >
+                  <span className="w-5 text-center">❝</span>
+                  {t('quote')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {inTable &&
+              Object.entries({
+                addRowAfter,
+                addColumnAfter,
+                deleteRow,
+                deleteColumn,
+                deleteTable,
+              }).map(([key, cmd]) => (
+                <button
+                  key={key}
+                  className="text-text-link text-xs"
+                  onClick={() => {
+                    cmd(editor.state, editor.view.dispatch);
+                    editor.view.focus();
+                  }}
+                >
+                  {t(key)}
+                </button>
+              ))}
+            {formula !== null && (
+              <form
+                className="flex min-w-0 basis-full items-center gap-2 text-sm sm:flex-1"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (formula.trim())
+                    editor.chain().focus().insertInlineMath({ latex: formula.trim() }).run();
+                  setFormula(null);
+                }}
+              >
+                <input
+                  autoFocus
+                  className="hw-field min-w-0 flex-1"
+                  aria-label={t('toolbar.formula')}
+                  placeholder={t('toolbar.formulaPlaceholder')}
+                  value={formula}
+                  onChange={(event) => setFormula(event.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setFormula(null);
+                  }}
+                />
+                <button className="text-text-link">{t('toolbar.apply')}</button>
+                <button type="button" aria-label={t('cancel')} onClick={() => setFormula(null)}>
+                  ×
+                </button>
+              </form>
+            )}
+          </div>
+          <BubbleMenu
+            editor={editor}
+            className="border-border-default bg-background-surface flex gap-1 rounded-lg border p-2 shadow-sm"
+            shouldShow={({ state }) => canShowBubble(state)}
+            options={{ placement: 'top' }}
+          >
+            <FormatButton
+              label={t('toolbar.bold')}
+              active={editor.isActive('bold')}
+              onClick={() => editor.chain().focus().toggleBold().run()}
+            >
+              <Bold />
+            </FormatButton>
+            <FormatButton
+              label={t('toolbar.italic')}
+              active={editor.isActive('italic')}
+              onClick={() => editor.chain().focus().toggleItalic().run()}
+            >
+              <Italic />
+            </FormatButton>
+            <FormatButton
+              label={t('toolbar.underline')}
+              active={editor.isActive('underline')}
+              onClick={() => editor.chain().focus().toggleUnderline().run()}
+            >
+              <UnderlineIcon />
+            </FormatButton>
+            <FormatButton
+              label={t('toolbar.strike')}
+              active={editor.isActive('strike')}
+              onClick={() => editor.chain().focus().toggleStrike().run()}
+            >
+              <Stroke />
+            </FormatButton>
+            <FormatButton
+              label={t('toolbar.link')}
+              active={editor.isActive('link')}
+              onClick={toggleLink}
+            >
+              <LinkIcon />
+            </FormatButton>
+            <span className="bg-border-default mx-0.5 w-px self-stretch" />
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="none"
+                  aria-label={t('align.menu')}
+                  className="[&_svg]:fill-icon-primary h-6 w-6 rounded-[2px] p-1 [&_svg]:size-4"
+                  onMouseDown={keepFocus}
+                >
+                  <AlignIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                className={menuContentClass}
+                onCloseAutoFocus={(event) => event.preventDefault()}
+              >
+                {ALIGNS.map(({ value, labelKey, Icon }) => (
+                  <DropdownMenuItem
+                    key={value}
+                    className={menuItemClass}
+                    onSelect={() => editor.chain().focus().setTextAlign(value).run()}
+                  >
+                    <Icon size="sm" className="size-5" />
+                    <span>{t(labelKey)}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </BubbleMenu>
 
+          <input
+            type="file"
+            hidden
+            ref={materialRef}
+            onChange={(event) => {
+              onImage(event.target.files?.[0], true);
+              event.target.value = '';
+            }}
+          />
+          <input
+            ref={imageRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => {
+              onImage(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
+        </>
+      )}
       <EditorContent editor={editor} className="homework-prompt" />
-      <input
-        ref={imageRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(event) => {
-          onImage(event.target.files?.[0]);
-          event.target.value = '';
-        }}
-      />
     </div>
   );
-});
-
-const handleButtonClass =
-  'text-icon-secondary hover:bg-background-subtle hover:text-icon-primary data-[state=open]:bg-background-subtle data-[state=open]:text-icon-primary flex size-7 shrink-0 items-center justify-center rounded bg-transparent p-0';
-
-export const PromptBlockMenu = ({
-  open,
-  onOpenChange,
-  onAction,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onAction: (action: PromptBlockKind | 'image' | 'formula') => void;
-}) => {
-  const { t } = useTranslation('homeworkEditor');
-
-  return (
-    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={t('addBlock')} className={handleButtonClass}>
-          <Add className="size-5" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side="right"
-        align="start"
-        className={menuContentClass}
-        onCloseAutoFocus={(event) => event.preventDefault()}
-      >
-        <DropdownMenuLabel className="text-text-muted max-w-56 px-1 py-0.5 text-xs leading-snug font-normal">
-          {t('blocks.hint')}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {BLOCKS.map(({ kind, labelKey, Icon }) => (
-          <DropdownMenuItem key={kind} className={menuItemClass} onSelect={() => onAction(kind)}>
-            <Icon size="sm" className="size-6" />
-            <span>{t(labelKey)}</span>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuItem className={menuItemClass} onSelect={() => onAction('image')}>
-          <ImageIcon size="sm" className="size-6" />
-          <span>{t('toolbar.image')}</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem className={menuItemClass} onSelect={() => onAction('formula')}>
-          <Formula size="sm" className="size-6" />
-          <span>{t('toolbar.formula')}</span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
+}

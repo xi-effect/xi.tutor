@@ -117,7 +117,10 @@ export function moveBlock(
     const mappedCurrentPos = tr.mapping.map(currentNodePos);
 
     // Устанавливаем selection
-    if ((MEDIA_NODE_TYPES as readonly string[]).includes(currentNode.type.name)) {
+    if (
+      (MEDIA_NODE_TYPES as readonly string[]).includes(currentNode.type.name) ||
+      (currentNode.isAtom && NodeSelection.isSelectable(currentNode))
+    ) {
       const newCurrentPos =
         direction === 'up'
           ? currentNodePos - sibling.targetNode.nodeSize

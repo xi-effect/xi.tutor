@@ -1,7 +1,6 @@
 import {
   ActivityMultipleChoice,
   ChevronBottom,
-  Fraction,
   LongAnswer,
   OptionSelectionTest,
   SimpleAnswertTest,
@@ -17,6 +16,5 @@ export const QUESTION_TYPE_ICONS: Record<HomeworkQuestionType, ComponentType<Ico
   single_choice: OptionSelectionTest,
   multiple_choice: ActivityMultipleChoice,
   dropdown: ChevronBottom,
-  number: Fraction,
   file: Upload,
 };

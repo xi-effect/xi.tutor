@@ -104,7 +104,7 @@ const isHomeworkItem = (value: unknown): value is HomeworkItem => {
   );
 };
 
-export const readHomeworkLibrary = (): HomeworkItem[] => {
+export const readHomeworkLibrary = (strict = false): HomeworkItem[] => {
   if (typeof window === 'undefined') return createMockHomework();
 
   let raw: string | null;
@@ -118,28 +118,30 @@ export const readHomeworkLibrary = (): HomeworkItem[] => {
 
   try {
     const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object') return createMockHomework();
+    if (!parsed || typeof parsed !== 'object') throw new Error('Invalid homework storage');
 
     const library = parsed as { version?: unknown; items?: unknown };
-    if (library.version !== 2 || !Array.isArray(library.items)) return createMockHomework();
-    if (!library.items.every(isHomeworkItem)) return createMockHomework();
+    if (library.version !== 2 || !Array.isArray(library.items))
+      throw new Error('Invalid homework storage');
+    if (!library.items.every(isHomeworkItem)) throw new Error('Invalid homework item');
 
     return library.items.map((item) => ({
       ...item,
       content: normalizeHomeworkContent(item.content),
     }));
   } catch (error) {
-    if (error instanceof HomeworkLibraryReadError) throw error;
+    if (strict || error instanceof HomeworkLibraryReadError) throw error;
     return createMockHomework();
   }
 };
 
-export const writeHomeworkLibrary = (items: HomeworkItem[]) => {
+export const writeHomeworkLibrary = (items: HomeworkItem[], strict = false) => {
   if (typeof window === 'undefined') return;
 
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, items }));
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     // Библиотека остаётся в памяти вкладки, если хранилище недоступно.
   }
 };

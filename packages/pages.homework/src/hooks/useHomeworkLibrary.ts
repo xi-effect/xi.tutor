@@ -26,10 +26,10 @@ export const useHomeworkLibrary = () => {
   const itemsRef = useRef(snapshot.items);
   itemsRef.current = snapshot.items;
 
-  const commit = (updater: (current: HomeworkItem[]) => HomeworkItem[]) => {
-    const next = updater(itemsRef.current);
+  const commit = (updater: (current: HomeworkItem[]) => HomeworkItem[], strict = false) => {
+    const next = updater(strict ? readHomeworkLibrary(true) : itemsRef.current);
+    writeHomeworkLibrary(next, strict);
     itemsRef.current = next;
-    writeHomeworkLibrary(next);
     setSnapshot({ items: next, isError: false });
     return next;
   };
@@ -41,21 +41,18 @@ export const useHomeworkLibrary = () => {
   };
 
   const saveDraft = (id: string, draft: HomeworkDraft) => {
-    commit((current) =>
-      current.map((item) => {
-        if (item.id !== id) return item;
-        return {
-          ...item,
-          title: draft.title,
-          description: draft.description,
-          content: draft.content,
-          updatedAt: nowIso(),
-        };
-      }),
-    );
+    commit((current) => {
+      const source = current.find((item) => item.id === id);
+      if (!source) throw new Error('Homework no longer exists');
+      if (source.attempts.length)
+        throw Object.assign(new Error('Submission exists'), { status: 409 });
+      return current.map((item) =>
+        item === source ? { ...item, ...draft, updatedAt: nowIso() } : item,
+      );
+    }, true);
   };
 
-  const createAssignment = (title: string, description: string) => {
+  const createAssignment = (title: string, description: string, copy?: HomeworkDraft) => {
     const timestamp = nowIso();
     const next: HomeworkItem = {
       id: crypto.randomUUID(),
@@ -67,11 +64,11 @@ export const useHomeworkLibrary = () => {
       classrooms: [],
       targets: [],
       attempts: [],
-      content: emptyHomeworkContent(),
+      content: copy ? cloneHomeworkContent(copy.content) : emptyHomeworkContent(),
       createdAt: timestamp,
       updatedAt: timestamp,
     };
-    commit((current) => [next, ...current]);
+    commit((current) => [next, ...current], Boolean(copy));
     return next.id;
   };
 
@@ -170,6 +167,8 @@ export const useHomeworkLibrary = () => {
     updateItem,
     saveDraft,
     createAssignment,
+    copyDraft: (draft: HomeworkDraft) =>
+      createAssignment(withCopySuffix(draft.title), draft.description, draft),
     duplicateItem,
     archiveItem,
     restoreItem,

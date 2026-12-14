@@ -1,153 +1,102 @@
-import { useSortable } from '@dnd-kit/sortable';
+import { DndContext, closestCenter } from '@dnd-kit/core';
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import {
+  SortableContext,
+  useSortable,
+  arrayMove,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Button } from '@xipkg/button';
-import { Check, ChevronSmallBottom, ChevronSmallTop, Move, Trash } from '@xipkg/icons';
-import { Input } from '@xipkg/input';
-import { cn } from '@xipkg/utils';
+import { Check, Move, Trash } from '@xipkg/icons';
 import { useTranslation } from 'react-i18next';
-import { optionDragId } from '../dragIds';
-import type { HomeworkOption } from '../types';
+import { createOption, toggleOptionCorrect } from '../model';
+import { MAX_OPTIONS, type HomeworkQuestion } from '../types';
 
-type OptionListProps = {
-  questionId: string;
-  options: HomeworkOption[];
-  onChange: (optionId: string, text: string) => void;
-  onToggleCorrect: (optionId: string) => void;
-  onRemove: (optionId: string) => void;
-  onMove: (optionId: string, direction: -1 | 1) => void;
-  onAdd: () => void;
-};
+type Props = { question: HomeworkQuestion; onChange: (q: HomeworkQuestion) => void };
 
-const OptionRow = ({
-  questionId,
-  option,
-  index,
-  total,
-  onChange,
-  onToggleCorrect,
-  onRemove,
-  onMove,
-}: {
-  questionId: string;
-  option: HomeworkOption;
-  index: number;
-  total: number;
-  onChange: (text: string) => void;
-  onToggleCorrect: () => void;
-  onRemove: () => void;
-  onMove: (direction: -1 | 1) => void;
-}) => {
+function OptionRow({ question, onChange, index }: Props & { index: number }) {
   const { t } = useTranslation('homeworkEditor');
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: optionDragId(questionId, option.id),
+  const { options } = question;
+  const option = options[index];
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
+    id: option.id,
   });
-
+  const label = t('optionPlaceholder') + ' ' + (index + 1);
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn('flex items-center gap-1.5', isDragging && 'z-10 opacity-80')}
+      className="group/row flex items-center gap-1"
     >
       <button
-        type="button"
-        className="text-icon-secondary flex size-8 shrink-0 cursor-grab touch-none items-center justify-center bg-transparent"
-        aria-label={t('drag')}
+        className="hw-icon cursor-grab touch-none"
         {...attributes}
         {...listeners}
+        aria-label={t('drag')}
       >
         <Move className="size-4" />
       </button>
-      <Input
+      <textarea
+        rows={1}
+        className="hw-field [field-sizing:content] min-w-0 flex-1 resize-y"
+        aria-label={label}
+        placeholder={label}
         value={option.text}
-        variant="s"
-        placeholder={`${t('optionPlaceholder')} ${index + 1}`}
-        aria-label={`${t('optionPlaceholder')} ${index + 1}`}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(e) =>
+          onChange({
+            ...question,
+            options: options.map((o) => (o === option ? { ...o, text: e.target.value } : o)),
+          })
+        }
       />
-      <Button
-        type="button"
-        variant="none"
-        size="icon"
+      <button
+        className="hw-icon"
         aria-label={t('markCorrect')}
-        aria-pressed={option.isCorrect}
         title={t('markCorrect')}
-        className={cn('size-8 shrink-0', option.isCorrect && 'text-status-success-text')}
-        onClick={onToggleCorrect}
+        aria-pressed={option.isCorrect}
+        onClick={() => onChange(toggleOptionCorrect(question, option.id))}
       >
         <Check className="size-4" />
-      </Button>
-      <Button
-        type="button"
-        variant="none"
-        size="icon"
-        aria-label={t('moveUp')}
-        className="size-8 shrink-0"
-        disabled={index === 0}
-        onClick={() => onMove(-1)}
-      >
-        <ChevronSmallTop className="size-4" />
-      </Button>
-      <Button
-        type="button"
-        variant="none"
-        size="icon"
-        aria-label={t('moveDown')}
-        className="size-8 shrink-0"
-        disabled={index === total - 1}
-        onClick={() => onMove(1)}
-      >
-        <ChevronSmallBottom className="size-4" />
-      </Button>
-      <Button
-        type="button"
-        variant="none"
-        size="icon"
+      </button>
+      <button
+        className="hw-icon sm:opacity-0 sm:group-focus-within/row:opacity-100 sm:group-hover/row:opacity-100"
+        disabled={options.length <= 1}
         aria-label={t('delete')}
-        className="size-8 shrink-0"
-        disabled={total <= 1}
-        onClick={onRemove}
+        onClick={() => onChange({ ...question, options: options.filter((o) => o !== option) })}
       >
         <Trash className="size-4" />
-      </Button>
+      </button>
     </div>
   );
-};
-
-export const OptionList = ({
-  questionId,
-  options,
-  onChange,
-  onToggleCorrect,
-  onRemove,
-  onMove,
-  onAdd,
-}: OptionListProps) => {
+}
+export function OptionList({ question, onChange }: Props) {
   const { t } = useTranslation('homeworkEditor');
-
+  const { options } = question;
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-text-secondary text-xs">{t('options')}</p>
-      {options.map((option, index) => (
-        <OptionRow
-          key={option.id}
-          questionId={questionId}
-          option={option}
-          index={index}
-          total={options.length}
-          onChange={(text) => onChange(option.id, text)}
-          onToggleCorrect={() => onToggleCorrect(option.id)}
-          onRemove={() => onRemove(option.id)}
-          onMove={(direction) => onMove(option.id, direction)}
-        />
-      ))}
-      <Button
-        type="button"
-        variant="none"
-        className="text-text-link h-9 w-fit px-2 text-sm"
-        onClick={onAdd}
-      >
-        {t('addOption')}
-      </Button>
-    </div>
+    <DndContext
+      collisionDetection={closestCenter}
+      modifiers={[restrictToVerticalAxis]}
+      onDragEnd={({ active, over }) => {
+        if (!over || active.id === over.id) return;
+        const index = (id: string | number) => options.findIndex((o) => o.id === id);
+        onChange({ ...question, options: arrayMove(options, index(active.id), index(over.id)) });
+      }}
+    >
+      <SortableContext items={options} strategy={verticalListSortingStrategy}>
+        {options.map((option, index) => (
+          <OptionRow key={option.id} {...{ question, onChange, index }} />
+        ))}
+      </SortableContext>
+      {options.length >= MAX_OPTIONS ? (
+        <small>{t('optionLimit')}</small>
+      ) : (
+        <button
+          className="text-text-link ml-9 w-fit py-1"
+          onClick={() => onChange({ ...question, options: [...options, createOption()] })}
+        >
+          + {t('addOption')}
+        </button>
+      )}
+    </DndContext>
   );
-};
+}

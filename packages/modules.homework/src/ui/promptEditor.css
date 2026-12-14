@@ -113,3 +113,78 @@
   content: attr(data-placeholder);
   pointer-events: none;
 }
+
+.homework-rich .hw-answer {
+  margin: 0.875rem 0;
+  padding: 0.375rem 0.625rem 0.625rem;
+  background: var(--xi-background-subtle);
+  border-radius: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.35rem;
+  white-space: normal;
+}
+.hw-answer:is(:focus-within, [data-active='true']) {
+  outline: 1px solid var(--xi-text-link);
+}
+.hw-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: 0.5rem;
+  color: var(--xi-text-secondary);
+}
+.hw-icon svg {
+  fill: currentColor;
+}
+.hw-icon:hover {
+  background: var(--xi-background-surface);
+}
+.hw-icon[aria-pressed='true'] {
+  background: var(--xi-status-success-background);
+  color: var(--xi-status-success-text);
+}
+.hw-field {
+  background: var(--xi-background-surface);
+  border-radius: 0.5rem;
+  border: 1px solid var(--xi-border-default);
+  padding: 0.375rem 0.625rem;
+}
+.hw-field:focus {
+  outline: 1px solid var(--xi-text-link);
+}
+.homework-rich table {
+  table-layout: fixed;
+  width: 100%;
+  margin: 1rem 0;
+}
+.homework-rich :is(td, th) {
+  border: 1px solid var(--xi-border-default);
+  padding: 0.25rem 0.5rem;
+}
+.homework-rich .selectedCell {
+  background: var(--xi-status-info-background);
+}
+.homework-rich :is(.katex, pre) {
+  display: inline-block;
+  max-width: 100%;
+  overflow: auto;
+  vertical-align: middle;
+}
+.homework-rich blockquote {
+  border-left: 3px solid var(--xi-border-default);
+  padding-left: 1rem;
+}
+.homework-rich [data-node-view-wrapper] {
+  white-space: normal !important;
+}
+.homework-rich select {
+  max-width: 100%;
+}
+.homework-prompt .ProseMirror[contenteditable='true'] {
+  min-height: 45vh;
+}

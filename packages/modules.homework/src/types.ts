@@ -1,10 +1,12 @@
+import type { JSONContent } from '@tiptap/core';
+export const MAX_ANSWERS = 200;
+export const MAX_OPTIONS = 50;
 export const QUESTION_TYPES = [
   'short_text',
   'long_text',
   'single_choice',
   'multiple_choice',
   'dropdown',
-  'number',
   'file',
 ] as const;
 
@@ -23,12 +25,15 @@ export type HomeworkQuestion = {
   required: boolean;
   options: HomeworkOption[];
   correctAnswer: string;
+  alternatives?: string[];
 };
 
 export type HomeworkContent = {
   estimatedMinutes: number | null;
   allowRetake: boolean;
-  showCorrectAnswers: boolean;
+  reveal: 'completion' | 'review' | 'never';
+  timeLimit: number | null;
+  document?: JSONContent;
   descriptionHtml: string;
   questions: HomeworkQuestion[];
 };

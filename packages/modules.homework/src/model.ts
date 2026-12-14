@@ -1,7 +1,6 @@
 import {
   HOMEWORK_DESCRIPTION_MAX,
   HOMEWORK_TITLE_MAX,
-  QUESTION_TYPES,
   isChoiceQuestionType,
   isHomeworkQuestionType,
   type HomeworkContent,
@@ -22,7 +21,8 @@ export const createOption = (text = ''): HomeworkOption => ({
 export const emptyHomeworkContent = (): HomeworkContent => ({
   estimatedMinutes: null,
   allowRetake: false,
-  showCorrectAnswers: false,
+  reveal: 'review',
+  timeLimit: null,
   descriptionHtml: '',
   questions: [],
 });
@@ -42,16 +42,46 @@ export const duplicateQuestion = (question: HomeworkQuestion): HomeworkQuestion 
   options: question.options.map((option) => ({ ...option, id: createId() })),
 });
 
-export const cloneHomeworkContent = (content: HomeworkContent): HomeworkContent => ({
-  ...content,
-  questions: content.questions.map(duplicateQuestion),
-});
+export function mapAnswers(
+  document: HomeworkContent['document'],
+  transform: (q: HomeworkQuestion) => HomeworkQuestion,
+): HomeworkContent['document'] {
+  if (!document) return undefined;
+  if (document.type === 'homeworkAnswer')
+    return { ...document, attrs: { question: transform(document.attrs?.question) } };
+  return document.content
+    ? { ...document, content: document.content.map((child) => mapAnswers(child, transform)!) }
+    : document;
+}
 
-export const questionsByType = (questions: HomeworkQuestion[]) =>
-  QUESTION_TYPES.flatMap((type) => {
-    const items = questions.filter((question) => question.type === type);
-    return items.length > 0 ? [{ type, items }] : [];
+export const cloneHomeworkContent = (content: HomeworkContent): HomeworkContent => {
+  const questions: HomeworkQuestion[] = [];
+  const document = mapAnswers(content.document, (question) => {
+    const copy = duplicateQuestion(question);
+    questions.push(copy);
+    return copy;
   });
+  return {
+    ...content,
+    document,
+    questions: document ? questions : content.questions.map(duplicateQuestion),
+  };
+};
+
+export function checkAnswer(question: HomeworkQuestion, value: string | string[]) {
+  if (question.type === 'short_text') {
+    const accepted = [question.correctAnswer, ...(question.alternatives ?? [])]
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return accepted.length ? typeof value === 'string' && accepted.includes(value.trim()) : null;
+  }
+  if (!isChoiceQuestionType(question.type)) return null;
+  const correct = question.options.filter((o) => o.isCorrect);
+  const selected = new Set(Array.isArray(value) ? value : [value]);
+  return correct.length
+    ? selected.size === correct.length && correct.every((o) => selected.has(o.id))
+    : null;
+}
 
 const keepSingleCorrectOption = (options: HomeworkOption[]) => {
   let kept = false;
@@ -61,27 +91,6 @@ const keepSingleCorrectOption = (options: HomeworkOption[]) => {
     kept = true;
     return option;
   });
-};
-
-export const withQuestionType = (
-  question: HomeworkQuestion,
-  type: HomeworkQuestionType,
-): HomeworkQuestion => {
-  if (!isChoiceQuestionType(type)) {
-    return { ...question, type };
-  }
-
-  const filled =
-    question.options.length >= 2
-      ? question.options
-      : [
-          ...question.options,
-          ...Array.from({ length: 2 - question.options.length }, () => createOption()),
-        ];
-  const options =
-    type === 'single_choice' || type === 'dropdown' ? keepSingleCorrectOption(filled) : filled;
-
-  return { ...question, type, options };
 };
 
 export const toggleOptionCorrect = (
@@ -136,11 +145,12 @@ const normalizeOption = (value: unknown): HomeworkOption | null => {
   };
 };
 
-const normalizeQuestion = (value: unknown): HomeworkQuestion | null => {
+export const normalizeQuestion = (value: unknown): HomeworkQuestion | null => {
   if (!value || typeof value !== 'object') return null;
   const question = value as Record<string, unknown>;
   if (typeof question.id !== 'string' || question.id.length === 0) return null;
-  if (typeof question.type !== 'string' || !isHomeworkQuestionType(question.type)) return null;
+  const type = question.type === 'number' ? 'short_text' : question.type;
+  if (typeof type !== 'string' || !isHomeworkQuestionType(type)) return null;
 
   const options = Array.isArray(question.options)
     ? question.options.flatMap((option) => {
@@ -149,17 +159,17 @@ const normalizeQuestion = (value: unknown): HomeworkQuestion | null => {
       })
     : [];
 
-  return withQuestionType(
-    {
-      id: question.id,
-      type: question.type,
-      promptHtml: typeof question.promptHtml === 'string' ? question.promptHtml : '',
-      required: question.required === true,
-      options,
-      correctAnswer: typeof question.correctAnswer === 'string' ? question.correctAnswer : '',
-    },
-    question.type,
-  );
+  return {
+    id: question.id,
+    type,
+    promptHtml: typeof question.promptHtml === 'string' ? question.promptHtml : '',
+    required: question.required === true,
+    options: type === 'multiple_choice' ? options : keepSingleCorrectOption(options),
+    alternatives: Array.isArray(question.alternatives)
+      ? question.alternatives.filter((v): v is string => typeof v === 'string')
+      : [],
+    correctAnswer: typeof question.correctAnswer === 'string' ? question.correctAnswer : '',
+  };
 };
 
 export const normalizeHomeworkContent = (value: unknown): HomeworkContent => {
@@ -173,24 +183,31 @@ export const normalizeHomeworkContent = (value: unknown): HomeworkContent => {
       })
     : [];
 
-  const storedDescription =
-    typeof content.descriptionHtml === 'string' ? content.descriptionHtml : '';
-  const descriptionHtml = promptPlainText(storedDescription)
-    ? storedDescription
-    : questions
-        .map((question) => question.promptHtml)
-        .filter((html) => promptPlainText(html))
-        .join('');
-
+  const time = content.timeLimit;
+  const reveal = content.reveal;
+  const document =
+    (content.document as HomeworkContent['document'])?.type === 'doc'
+      ? (content.document as HomeworkContent['document'])
+      : undefined;
   return {
+    document,
+    timeLimit:
+      typeof time === 'number' && Number.isInteger(time) && time >= 1 && time <= 1440 ? time : null,
+    reveal:
+      reveal === 'completion' || reveal === 'never' || reveal === 'review'
+        ? reveal
+        : content.showCorrectAnswers === true
+          ? 'completion'
+          : content.showCorrectAnswers === false
+            ? 'never'
+            : 'review',
+    descriptionHtml: typeof content.descriptionHtml === 'string' ? content.descriptionHtml : '',
+    questions,
     estimatedMinutes:
       typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0
         ? Math.min(600, Math.round(minutes))
         : null,
     allowRetake: content.allowRetake === true,
-    showCorrectAnswers: content.showCorrectAnswers === true,
-    descriptionHtml,
-    questions: questions.map((question) => ({ ...question, promptHtml: '' })),
   };
 };
 
@@ -199,5 +216,3 @@ export const normalizeHomeworkDraft = (draft: HomeworkDraft): HomeworkDraft => (
   description: draft.description.trim().slice(0, HOMEWORK_DESCRIPTION_MAX),
   content: draft.content,
 });
-
-export const serializeHomeworkDraft = (draft: HomeworkDraft) => JSON.stringify(draft);
