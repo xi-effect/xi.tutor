@@ -1,4 +1,5 @@
 import type {
+  MathFigureArc,
   MathFigureEdge,
   MathFigureGeometry,
   MathFigureLabel,
@@ -139,9 +140,15 @@ function buildIonicBond(w: number, h: number, showLabels: boolean): MathFigureGe
   const cy = h / 2 - 8;
   const na = pt(w * 0.28, cy);
   const cl = pt(w * 0.72, cy);
-  const naShell = 34;
-  const clShell = 40;
+  const naShell = Math.min(34, w * 0.11, h * 0.26);
+  const clShell = Math.min(40, w * 0.13, h * 0.26);
   const naElectron = electronDot(na, naShell, 0);
+  const clElectron = electronDot(cl, clShell, 180);
+  const arrowGap = Math.min(8, (clElectron.x - naElectron.x) / 3);
+  const transferFrom = pt(naElectron.x + arrowGap, cy);
+  const transferTo = pt(clElectron.x - arrowGap, cy);
+  const transferHead = Math.min(12, (transferTo.x - transferFrom.x) / 2);
+  const transferCenter = pt((transferFrom.x + transferTo.x) / 2, cy);
 
   return {
     ...emptyGeometry(),
@@ -149,36 +156,61 @@ function buildIonicBond(w: number, h: number, showLabels: boolean): MathFigureGe
       { cx: na.x, cy: na.y, rx: naShell, ry: naShell },
       { cx: cl.x, cy: cl.y, rx: clShell, ry: clShell },
     ],
-    visibleEdges: arrow(pt(na.x + naShell + 10, cy - 26), pt(cl.x - clShell - 10, cy - 26)),
+    visibleEdges: arrow(transferFrom, transferTo, transferHead),
     extraDots: [
       naElectron,
-      electronDot(cl, clShell, 180),
+      clElectron,
       ...electronPair(cl, clShell, 90),
       ...electronPair(cl, clShell, -90),
       ...electronPair(cl, clShell, 0),
     ],
     labels: showLabels
-      ? [
-          atomLabel(na, 'Na'),
-          atomLabel(cl, 'Cl'),
-          caption(naElectron, 'e⁻', 'above'),
-          caption(na, 'Na⁺', 'below'),
-          caption(cl, 'Cl⁻', 'below'),
-        ]
+      ? [atomLabel(na, 'Na'), atomLabel(cl, 'Cl'), caption(transferCenter, 'e⁻', 'above')]
       : [],
   };
 }
 
 function buildCovalentBond(w: number, h: number, showLabels: boolean): MathFigureGeometry {
   const cy = h / 2;
-  const left = pt(w * 0.3, cy);
-  const right = pt(w * 0.7, cy);
-  const mid = pt(w / 2, cy);
+  const center = w / 2;
+  const distance = Math.min(w * 0.27, h * 0.62);
+  const left = pt(center - distance / 2, cy);
+  const right = pt(center + distance / 2, cy);
+  const electronOffset = Math.min(6, distance * 0.23);
+  const halfHeight = distance * 0.74;
+  const endOffset = distance * 0.14;
+  const rx = distance * 0.5;
+  const centerOffset = distance * 0.13;
+  const ry = halfHeight / Math.sqrt(1 - (centerOffset / rx) ** 2);
+
+  const overlapArc = (side: -1 | 1): MathFigureArc => {
+    const x = center + side * endOffset;
+
+    return {
+      cx: x + side * centerOffset,
+      cy,
+      rx,
+      ry,
+      start: pt(x, cy - halfHeight),
+      end: pt(x, cy + halfHeight),
+      sweep: side === 1 ? 0 : 1,
+      accent: side === 1 ? 'orange' : 'blue',
+    };
+  };
 
   return {
     ...emptyGeometry(),
-    extraDots: [pt(mid.x, mid.y - 6), pt(mid.x, mid.y + 6)],
-    labels: showLabels ? [atomLabel(left, 'H'), atomLabel(right, 'H')] : [],
+    visibleArcs: [overlapArc(-1), overlapArc(1)],
+    extraDots: [
+      { x: center, y: cy - electronOffset, accent: 'blue' },
+      { x: center, y: cy + electronOffset, accent: 'orange' },
+    ],
+    labels: showLabels
+      ? [
+          { ...atomLabel(left, 'H'), accent: 'blue' },
+          { ...atomLabel(right, 'H'), accent: 'orange' },
+        ]
+      : [],
   };
 }
 
@@ -217,15 +249,26 @@ function buildHydrogenBond(w: number, h: number, showLabels: boolean): MathFigur
   const rightH1 = atAngle(rightO, scale, -52.25);
   const rightH2 = atAngle(rightO, scale, 52.25);
 
+  const inset = Math.min(MATH_FIGURE_VISUAL.atomInset, scale * 0.34);
+  const gap = Math.min(14, scale * 0.27);
+  const span = rightO.x - leftHBond.x - gap * 2;
+  const tickCount = Math.max(3, Math.min(7, Math.round(span / 3)));
+  const halfTick = Math.min(3, scale * 0.12);
+
+  const hydrogenBondTicks = Array.from({ length: tickCount }, (_, index) => {
+    const x = leftHBond.x + gap + (span * index) / (tickCount - 1);
+    return edge(pt(x, leftHBond.y - halfTick), pt(x, leftHBond.y + halfTick));
+  });
+
   return {
     ...emptyGeometry(),
     visibleEdges: [
-      shorten(leftO, leftHOther),
-      shorten(leftO, leftHBond),
-      shorten(rightO, rightH1),
-      shorten(rightO, rightH2),
+      shorten(leftO, leftHOther, inset),
+      shorten(leftO, leftHBond, inset),
+      shorten(rightO, rightH1, inset),
+      shorten(rightO, rightH2, inset),
     ],
-    hiddenEdges: [shorten(leftHBond, rightO, 14)],
+    hydrogenBondTicks,
     labels: showLabels
       ? [
           atomLabel(leftO, 'O'),
@@ -258,10 +301,28 @@ function waterMolecule(
 function buildWater(w: number, h: number, showLabels: boolean): MathFigureGeometry {
   const scale = Math.min(w, h) * 0.32;
   const { O, H1, H2 } = waterMolecule(pt(w / 2, h * 0.38), scale);
+  const inset = Math.min(MATH_FIGURE_VISUAL.atomInset, scale * 0.34);
+  const angleRadius = scale * 0.48;
+  const alongBond = (hydrogen: MathFigurePoint) =>
+    pt(
+      O.x + ((hydrogen.x - O.x) * angleRadius) / scale,
+      O.y + ((hydrogen.y - O.y) * angleRadius) / scale,
+    );
 
   return {
     ...emptyGeometry(),
-    visibleEdges: [shorten(O, H1), shorten(O, H2)],
+    visibleEdges: [shorten(O, H1, inset), shorten(O, H2, inset)],
+    visibleArcs: [
+      {
+        cx: O.x,
+        cy: O.y,
+        rx: angleRadius,
+        ry: angleRadius,
+        start: alongBond(H1),
+        end: alongBond(H2),
+        sweep: 1,
+      },
+    ],
     labels: showLabels ? [atomLabel(O, 'O'), atomLabel(H1, 'H'), atomLabel(H2, 'H')] : [],
   };
 }
@@ -280,23 +341,67 @@ function buildCarbonDioxide(w: number, h: number, showLabels: boolean): MathFigu
 }
 
 function buildMethane(w: number, h: number, showLabels: boolean): MathFigureGeometry {
-  const C = pt(w / 2, h / 2);
-  const arm = Math.min(w, h) * 0.28;
-  const Hn = pt(C.x, C.y - arm);
-  const Hs = pt(C.x, C.y + arm);
-  const Hw = pt(C.x - arm, C.y);
-  const He = pt(C.x + arm, C.y);
+  const carbon = pt(w / 2, h / 2);
+  const bondLength = Math.min(w, h) * 0.39;
+  const hydrogenRadius = bondLength * 0.15;
+  const lobeWidth = bondLength * 0.125;
+  const fontSize = Math.min(MATH_FIGURE_VISUAL.labelFontSize, hydrogenRadius * 1.45);
+
+  const sideX = Math.sqrt(2 / 3);
+  const backZ = -Math.SQRT2 / 3;
+  const directions = [
+    { x: -sideX, y: 1 / 3, z: backZ },
+    { x: sideX, y: 1 / 3, z: backZ },
+    { x: 0, y: -1, z: 0 },
+    { x: 0, y: 1 / 3, z: -2 * backZ },
+  ];
+  const yaw = Math.PI / 9;
+  const tilt = (3 * Math.PI) / 20;
+  const axes = directions.map(({ x, y, z }) => {
+    const rotatedX = x * Math.cos(yaw) + z * Math.sin(yaw);
+    const depth = z * Math.cos(yaw) - x * Math.sin(yaw);
+    return pt(rotatedX, y * Math.cos(tilt) + depth * Math.sin(tilt));
+  });
+  const hydrogens = axes.map(({ x, y }) =>
+    pt(carbon.x + x * bondLength, carbon.y + y * bondLength),
+  );
 
   return {
     ...emptyGeometry(),
-    visibleEdges: [shorten(C, Hn), shorten(C, Hs), shorten(C, Hw), shorten(C, He)],
+    ellipses: hydrogens.map(({ x, y }) => ({
+      cx: x,
+      cy: y,
+      rx: hydrogenRadius,
+      ry: hydrogenRadius,
+    })),
+    orbitalLobes: [
+      ...axes.map(({ x, y }) => ({
+        from: pt(carbon.x - x * bondLength * 0.09, carbon.y - y * bondLength * 0.09),
+        to: pt(carbon.x - x * bondLength * 0.29, carbon.y - y * bondLength * 0.29),
+        halfWidth: lobeWidth * 0.44,
+        minor: true,
+      })),
+      ...axes.map(({ x, y }) => {
+        const tipDistance = bondLength - (hydrogenRadius * 0.78) / Math.hypot(x, y);
+
+        return {
+          from: pt(carbon.x + x * bondLength * 0.09, carbon.y + y * bondLength * 0.09),
+          to: pt(carbon.x + x * tipDistance, carbon.y + y * tipDistance),
+          halfWidth: lobeWidth,
+        };
+      }),
+    ],
     labels: showLabels
       ? [
-          atomLabel(C, 'C'),
-          atomLabel(Hn, 'H'),
-          atomLabel(Hs, 'H'),
-          atomLabel(Hw, 'H'),
-          atomLabel(He, 'H'),
+          { ...atomLabel(carbon, 'C'), fontSize },
+          ...hydrogens.map(({ x, y }): MathFigureLabel => ({
+            x,
+            y: y + fontSize * 0.36,
+            text: 'H',
+            anchor: 'middle',
+            baseline: 'auto',
+            fontSize,
+          })),
         ]
       : [],
   };
