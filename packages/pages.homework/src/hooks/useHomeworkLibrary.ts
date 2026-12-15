@@ -64,6 +64,7 @@ export const useHomeworkLibrary = () => {
       classrooms: [],
       targets: [],
       attempts: [],
+      tagIds: [],
       content: copy ? cloneHomeworkContent(copy.content) : emptyHomeworkContent(),
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -117,6 +118,19 @@ export const useHomeworkLibrary = () => {
     commit((current) => current.filter((item) => item.id !== id));
   };
 
+  const setTags = (id: string, tagIds: number[]) => {
+    const unique = [
+      ...new Set(tagIds.filter((tagId) => Number.isInteger(tagId) && tagId > 0)),
+    ].slice(0, 5);
+    commit((current) =>
+      current.map((item) =>
+        item.id === id && item.kind === 'template'
+          ? { ...item, tagIds: unique, updatedAt: nowIso() }
+          : item,
+      ),
+    );
+  };
+
   const saveAsTemplate = (id: string) => {
     let created = false;
     commit((current) => {
@@ -135,6 +149,7 @@ export const useHomeworkLibrary = () => {
         students: [],
         targets: [],
         attempts: [],
+        tagIds: [],
         createdAt: timestamp,
         updatedAt: timestamp,
       };
@@ -167,6 +182,7 @@ export const useHomeworkLibrary = () => {
     archiveItem,
     restoreItem,
     deleteItem,
+    setTags,
     saveAsTemplate,
     reload,
   };

@@ -27,7 +27,7 @@ import { HomeworkActionsMenu } from './HomeworkActionsMenu';
 import { HomeworkDataTable } from './HomeworkDataTable';
 import { HomeworkFilteredEmpty, HomeworkSectionEmpty } from './HomeworkStates';
 import { homeworkMobileCardClass } from './homeworkTable';
-import { DueLabel, EmptyMark, FlagList, RatioLabel, ReviewCount, StatusLabel } from './labels';
+import { DueLabel, EmptyMark, FlagList, RatioLabel, StatusLabel, WorkStatusBadge } from './labels';
 
 const useSubtitle = (subtitle: AssignmentSubtitle) => {
   const { t } = useTranslation('homework');
@@ -51,8 +51,12 @@ const AssignmentTitle = ({ view, actions }: { view: AssignmentView; actions: Hom
     <div className="min-w-0">
       <div className="flex min-w-0 items-center gap-1.5">
         <button
-          className="min-w-0 text-left hover:underline focus-visible:underline"
-          onClick={() => actions.edit(view.item.id)}
+          type="button"
+          className="text-text-primary min-w-0 border-0 bg-transparent p-0 text-left shadow-none hover:underline focus-visible:underline"
+          onClick={(event) => {
+            event.stopPropagation();
+            actions.edit(view.item.id);
+          }}
         >
           <ClampText
             text={view.item.title}
@@ -67,6 +71,25 @@ const AssignmentTitle = ({ view, actions }: { view: AssignmentView; actions: Hom
       </div>
       <p className="text-text-secondary m-0 truncate text-xs leading-4">{subtitle}</p>
     </div>
+  );
+};
+
+const ResultsAction = ({ count, onOpen }: { count: number; onOpen: () => void }) => {
+  const { t } = useTranslation('homework');
+
+  return (
+    <Button
+      type="button"
+      variant={count > 0 ? 'primary' : 'secondary'}
+      size="s"
+      className="h-8 px-3 whitespace-nowrap"
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen();
+      }}
+    >
+      {count > 0 ? t('flow.toCheck', { count }) : t('flow.open')}
+    </Button>
   );
 };
 
@@ -92,13 +115,15 @@ const SortableHeader = ({
   );
 };
 
-const AssignmentStatusCell = ({ view }: { view: AssignmentView }) => (
-  <div className="flex min-w-0 flex-col items-start gap-0.5">
+const AssignmentStatusCell = ({ view }: { view: AssignmentView }) =>
+  view.single && (view.status === 'open' || view.status === 'closed') ? (
+    <div className="flex min-w-0 flex-col items-start gap-1">
+      <WorkStatusBadge status={view.single.status} flags={view.single.flags} />
+      <FlagList flags={view.single.flags} hidePrimary />
+    </div>
+  ) : (
     <StatusLabel kind="assignment" status={view.status} />
-    {view.single ? <StatusLabel kind="student" status={view.single.status} /> : null}
-    {view.single ? <FlagList flags={view.single.flags} /> : null}
-  </div>
-);
+  );
 
 const SubmittedCell = ({ view }: { view: AssignmentView }) =>
   view.status === 'draft' ? (
@@ -197,7 +222,7 @@ export const AssignmentsTable = ({
         id: 'status',
         header: t('columns.status'),
         cell: ({ row }) => <AssignmentStatusCell view={row.original} />,
-        size: 168,
+        size: 196,
         enableSorting: false,
       },
       {
@@ -225,19 +250,15 @@ export const AssignmentsTable = ({
         header: ({ column }) => <SortableHeader column={column} label={t('flow.results')} />,
         cell: ({ row }) =>
           row.original.assignedCount ? (
-            <button
-              className="text-text-link hover:underline"
-              onClick={() => actions.results(row.original.item.id)}
-            >
-              {row.original.reviewCount
-                ? t('flow.toCheck', { count: row.original.reviewCount })
-                : t('flow.open')}
-            </button>
+            <ResultsAction
+              count={row.original.reviewCount}
+              onOpen={() => actions.results(row.original.item.id)}
+            />
           ) : (
             <EmptyMark />
           ),
         sortDescFirst: true,
-        size: 124,
+        size: 176,
       },
       {
         id: 'actions',
@@ -306,25 +327,23 @@ export const AssignmentsTable = ({
           }}
           renderBelow={(row) =>
             expanded[row.original.item.id] && row.original.canExpand ? (
-              <div className="px-3 pb-1">
-                <AssignmentStudents
-                  view={row.original}
-                  isMobile={false}
-                  onCheck={(student) =>
-                    actions.results(
-                      row.original.item.id,
-                      row.original.item.attempts.find(
-                        (a) =>
-                          a.studentId === student.studentId &&
-                          a.classroomId === student.classroom.id &&
-                          a.submittedAt &&
-                          !a.reviewedAt &&
-                          a.manualReviewCount,
-                      )?.id,
-                    )
-                  }
-                />
-              </div>
+              <AssignmentStudents
+                view={row.original}
+                isMobile={false}
+                onCheck={(student) =>
+                  actions.results(
+                    row.original.item.id,
+                    row.original.item.attempts.find(
+                      (a) =>
+                        a.studentId === student.studentId &&
+                        a.classroomId === student.classroom.id &&
+                        a.submittedAt &&
+                        !a.reviewedAt &&
+                        a.manualReviewCount,
+                    )?.id,
+                  )
+                }
+              />
             ) : null
           }
           renderMobile={(row) => {
@@ -372,15 +391,12 @@ export const AssignmentsTable = ({
                     {t('columns.submitted')} <SubmittedCell view={view} />
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    {view.assignedCount > 0 && (
-                      <button
-                        className="text-text-link"
-                        onClick={() => actions.results(view.item.id)}
-                      >
-                        {t('flow.results')} · {t('columns.review')}{' '}
-                        <ReviewCount count={view.reviewCount} />
-                      </button>
-                    )}
+                    {view.assignedCount > 0 ? (
+                      <ResultsAction
+                        count={view.reviewCount}
+                        onOpen={() => actions.results(view.item.id)}
+                      />
+                    ) : null}
                   </span>
                 </div>
                 {open && view.canExpand ? (

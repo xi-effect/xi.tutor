@@ -8,7 +8,18 @@ import {
   DropdownMenuTrigger,
 } from '@xipkg/dropdown';
 import { Button } from '@xipkg/button';
-import { Copy, Edit, Eyeon, FilePlus, Folder, MoreVert, Trash, Undo, UserPlus } from '@xipkg/icons';
+import {
+  Copy,
+  Edit,
+  Eyeon,
+  FilePlus,
+  Flag,
+  Folder,
+  MoreVert,
+  Trash,
+  Undo,
+  UserPlus,
+} from '@xipkg/icons';
 import { cn } from '@xipkg/utils';
 import {
   cardMenuButtonClass,
@@ -36,9 +47,10 @@ type MenuEntry = {
 type HomeworkActionsMenuProps = {
   item: HomeworkItem;
   actions: HomeworkActions;
+  onEditTags?: () => void;
 };
 
-export const HomeworkActionsMenu = ({ item, actions }: HomeworkActionsMenuProps) => {
+export const HomeworkActionsMenu = ({ item, actions, onEditTags }: HomeworkActionsMenuProps) => {
   const { t } = useTranslation('homework');
   const mode = getMenuMode(item);
 
@@ -70,6 +82,15 @@ export const HomeworkActionsMenu = ({ item, actions }: HomeworkActionsMenuProps)
     onSelect: () => actions.duplicate(item.id),
     umami: 'homework-duplicate',
   };
+  const editTags: MenuEntry | null = onEditTags
+    ? {
+        key: 'tags',
+        label: t('menu.editTags'),
+        icon: Flag,
+        onSelect: onEditTags,
+        umami: 'homework-edit-tags',
+      }
+    : null;
   const saveAsTemplate: MenuEntry = {
     key: 'save-template',
     label: t('menu.saveAsTemplate'),
@@ -102,7 +123,7 @@ export const HomeworkActionsMenu = ({ item, actions }: HomeworkActionsMenuProps)
 
   const items: MenuEntry[] =
     mode === 'template'
-      ? [edit, duplicate]
+      ? [edit, ...(editTags ? [editTags] : []), duplicate]
       : mode === 'archived'
         ? [view, restore, duplicate]
         : mode === 'draft'

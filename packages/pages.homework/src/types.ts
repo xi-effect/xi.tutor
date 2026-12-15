@@ -66,6 +66,7 @@ export type HomeworkItem = {
   students: HomeworkStudent[];
   targets: HomeworkTarget[];
   attempts: HomeworkAttempt[];
+  tagIds?: number[];
   createdAt: string;
   updatedAt: string;
 };

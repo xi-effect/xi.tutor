@@ -1,12 +1,20 @@
 import { useTranslation } from 'react-i18next';
+import { Badge } from '@xipkg/badge';
 import { Locked } from '@xipkg/icons';
 import { cn } from '@xipkg/utils';
 import { useAppTimeZone } from 'common.ui';
 import type { AssignmentStatus, StudentWorkFlags, StudentWorkStatus } from '../types';
 import type { DueSummary } from '../model';
-import { assignmentStatusClass, studentStatusClass } from '../status';
+import {
+  assignmentStatusBadgeClass,
+  attentionBadgeClass,
+  studentStatusBadgeClass,
+} from '../status';
 import { formatDueDate } from '../utils/formatDate';
 import { Hint } from './ClampText';
+
+const statusBadgeClass =
+  'h-7 rounded-lg border px-2.5 py-0 text-[14px] leading-5 font-medium shadow-none';
 
 type StatusLabelProps = {
   kind: 'assignment' | 'student';
@@ -15,30 +23,53 @@ type StatusLabelProps = {
 
 export const StatusLabel = ({ kind, status }: StatusLabelProps) => {
   const { t } = useTranslation('homework');
-  const className =
+  const badgeClass =
     kind === 'assignment'
-      ? assignmentStatusClass[status as AssignmentStatus]
-      : studentStatusClass[status as StudentWorkStatus];
+      ? assignmentStatusBadgeClass[status as AssignmentStatus]
+      : studentStatusBadgeClass[status as StudentWorkStatus];
   const label =
     kind === 'assignment'
       ? t(`status.${status as AssignmentStatus}`)
       : t(`studentStatus.${status as StudentWorkStatus}`);
 
   return (
-    <span
-      className={cn('text-s-base inline-flex min-w-0 items-center gap-1.5 leading-5', className)}
-    >
-      <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden />
-      <span className="truncate">{label}</span>
-    </span>
+    <Badge size="m" className={cn(statusBadgeClass, badgeClass)}>
+      {label}
+    </Badge>
   );
 };
 
-export const FlagList = ({ flags }: { flags: StudentWorkFlags }) => {
+export const WorkStatusBadge = ({
+  status,
+  flags,
+}: {
+  status: StudentWorkStatus;
+  flags: StudentWorkFlags;
+}) => {
+  const { t } = useTranslation('homework');
+
+  if (flags.missed || flags.overdue) {
+    return (
+      <Badge size="m" className={cn(statusBadgeClass, attentionBadgeClass)}>
+        {t(flags.missed ? 'flags.missed' : 'flags.overdue')}
+      </Badge>
+    );
+  }
+
+  return <StatusLabel kind="student" status={status} />;
+};
+
+export const FlagList = ({
+  flags,
+  hidePrimary = false,
+}: {
+  flags: StudentWorkFlags;
+  hidePrimary?: boolean;
+}) => {
   const { t } = useTranslation('homework');
   const notes = [
-    flags.overdue ? { key: 'overdue', className: 'text-text-danger' } : null,
-    flags.missed ? { key: 'missed', className: 'text-text-secondary' } : null,
+    !hidePrimary && flags.overdue ? { key: 'overdue', className: 'text-text-danger' } : null,
+    !hidePrimary && flags.missed ? { key: 'missed', className: 'text-text-secondary' } : null,
     flags.submittedLate ? { key: 'submittedLate', className: 'text-text-secondary' } : null,
     flags.timerFinished ? { key: 'timerFinished', className: 'text-text-secondary' } : null,
   ].filter((note): note is { key: string; className: string } => note != null);
@@ -77,7 +108,7 @@ export const RatioLabel = ({
     <span className="inline-flex min-w-0 items-center gap-2">
       {withBar ? (
         <span
-          className="bg-border-default h-1 w-10 shrink-0 overflow-hidden rounded-full"
+          className="bg-background-subtle h-1 w-12 shrink-0 overflow-hidden rounded-full"
           aria-hidden
         >
           <span

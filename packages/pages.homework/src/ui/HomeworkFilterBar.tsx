@@ -168,6 +168,9 @@ type HomeworkFilterBarProps = {
   onClassroomsChange?: (ids: string[]) => void;
   statuses?: AssignmentStatus[];
   onStatusesChange?: (statuses: AssignmentStatus[]) => void;
+  afterSearch?: ReactNode;
+  extraActive?: boolean;
+  onExtraReset?: () => void;
   trailing?: ReactNode;
 };
 
@@ -181,16 +184,20 @@ export const HomeworkFilterBar = ({
   statuses,
   onStatusesChange,
   trailing,
+  extraActive = false,
+  onExtraReset,
+  afterSearch,
 }: HomeworkFilterBarProps) => {
   const { t } = useTranslation('homework');
   const filtersActive = Boolean(
-    query.trim() || classroomIds.length > 0 || (statuses && statuses.length > 0),
+    query.trim() || classroomIds.length > 0 || (statuses && statuses.length > 0) || extraActive,
   );
 
   const reset = () => {
     onQueryChange('');
     onClassroomsChange?.([]);
     onStatusesChange?.([]);
+    onExtraReset?.();
   };
 
   return (
@@ -205,6 +212,8 @@ export const HomeworkFilterBar = ({
           className="text-s-base text-text-primary placeholder:text-text-secondary min-w-0 flex-1 bg-transparent leading-5 font-medium outline-none"
         />
       </div>
+
+      {afterSearch}
 
       {classrooms && onClassroomsChange ? (
         <MultiFilter

@@ -84,7 +84,18 @@
     "statusCount": "Statuses · {{count}}",
     "reset": "Reset",
     "resetAll": "Reset filters",
-    "empty": "No matching options"
+    "apply": "Apply",
+    "empty": "No matching options",
+    "tags": "Tags",
+    "tagsCount": "Tags · {{count}}"
+  },
+  "tags": {
+    "search": "Find a tag",
+    "empty": "No tags found",
+    "none": "No tags yet",
+    "loading": "Loading...",
+    "title": "Edit tags",
+    "manage": "Manage tags"
   },
   "rows": {
     "expand": "Show students",
@@ -108,6 +119,7 @@
     "assignMore": "Assign again",
     "duplicate": "Duplicate",
     "saveAsTemplate": "Save as template",
+    "editTags": "Edit tags",
     "archive": "Archive",
     "restore": "Restore from archive",
     "delete": "Delete",
@@ -119,7 +131,7 @@
     "reviewTitle": "Nothing to review",
     "reviewDescription": "Student work that needs review will show up here",
     "templatesTitle": "No templates yet",
-    "templatesDescription": "Create templates to reuse assignments",
+    "templatesDescription": "Save an assignment as a template from the list or the archive",
     "archiveTitle": "Archive is empty",
     "archiveDescription": "Archived assignments will be kept here",
     "searchTitle": "Nothing found",
@@ -206,6 +218,8 @@
     "opensAt": "Opens",
     "dueAt": "Due",
     "closesAt": "Closes",
+    "notSet": "Not set",
+    "clearDate": "Clear date",
     "dateHint": "Dates are optional. Late submissions are accepted until closing. Device time zone — {{zone}}",
     "invalid": "Due date must follow opening and not exceed closing",
     "empty": "Add content, instructions or an answer before assigning",

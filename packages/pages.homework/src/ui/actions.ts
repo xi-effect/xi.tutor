@@ -7,6 +7,7 @@ export type HomeworkActions = {
   restore: (id: string) => void;
   remove: (item: HomeworkItem) => void;
   saveAsTemplate: (id: string) => void;
+  setTags: (id: string, tagIds: number[]) => void;
   assign: (id: string) => void;
   results: (id: string, attemptId?: string) => void;
   createTemplate: () => void;

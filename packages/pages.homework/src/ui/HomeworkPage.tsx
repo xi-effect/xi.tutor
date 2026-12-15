@@ -97,6 +97,7 @@ export const HomeworkPage = () => {
       run(() => {
         if (library.saveAsTemplate(id)) toast(t('toast.savedAsTemplate'));
       }),
+    setTags: (id, tagIds) => library.setTags(id, tagIds),
     assign: (id) => setDialog({ type: 'assign', id }),
     results: (id, attempt) => setDialog({ type: 'results', id, attempt }),
     createTemplate: () =>

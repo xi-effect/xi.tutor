@@ -131,6 +131,9 @@ export const readHomeworkLibrary = (strict = true): HomeworkItem[] => {
 
     return library.items.map((item) => ({
       ...item,
+      tagIds: Array.isArray(item.tagIds)
+        ? item.tagIds.filter((id) => Number.isInteger(id) && id > 0).slice(0, 5)
+        : [],
       content: normalizeHomeworkContent(item.content),
     }));
   } catch (error) {
