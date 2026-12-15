@@ -111,15 +111,13 @@ export async function fetchFreshContentToken(
 
   if (matches.length === 0) return null;
 
-  let fresh: string | null = null;
-
-  await Promise.all(
+  const results = await Promise.all(
     matches.map(async (query) => {
       const url = storageItemUrl(query.queryKey);
-      if (!url) return;
-
       const original = query.state.data;
-      if (!isContentYDocItem(original)) return;
+      if (!url || !isContentYDocItem(original)) return null;
+
+      let data: unknown;
       try {
         const axiosInstance = await getAxiosInstance();
         const response = await axiosInstance({
@@ -127,31 +125,32 @@ export async function fetchFreshContentToken(
           url,
           headers: { 'Content-Type': 'application/json' },
         });
-        const data: unknown = response.data;
-        if (!isContentYDocItem(data) || data.ydoc_id !== original.ydoc_id) return;
-        // Пока шёл GET, материал мог смениться или получить более свежий токен.
-        const current = queryClient.getQueryData(query.queryKey);
-        if (current !== original) {
-          if (
-            isContentYDocItem(current) &&
-            current.ydoc_id === original.ydoc_id &&
-            current.content_token &&
-            current.content_token !== rejectedToken
-          ) {
-            fresh = current.content_token;
-          }
-          return;
-        }
-        if (!data.content_token || data.content_token === rejectedToken) return;
-
-        queryClient.setQueryData(query.queryKey, data);
-        fresh = data.content_token;
+        data = response.data;
       } catch {
-        // Кэш не обновляем: неуспешный refetch не должен размонтировать доску или редактор.
+        // Другой запрос мог обновить токен, пока этот завершался ошибкой.
       }
+      return { key: query.queryKey, original, data };
     }),
   );
 
+  // Сверяемся с кэшем после всех GET, чтобы порядок ответов не определял выбор токена.
+  let fresh: string | null = null;
+  for (const result of results) {
+    if (!result) continue;
+    const { key, original, data } = result;
+    const current = queryClient.getQueryData(key);
+    if (!isContentYDocItem(current) || current.ydoc_id !== original.ydoc_id) continue;
+    if (current.content_token !== original.content_token) {
+      if (current.content_token && current.content_token !== rejectedToken) {
+        fresh = current.content_token;
+      }
+      continue;
+    }
+    if (!isContentYDocItem(data) || data.ydoc_id !== original.ydoc_id) continue;
+    if (!data.content_token || data.content_token === rejectedToken) continue;
+    queryClient.setQueryData(key, { ...current, content_token: data.content_token });
+    fresh ??= data.content_token;
+  }
   return fresh;
 }
 

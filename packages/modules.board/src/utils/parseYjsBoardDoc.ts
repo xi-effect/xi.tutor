@@ -87,7 +87,7 @@ export function ensureYjsStorePopulated(
 }
 
 /** Уже перенесённые `tl_{sourceId}` после дублирования доски — GC схлопнет tombstones. */
-function clearLegacyTlArrays(yDoc: Y.Doc, currentKey: string): void {
+export function clearLegacyTlArrays(yDoc: Y.Doc, currentKey: string): void {
   const leftovers: Array<Y.Array<{ key: string; val: DrRecord }>> = [];
 
   for (const [key] of yDoc.share.entries()) {

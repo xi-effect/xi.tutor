@@ -48,6 +48,71 @@ describe('fetchFreshContentToken', () => {
     vi.mocked(getAxiosInstance).mockResolvedValue(axiosMock as never);
   });
 
+  it('обновляет только токен, если материал переименовали во время запроса', async () => {
+    const client = new QueryClient();
+    const key = [MaterialsQueryKey.StorageItem, 'material-1'];
+    const item = { ydoc_id: 'doc-1', content_token: 'expired', name: 'before' };
+    client.setQueryData(key, item);
+    axiosMock.mockImplementation(async () => {
+      client.setQueryData(key, { ...item, name: 'after' });
+      return { data: { ...item, content_token: 'fresh' } };
+    });
+    expect(
+      await fetchFreshContentToken(client, { rejectedToken: 'expired', ydocId: 'doc-1' }),
+    ).toBe('fresh');
+    expect(client.getQueryData(key)).toEqual({ ...item, name: 'after', content_token: 'fresh' });
+  });
+
+  it('подключается с токеном из параллельного запроса после сетевой ошибки', async () => {
+    const queryClient = new QueryClient();
+    const key = [MaterialsQueryKey.StorageItem, 'material-1'];
+    queryClient.setQueryData(key, { ydoc_id: 'doc-1', content_token: 'expired' });
+    axiosMock.mockImplementation(async () => {
+      queryClient.setQueryData(key, { ydoc_id: 'doc-1', content_token: 'newest' });
+      throw new Error('unavailable');
+    });
+    const socket = createSocket();
+    const applyToken = vi.fn();
+    const outcome = await recoverCollabSocket({
+      queryClient,
+      socket,
+      applyToken,
+      shouldReconnect: () => true,
+      rejectedToken: 'expired',
+      ydocId: 'doc-1',
+    });
+    expect(outcome).toBe('refreshed');
+    expect(applyToken).toHaveBeenCalledWith('newest');
+    expect(socket.connects).toBe(1);
+  });
+
+  it.each(['removed', 'replaced'])('игнорирует ответ после смены материала (%s)', async (mode) => {
+    const client = new QueryClient();
+    const key = [MaterialsQueryKey.StorageItem, 'material-1'];
+    const item = { ydoc_id: 'doc-1', content_token: 'expired' };
+    client.setQueryData(key, item);
+    const replacement = { ydoc_id: 'doc-2', content_token: 'other' };
+    axiosMock.mockImplementation(async () => {
+      if (mode === 'removed') client.removeQueries({ queryKey: key });
+      else client.setQueryData(key, replacement);
+      return { data: { ...item, content_token: 'fresh' } };
+    });
+    expect(
+      await fetchFreshContentToken(client, { rejectedToken: 'expired', ydocId: 'doc-1' }),
+    ).toBeNull();
+    expect(client.getQueryData(key)).toEqual(mode === 'removed' ? undefined : replacement);
+  });
+
+  it('не принимает старый токен из другого кэша за параллельное обновление', async () => {
+    const client = new QueryClient();
+    const key = [MaterialsQueryKey.StorageItem, 'material-1'];
+    client.setQueryData(key, { ydoc_id: 'doc-1', content_token: 'older' });
+    axiosMock.mockResolvedValue({ data: { ydoc_id: 'doc-1', content_token: 'fresh' } });
+    expect(
+      await fetchFreshContentToken(client, { rejectedToken: 'expired', ydocId: 'doc-1' }),
+    ).toBe('fresh');
+  });
+
   it('не применяет токен другого документа', async () => {
     const client = new QueryClient();
     const key = [MaterialsQueryKey.StorageItem, 'material-1'];

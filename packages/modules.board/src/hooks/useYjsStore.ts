@@ -3,18 +3,11 @@ import {
   HocuspocusProviderWebsocket,
   WebSocketStatus,
   type onAuthenticatedParameters,
-  type onAuthenticationFailedParameters,
   type onStatusParameters,
   type onSyncedParameters,
 } from '@hocuspocus/provider';
-import { queryClient } from 'common.config';
-import {
-  isRecoverableCollabAuthReason,
-  recoverCollabSocket,
-  shareCollabRecovery,
-  useCurrentUser,
-  type CollabRecovery,
-} from 'common.services';
+import { bindBoardAuth, type BoardAuthEntry } from '../utils/boardAuth';
+import { useCurrentUser } from 'common.services';
 import { useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import {
@@ -147,10 +140,8 @@ const PRESENCE_FLUSH_MS = 80;
  * ========================= */
 type ProviderKey = string;
 
-type SharedEntry = {
+type SharedEntry = BoardAuthEntry & {
   key: ProviderKey;
-  refs: number;
-  provider: HocuspocusProvider;
   yDoc: Y.Doc;
   yStore: YKeyValue<DrRecord>;
   meta: Y.Map<SerializedSchema | string>;
@@ -169,13 +160,7 @@ type SharedEntry = {
   yjsDocumentHydrated: boolean;
   /** Какой именно store получил снимок. Новый store после ремаунта нужно гидрировать заново. */
   hydratedStore: DrStore | null;
-  storageToken: string;
   releaseTimer: number | null;
-  /** Одно восстановление на отклонённый content_token, общее для всех потребителей сокета. */
-  tokenRecovery: CollabRecovery | null;
-  /** Токен последней попытки авторизации может отличаться от текущего значения из props. */
-  attemptedToken: string;
-  authFailureNotified: boolean;
 };
 
 const shared = new Map<ProviderKey, SharedEntry>();
@@ -241,7 +226,7 @@ function getOrCreateShared(
     releaseTimer: null,
     tokenRecovery: null,
     attemptedToken: storageToken,
-    authFailureNotified: false,
+    authErrors: new Set(),
   };
 
   const websocketProvider = new HocuspocusProviderWebsocket({
@@ -263,6 +248,8 @@ function getOrCreateShared(
     websocketProvider,
   });
 
+  // Один обработчик на провайдер, в том числе при одновременной работе доски и PiP.
+  bindBoardAuth(entry, ydocId);
   shared.set(key, entry);
 
   return entry;
@@ -460,82 +447,13 @@ export function useYjsStore({
       }, FLUSH_MS);
     };
 
-    const reportAuthFailure = (reason: string) => {
-      const error = reportBoardProblem('yjs-auth', `Authentication failed: ${reason}`, {
-        ydocId,
-        reason,
-      });
-      setStoreWithStatus({
-        status: 'error',
-        store,
-        error,
-        connectionStatus: 'offline',
-      });
+    const notifyAuthError = (error: Error) => {
+      setStoreWithStatus({ status: 'error', store, error, connectionStatus: 'offline' });
     };
-
-    let disposed = false;
-    const handleAuthFailed = ({ reason }: onAuthenticationFailedParameters) => {
-      const failedToken = sharedEntry.attemptedToken;
-      const socket = provider.configuration.websocketProvider;
-      if (failedToken !== sharedEntry.storageToken) {
-        // Токен сменился, пока ждали ответ. При refresh переподключение уже запланировано.
-        if (!sharedEntry.tokenRecovery) void provider.sendToken();
-        return;
-      }
-
-      // Новый токен тоже отклонён. Не запускаем цепочку refresh до успешного authenticated.
-      const retryDenied =
-        sharedEntry.tokenRecovery && sharedEntry.tokenRecovery.token !== failedToken;
-      if (retryDenied || !isRecoverableCollabAuthReason(reason)) {
-        socket.disconnect();
-        reportAuthFailure(reason);
-        return;
-      }
-      // Повторный mount эффекта не должен оставлять сокет с тем же токеном.
-      socket.disconnect();
-      sharedEntry.tokenRecovery = shareCollabRecovery(sharedEntry.tokenRecovery, failedToken, () =>
-        recoverCollabSocket({
-          socket,
-          rejectedToken: failedToken,
-          ydocId,
-          queryClient,
-          applyToken: (token) => {
-            sharedEntry.storageToken = token;
-          },
-          shouldReconnect: () => sharedEntry.refs > 0,
-        }),
-      );
-
-      const recovery = sharedEntry.tokenRecovery;
-      void recovery.promise.then(
-        (outcome) => {
-          if (disposed || sharedEntry.tokenRecovery !== recovery) return;
-          if (outcome === 'refreshed') {
-            sharedEntry.authFailureNotified = false;
-            return;
-          }
-          if (outcome === 'cancelled') return;
-
-          reportAuthFailure(reason);
-          if (sharedEntry.authFailureNotified) return;
-          sharedEntry.authFailureNotified = true;
-          toast(i18n.t('toast.collabAccessError', { ns: 'board' }));
-        },
-        () => {
-          if (disposed || sharedEntry.tokenRecovery !== recovery) return;
-          sharedEntry.tokenRecovery = null;
-          reportAuthFailure('Socket reconnect failed');
-        },
-      );
-    };
-
+    sharedEntry.authErrors.add(notifyAuthError);
     const handleAuthenticated = ({ scope }: onAuthenticatedParameters) => {
-      sharedEntry.tokenRecovery = null;
-      sharedEntry.authFailureNotified = false;
       setServerReadonly(scope === 'readonly');
     };
-
-    provider.on('authenticationFailed', handleAuthFailed);
     provider.on('authenticated', handleAuthenticated);
 
     const handleStatus = ({ status }: onStatusParameters) => {
@@ -609,6 +527,46 @@ export function useYjsStore({
         return;
       }
 
+      /** initial seed / migrate (один раз на этот store — повторный loadSnapshot сбрасывает выделение) */
+      if (sharedEntry.hydratedStore !== store) {
+        try {
+          const result = hydrateBoardStoreFromYjs({
+            store,
+            yDoc,
+            yStore,
+            meta,
+            ydocId,
+            seedIfEmpty: !sharedEntry.yjsDocumentHydrated,
+          });
+
+          if (typeof result === 'object' && result.type === 'migration-error') {
+            const problem = reportBoardProblem('yjs-hydrate', 'Schema migration failed', {
+              reason: result.reason,
+              legacy: result.legacy,
+              source: 'sync',
+            });
+            setStoreWithStatus({
+              status: 'error',
+              store,
+              error: problem,
+              connectionStatus: 'offline',
+            });
+            return;
+          }
+          sharedEntry.hydratedStore = store;
+          sharedEntry.yjsDocumentHydrated = true;
+        } catch (error) {
+          const problem = reportBoardProblem('yjs-hydrate', error, { ydocId, source: 'sync' });
+          setStoreWithStatus({
+            status: 'error',
+            store,
+            error: problem,
+            connectionStatus: 'offline',
+          });
+          return;
+        }
+      }
+
       syncListenersBound = true;
 
       /** Раньше таймер жил в Y.Map `timer` и попадал в персист документа; теперь только awareness — чистим наследие */
@@ -675,7 +633,7 @@ export function useYjsStore({
          * Не фильтруем по transaction.local — сетевые апдейты могут применяться "локально"
          * в Y.Doc. Нам нужно отсечь только эхо своих store->yjs транзакций.
          */
-        if (transaction.origin === 'user') return;
+        if (transaction.origin === 'user' || transaction.origin === store) return;
 
         const toRemove: DrRecord['id'][] = [];
         const toPut: DrRecord[] = [];
@@ -919,46 +877,6 @@ export function useYjsStore({
         });
       }
 
-      /** 5) initial seed / migrate (один раз на этот store — повторный loadSnapshot сбрасывает выделение) */
-      if (sharedEntry.hydratedStore !== store) {
-        try {
-          const result = hydrateBoardStoreFromYjs({
-            store,
-            yDoc,
-            yStore,
-            meta,
-            ydocId,
-            seedIfEmpty: !sharedEntry.yjsDocumentHydrated,
-          });
-
-          if (typeof result === 'object' && result.type === 'migration-error') {
-            const problem = reportBoardProblem('yjs-hydrate', 'Schema migration failed', {
-              reason: result.reason,
-              legacy: result.legacy,
-              source: 'sync',
-            });
-            setStoreWithStatus({
-              status: 'error',
-              store,
-              error: problem,
-              connectionStatus: 'offline',
-            });
-            return;
-          }
-          sharedEntry.hydratedStore = store;
-          sharedEntry.yjsDocumentHydrated = true;
-        } catch (error) {
-          const problem = reportBoardProblem('yjs-hydrate', error, { ydocId, source: 'sync' });
-          setStoreWithStatus({
-            status: 'error',
-            store,
-            error: problem,
-            connectionStatus: 'offline',
-          });
-          return;
-        }
-      }
-
       setStoreWithStatus({
         store,
         status: provider.synced || localYjsPreview ? 'synced-remote' : 'synced-local',
@@ -1066,7 +984,7 @@ export function useYjsStore({
     }
 
     return () => {
-      disposed = true;
+      sharedEntry.authErrors.delete(notifyAuthError);
       // Сначала дописываем pending в Y.Doc — иначе локальные удаления (ластик)
       // остаются только в store и не уходят в Hocuspocus.
       // Пачку «сняли весь документ» при размонтировании не пишем: это не очистка доски.
@@ -1078,7 +996,6 @@ export function useYjsStore({
 
       unsubs.forEach((fn) => fn());
 
-      provider.off('authenticationFailed', handleAuthFailed);
       provider.off('authenticated', handleAuthenticated);
 
       // ВАЖНО: НЕТ provider.detach() здесь!

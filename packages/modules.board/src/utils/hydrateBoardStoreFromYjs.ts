@@ -6,7 +6,7 @@ import {
   prepareLegacyYjsStoreSnapshot,
   repairMigratedBoardStore,
 } from './migrateLegacyTldrawSnapshot';
-import { ensureYjsStorePopulated, findLegacyBoardArray } from './parseYjsBoardDoc';
+import { clearLegacyTlArrays, findLegacyBoardArray } from './parseYjsBoardDoc';
 import { BOARD_SCHEMA_VERSION } from './yjsConstants';
 import {
   deleteYjsRecordFully,
@@ -104,7 +104,9 @@ export function hydrateBoardStoreFromYjs({
   ) as Record<string, DrRecord>;
   migratedStore = pruneBoardRecordsForPersistence(migratedStore);
 
-  const shouldWriteBack = prepared.wasLegacy || recordsNeedWriteBack(records, migratedStore);
+  const duplicate = source !== yStore.yarray;
+  const shouldWriteBack =
+    duplicate || prepared.wasLegacy || recordsNeedWriteBack(records, migratedStore);
 
   // Загрузка документа — чужое состояние, не жест пользователя. Иначе первый undo
   // сотрёт доску и уйдёт на сервер одним большим откатом.
@@ -112,8 +114,7 @@ export function hydrateBoardStoreFromYjs({
     loadSnapshot(store, { store: migratedStore, schema: ourSchema });
   });
 
-  ensureYjsStorePopulated(yDoc, ydocId, yStore);
-  if (legacySessionRecords.length > 0) {
+  if (!duplicate && legacySessionRecords.length > 0) {
     yDoc.transact(() => {
       for (const r of legacySessionRecords) deleteYjsRecordFully(yStore, r.id);
     }, 'init-cleanup-session');
@@ -131,8 +132,11 @@ export function hydrateBoardStoreFromYjs({
 
       meta.set('schema', ourSchema);
       meta.set('schemaVersion', nextBoardSchemaVersion(metaSchemaVersion, prepared.wasLegacy));
-    }, 'init');
+      // Переносим только проверенные записи. Исходный массив очищаем после записи.
+      if (duplicate) clearLegacyTlArrays(yDoc, `tl_${ydocId}`);
+    }, store);
   }
+  if (!duplicate) clearLegacyTlArrays(yDoc, `tl_${ydocId}`);
 
   return 'hydrated';
 }
