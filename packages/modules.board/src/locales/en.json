@@ -551,6 +551,7 @@
     "downloadStarted": "Download started...",
     "noConnection": "No connection",
     "loading": "Loading...",
+    "imageTooLargeToDisplay": "This image is too large for this device",
     "loadFailed": "Failed to load",
     "heavyImage": "Image hidden to keep the device responsive. Select it or zoom in",
     "crashedImage": "Couldn't display: the tab crashed last time. Tap to try again",

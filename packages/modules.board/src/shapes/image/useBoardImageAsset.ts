@@ -63,13 +63,14 @@ export function useBoardImageAsset({
     [editor, width, assetWidth, assetHeight, maxEdgeCap],
   );
   const src = asset?.props.src || preview || '';
-  const url = useBoardImageUrl({
+  const { url, blocked } = useBoardImageUrl({
     src,
     token: token ?? '',
     maxEdge,
     hint: pixels ?? undefined,
     moving,
     enabled: !culled,
+    guardOriginal: true,
   });
-  return { asset, url };
+  return { asset, url, blocked, culled, maxEdge, assetWidth, assetHeight };
 }

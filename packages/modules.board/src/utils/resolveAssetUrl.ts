@@ -5,7 +5,14 @@
 import { getAxiosInstance } from 'common.config';
 import { getFileUrl } from 'common.api';
 import { isPublicAssetSrc } from 'common.services';
-import { pickBlobKeysToEvict } from './blobBudget';
+import {
+  defaultBlobBudgetBytes,
+  HEAVY_IMAGE_BLOB_BYTES,
+  HEAVY_IMAGE_HANDOFF_MS,
+  HEAVY_IMAGE_IDLE_MS,
+  pickBlobKeysToEvict,
+} from './blobBudget';
+import { isMemoryConstrainedDevice } from './deviceBudget';
 import { blobToDataUrl } from './blobToDataUrl';
 import { getRegisteredTokens, unregisterToken } from './tokenRegistry';
 
@@ -19,6 +26,8 @@ type BlobSlot = {
   url: string;
   bytes: number;
   touched: number;
+  earlyImageEviction: boolean;
+  releasedAt?: number;
 };
 
 /**
@@ -27,6 +36,30 @@ type BlobSlot = {
  */
 const blobSlots = new Map<string, BlobSlot>();
 const blobPins = new Map<string, number>();
+const slotsByUrl = new Map<string, BlobSlot>();
+let evictionTimer: ReturnType<typeof setTimeout> | undefined;
+
+function scheduleImageEviction() {
+  clearTimeout(evictionTimer);
+  evictionTimer = undefined;
+  let total = 0;
+  let deadline = Infinity;
+  let pressureDeadline = Infinity;
+  const now = Date.now();
+  for (const slot of blobSlots.values()) {
+    total += slot.bytes;
+    if (slot.releasedAt === undefined || blobPins.has(slot.url)) continue;
+    const idleSince = Math.max(slot.touched, slot.releasedAt);
+    deadline = Math.min(deadline, idleSince + HEAVY_IMAGE_IDLE_MS);
+    if (idleSince + HEAVY_IMAGE_HANDOFF_MS > now) {
+      pressureDeadline = Math.min(pressureDeadline, idleSince + HEAVY_IMAGE_HANDOFF_MS);
+    }
+  }
+  if (total > defaultBlobBudgetBytes()) deadline = Math.min(deadline, pressureDeadline);
+  if (Number.isFinite(deadline)) {
+    evictionTimer = setTimeout(evictBlobSlots, Math.max(0, deadline - now));
+  }
+}
 
 const DATA_URL_CACHE_LIMIT = 12;
 
@@ -42,30 +75,55 @@ function evictBlobSlots() {
     if (!slot || blobPins.has(slot.url)) continue;
     URL.revokeObjectURL(slot.url);
     blobSlots.delete(key);
+    slotsByUrl.delete(slot.url);
   }
+  scheduleImageEviction();
 }
 
 /** Фигура держит URL, пока он стоит в `<img>`, `<canvas>` или `<audio>`. */
 export function retainBlobUrl(url: string | null | undefined): () => void {
   if (!url?.startsWith('blob:')) return () => {};
   blobPins.set(url, (blobPins.get(url) ?? 0) + 1);
+  let released = false;
   return () => {
+    if (released) return;
+    released = true;
     const next = (blobPins.get(url) ?? 1) - 1;
-    if (next <= 0) blobPins.delete(url);
-    else blobPins.set(url, next);
+    if (next <= 0) {
+      blobPins.delete(url);
+      const slot = slotsByUrl.get(url);
+      if (slot?.earlyImageEviction) slot.releasedAt = Date.now();
+    } else {
+      blobPins.set(url, next);
+    }
     evictBlobSlots();
   };
 }
 
 /** Кладёт blob в общий бюджет. Повтор того же ключа возвращает уже созданный URL. */
-export function rememberBlob(key: string, blob: Blob): string {
+export function rememberBlob(
+  key: string,
+  blob: Blob,
+  variant: 'original' | 'preview' = 'original',
+): string {
   const existing = blobSlots.get(key);
   if (existing) {
     existing.touched = Date.now();
     return existing.url;
   }
   const url = URL.createObjectURL(blob);
-  blobSlots.set(key, { url, bytes: blob.size, touched: Date.now() });
+  const slot = {
+    url,
+    bytes: blob.size,
+    touched: Date.now(),
+    earlyImageEviction:
+      variant === 'original' &&
+      blob.type.startsWith('image/') &&
+      blob.size >= HEAVY_IMAGE_BLOB_BYTES &&
+      isMemoryConstrainedDevice(),
+  };
+  blobSlots.set(key, slot);
+  slotsByUrl.set(url, slot);
   evictBlobSlots();
   return url;
 }
@@ -287,9 +345,14 @@ export async function resolveAssetAsDataUrl(src: string, token: string): Promise
   try {
     const blobUrl = await resolveAssetUrl(src, token);
     if (blobUrl.startsWith('data:')) return blobUrl;
-    const dataUrl = await blobUrlToDataUrl(blobUrl);
-    rememberDataUrl(src, dataUrl);
-    return dataUrl;
+    const release = retainBlobUrl(blobUrl);
+    try {
+      const dataUrl = await blobUrlToDataUrl(blobUrl);
+      rememberDataUrl(src, dataUrl);
+      return dataUrl;
+    } finally {
+      release();
+    }
   } catch {
     return null;
   }

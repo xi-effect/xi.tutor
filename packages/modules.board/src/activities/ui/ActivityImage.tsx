@@ -57,7 +57,7 @@ export function useActivityImageSrc(src?: string, cssWidth?: number) {
     maxEdge: Math.max(1, Math.round(layoutWidth * zoomStep * (window.devicePixelRatio || 1))),
     moving,
     enabled: layoutWidth > 0,
-  });
+  }).url;
 }
 
 export function ActivityImage({

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const resolveAssetUrl = vi.fn(async () => 'blob:original');
 const getCachedBlobUrl = vi.fn((): string | undefined => undefined);
@@ -9,6 +9,7 @@ vi.mock('../resolveAssetUrl', () => ({
     (resolveAssetUrl as (...a: unknown[]) => unknown)(...args),
   getCachedBlobUrl: (...args: unknown[]) =>
     (getCachedBlobUrl as (...a: unknown[]) => unknown)(...args),
+  retainBlobUrl: () => () => {},
   rememberBlob: (...args: unknown[]) => (rememberBlob as (...a: unknown[]) => unknown)(...args),
 }));
 vi.mock('../boardProblem', () => ({ reportBoardProblem: vi.fn() }));
@@ -197,4 +198,64 @@ it('skips abandoned queued resizes without poisoning the original-image fallback
   fetchMock.mockResolvedValue({ ok: false });
   await resolveDisplayImageUrl('stale', 'token', 900, { w: 3000, h: 2000 });
   expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
+describe('guarded board image display', () => {
+  function raster(w: number, h: number) {
+    const header = new Uint8Array(33);
+    header.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    header.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8);
+    new DataView(header.buffer).setUint32(16, w);
+    new DataView(header.buffer).setUint32(20, h);
+    return { ok: true, blob: async () => new Blob([header], { type: 'image/png' }) };
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('navigator', { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5 });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('blocks a known oversized image before requesting the file', async () => {
+    const { resolveDisplayImageUrl, BoardImageTooLargeError } = await import('../displayImage');
+    await expect(
+      resolveDisplayImageUrl('known', 'token', null, { w: 8000, h: 12000 }, undefined, {
+        guardOriginal: true,
+      }),
+    ).rejects.toBeInstanceOf(BoardImageTooLargeError);
+    expect(resolveAssetUrl).not.toHaveBeenCalled();
+  });
+
+  it.each([null, 900, 4096])(
+    'blocks the original from a 96 MP header at maxEdge %s',
+    async (maxEdge) => {
+      const bitmap = vi.fn();
+      vi.stubGlobal('createImageBitmap', bitmap);
+      vi.stubGlobal('OffscreenCanvas', class {});
+      fetchMock.mockResolvedValue(raster(8000, 12000));
+      const { resolveDisplayImageUrl, BoardImageTooLargeError } = await import('../displayImage');
+      await expect(
+        resolveDisplayImageUrl('legacy', 'token', maxEdge, { w: 1000, h: 1500 }, undefined, {
+          guardOriginal: true,
+          ignoreNegativeCache: true,
+        }),
+      ).rejects.toBeInstanceOf(BoardImageTooLargeError);
+      expect(bitmap).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps ordinary images and the unguarded export path working', async () => {
+    fetchMock.mockResolvedValue(raster(1000, 1500));
+    const { resolveDisplayImageUrl } = await import('../displayImage');
+    expect(
+      await resolveDisplayImageUrl('control', 'token', null, undefined, undefined, {
+        guardOriginal: true,
+      }),
+    ).toBe('blob:original');
+    fetchMock.mockClear();
+    expect(await resolveDisplayImageUrl('export', 'token', null, { w: 8000, h: 12000 })).toBe(
+      'blob:original',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
