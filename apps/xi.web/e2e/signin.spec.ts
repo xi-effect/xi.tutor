@@ -175,6 +175,41 @@ test.describe('Signin', () => {
     expect(signinPosts).toBe(1);
   });
 
+  test('Socket.IO не блокирует расписание и отменяет переподключение при выходе', async ({
+    page,
+  }) => {
+    const user = mockUser({ onboarding_stage: 'completed', default_layout: 'tutor' });
+    await mockAuthenticatedSession(page, user);
+    let attempts = 0;
+    let closedByClient = false;
+
+    await page.routeWebSocket(/api\.sovlium\.ru\/socket\.io\//, (socket) => {
+      attempts += 1;
+      if (attempts === 1) {
+        socket.close({ code: 1011, reason: 'Temporary interruption' });
+        return;
+      }
+
+      // Второй транспорт открыт, но Socket.IO ещё ждёт серверный handshake.
+      socket.onClose(() => {
+        closedByClient = true;
+      });
+    });
+
+    await page.goto('/schedule');
+    await expect(page.locator('[data-lesson-capture-root]')).toBeVisible();
+    await expect.poll(() => attempts).toBe(2);
+
+    await mockUnauthenticatedSession(page);
+    await page.locator('#hints-button').click();
+    await page.getByRole('menuitem', { name: 'Выйти', exact: true }).click();
+    await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+
+    await expect(page.getByRole('heading', { name: 'Вход в аккаунт' })).toBeVisible();
+    await expect.poll(() => closedByClient, { timeout: 5000 }).toBe(true);
+    expect(attempts).toBe(2);
+  });
+
   test('краткий обрыв сети при refresh не открывает /signin', async ({ page }) => {
     const user = mockUser({ onboarding_stage: 'completed', default_layout: 'tutor' });
     await mockAuthenticatedSessionWithNetworkBlip(page, user, 1);
