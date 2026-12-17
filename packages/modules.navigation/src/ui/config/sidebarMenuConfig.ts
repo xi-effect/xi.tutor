@@ -1,10 +1,35 @@
-import { BookOpened, Calendar, Group, Home, Payments, PersonalData, Task } from '@xipkg/icons';
+import {
+  BookOpened,
+  Calendar,
+  Group,
+  Home,
+  Payments,
+  PersonalData,
+  Task,
+  TaskFile,
+} from '@xipkg/icons';
 import { type ComponentType } from 'react';
 
 type TopMenuItem = {
   id: string;
-  titleKey: 'home' | 'schedule' | 'classrooms' | 'students' | 'materials' | 'mathBank' | 'payments';
-  url: '/' | '/schedule' | '/classrooms' | '/students' | '/materials' | '/bank' | '/payments';
+  titleKey:
+    | 'home'
+    | 'schedule'
+    | 'classrooms'
+    | 'students'
+    | 'materials'
+    | 'homework'
+    | 'mathBank'
+    | 'payments';
+  url:
+    | '/'
+    | '/schedule'
+    | '/classrooms'
+    | '/students'
+    | '/materials'
+    | '/homework'
+    | '/bank'
+    | '/payments';
   icon: ComponentType<{ className?: string; theme?: string }>;
 };
 
@@ -43,6 +68,12 @@ export const getTopMenuConfig = (isTutor: boolean): TopMenuItem[] => {
         titleKey: 'materials',
         url: '/materials',
         icon: BookOpened,
+      },
+      {
+        id: 'homework-menu-item',
+        titleKey: 'homework',
+        url: '/homework',
+        icon: TaskFile,
       },
       {
         id: 'bank-menu-item',
