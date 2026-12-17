@@ -48,6 +48,25 @@ describe('fetchFreshContentToken', () => {
     vi.mocked(getAxiosInstance).mockResolvedValue(axiosMock as never);
   });
 
+  it('объединяет параллельные запросы Yjs и аудио, но разрешает следующий после отказа', async () => {
+    const client = new QueryClient();
+    const key = [MaterialsQueryKey.StorageItem, 'material-1'];
+    const request = { ydocId: 'doc', rejectedToken: 'old' };
+    client.setQueryData(key, { ydoc_id: 'doc', content_token: 'old' });
+    axiosMock
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ data: { ydoc_id: 'doc', content_token: 'fresh' } });
+    await expect(
+      Promise.all([
+        fetchFreshContentToken(client, request),
+        fetchFreshContentToken(client, request),
+      ]),
+    ).resolves.toEqual([null, null]);
+    expect(axiosMock).toHaveBeenCalledOnce();
+    await expect(fetchFreshContentToken(client, request)).resolves.toBe('fresh');
+    expect(axiosMock).toHaveBeenCalledTimes(2);
+  });
+
   it('обновляет только токен, если материал переименовали во время запроса', async () => {
     const client = new QueryClient();
     const key = [MaterialsQueryKey.StorageItem, 'material-1'];

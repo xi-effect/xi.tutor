@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { bindBoardAuth, type BoardAuthEntry } from '../boardAuth';
 const mocks = vi.hoisted(() => ({
   recover: vi.fn(),
@@ -20,7 +20,18 @@ vi.mock('i18next', () => ({ default: { t: () => 'auth' } }));
 
 function setup() {
   const handlers = new Map<string, (args: { reason: string }) => void>();
-  const socket = { disconnect: vi.fn() };
+  const socket = {
+    status: 'connected',
+    shouldConnect: true,
+    disconnect: vi.fn(() => {
+      socket.status = 'disconnected';
+      socket.shouldConnect = false;
+    }),
+    connect: vi.fn(async () => {
+      socket.status = 'connected';
+      socket.shouldConnect = true;
+    }),
+  };
   const provider = {
     configuration: { websocketProvider: socket },
     sendToken: vi.fn(async () => {}),
@@ -37,7 +48,8 @@ function setup() {
     authErrors: new Set([main, pip]),
   };
   bindBoardAuth(entry, 'doc');
-  const reject = () => handlers.get('authenticationFailed')!({ reason: 'permission-denied' });
+  const reject = (reason = 'permission-denied') =>
+    handlers.get('authenticationFailed')!({ reason });
   return { entry, main, pip, provider, socket, reject, handlers };
 }
 describe('авторизация общей доски', () => {
@@ -74,5 +86,90 @@ describe('авторизация общей доски', () => {
     handlers.get('authenticated')!({ reason: '' });
     reject();
     expect(mocks.recover).toHaveBeenCalledTimes(2);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('позволяет повторить подключение после сбоя connect с активным shouldConnect', async () => {
+    vi.useFakeTimers();
+    const { entry, reject, socket, main } = setup();
+    socket.connect.mockImplementationOnce(async () => {
+      socket.shouldConnect = true;
+      throw new Error('offline');
+    });
+    reject('Server Error');
+    await vi.runAllTimersAsync();
+    expect(main).toHaveBeenCalledOnce();
+    entry.retryAuth?.();
+    await vi.runAllTimersAsync();
+    expect(socket.connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('Server Error: ждёт 1 и 3 секунды, затем даёт повторить вручную без второго сокета', async () => {
+    vi.useFakeTimers();
+    const { entry, reject, socket, main, pip, handlers } = setup();
+    reject('Server Error');
+    reject('Server Error');
+    await vi.advanceTimersByTimeAsync(999);
+    expect(socket.connect).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(socket.connect).toHaveBeenCalledOnce();
+    reject('Server Error');
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(socket.connect).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(socket.connect).toHaveBeenCalledTimes(2);
+    expect(main).not.toHaveBeenCalled();
+    reject('Server Error');
+    await vi.runAllTimersAsync();
+    expect(socket.connect).toHaveBeenCalledTimes(2);
+    expect(main).toHaveBeenCalledOnce();
+    expect(pip).toHaveBeenCalledOnce();
+    expect(mocks.recover).not.toHaveBeenCalled();
+    entry.retryAuth?.();
+    entry.retryAuth?.();
+    await vi.runAllTimersAsync();
+    expect(socket.connect).toHaveBeenCalledTimes(3);
+    handlers.get('authenticated')!({ reason: '' });
+    reject('Server Error');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(socket.connect).toHaveBeenCalledTimes(4);
+  });
+
+  it.each(['release', 'authenticated'])('отменяет отложенное подключение при %s', async (mode) => {
+    vi.useFakeTimers();
+    const { entry, handlers, reject, socket } = setup();
+    reject('Server Error');
+    if (mode === 'release') entry.refs = 0;
+    else handlers.get('authenticated')!({ reason: '' });
+    await vi.runAllTimersAsync();
+    expect(socket.connect).not.toHaveBeenCalled();
+    expect(mocks.report).not.toHaveBeenCalled();
+  });
+
+  it('для YDoc not found перепроверяет тот же документ один раз', async () => {
+    mocks.recover.mockResolvedValue('refreshed');
+    const { entry, reject, main } = setup();
+    reject('YDoc not found');
+    reject('YDoc not found');
+    await entry.tokenRecovery?.promise;
+    expect(mocks.recover).toHaveBeenCalledWith(
+      expect.objectContaining({ ydocId: 'doc', rejectedToken: 'old' }),
+    );
+    expect(main).not.toHaveBeenCalled();
+    entry.attemptedToken = entry.storageToken = 'fresh';
+    reject('YDoc not found');
+    expect(mocks.recover).toHaveBeenCalledOnce();
+    expect(main).toHaveBeenCalledOnce();
+  });
+
+  it('не делает автоматический повтор для окончательного отказа', () => {
+    const { reject, socket, main } = setup();
+    reject('Forbidden');
+    expect(mocks.recover).not.toHaveBeenCalled();
+    expect(socket.connect).not.toHaveBeenCalled();
+    expect(main).toHaveBeenCalledOnce();
   });
 });

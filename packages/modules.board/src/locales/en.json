@@ -862,6 +862,8 @@
     }
   },
   "problem": {
+    "connection": "Could not connect to the board.",
+    "retry": "Try again",
     "board": "The board failed to open. Refresh the page.",
     "activity": "The activity failed to open"
   }

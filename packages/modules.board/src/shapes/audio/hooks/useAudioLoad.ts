@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import i18n from 'i18next';
 import { useYjsContext } from '../../../providers/YjsContext';
 import { reportBoardProblem } from '../../../utils/boardProblem';
-import { resolveAssetUrl } from '../../../utils/resolveAssetUrl';
+import { createAudioLoader, shouldReportAudioError } from './audioLoader';
 import { useRetainedBlobUrl } from '../../../utils/useRetainedBlobUrl';
 import {
   audioWaveformCache,
@@ -25,8 +25,16 @@ function waitForIdle(): Promise<void> {
 }
 
 export function useAudioLoad(shape: AudioShape, shouldLoad: boolean) {
-  const { token } = useYjsContext();
+  const { token, provider } = useYjsContext();
   const { src, fileName } = shape.props;
+
+  const ydocId = provider.configuration.name;
+  const loader = useMemo(() => createAudioLoader(src, ydocId), [src, ydocId]);
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    loader.retry();
+    setAttempt((n) => n + 1);
+  };
 
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [waveform, setWaveform] = useState<number[]>([]);
@@ -41,14 +49,15 @@ export function useAudioLoad(shape: AudioShape, shouldLoad: boolean) {
     const key = `${src}::${token}::${fileName}`;
     if (loadedKeyRef.current === key) return;
 
+    loadedKeyRef.current = null;
     let cancelled = false;
     setStatus('loading');
     setError(null);
 
     (async () => {
       try {
-        const url = await resolveAssetUrl(src, token);
-        if (cancelled) return;
+        const url = await loader.load(token, () => cancelled);
+        if (!url || cancelled) return;
 
         const playable = await toPlayableAudioUrl(url, fileName || '');
         if (cancelled) {
@@ -75,21 +84,21 @@ export function useAudioLoad(shape: AudioShape, shouldLoad: boolean) {
         const waveformData = await audioWaveformCache.get(url);
         if (!cancelled) setWaveform(waveformData);
       } catch (err) {
-        reportBoardProblem('audio-load', err, { shapeId: shape.id });
-        if (!cancelled) {
-          loadedKeyRef.current = null;
-          setError(i18n.t('audio.loadError', { ns: 'board' }));
-          setStatus('error');
-        }
+        if (cancelled) return;
+        if (shouldReportAudioError(err))
+          reportBoardProblem('audio-load', err, { shapeId: shape.id });
+        loadedKeyRef.current = null;
+        setError(i18n.t('audio.loadError', { ns: 'board' }));
+        setStatus('error');
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [shouldLoad, src, token, fileName, shape.id]);
+  }, [shouldLoad, src, token, fileName, shape.id, loader, attempt]);
 
   useRetainedBlobUrl(blobUrl);
 
-  return { blobUrl, waveform, status, error };
+  return { blobUrl, waveform, status, error, retry };
 }

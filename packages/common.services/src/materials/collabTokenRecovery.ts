@@ -89,14 +89,37 @@ function matchesRejectedToken(
   return Boolean(rejectedToken) && data.content_token === rejectedToken;
 }
 
+type TokenRequest = { rejectedToken: string; ydocId: string };
+
+// Аудио, PiP и Yjs могут одновременно получить отказ для одного документа.
+// Удаляем запись сразу после завершения, чтобы следующий ручной повтор был независим.
+const pendingTokens = new WeakMap<QueryClient, Map<string, Promise<string | null>>>();
+
+export function fetchFreshContentToken(
+  client: QueryClient,
+  request: TokenRequest,
+): Promise<string | null> {
+  const key = JSON.stringify([request.ydocId, request.rejectedToken]);
+  let requests = pendingTokens.get(client);
+  if (!requests) {
+    requests = new Map();
+    pendingTokens.set(client, requests);
+  }
+  const pending = requests.get(key);
+  if (pending) return pending;
+  const result = requestContentToken(client, request).finally(() => requests.delete(key));
+  requests.set(key, result);
+  return result;
+}
+
 /**
  * Повторно читает storage-item из кэша react-query и кладёт свежий content_token
  * обратно в кэш. Ошибка запроса кэш не трогает: открытая доска и редактор остаются на месте.
  * Возвращает токен только если он отличается от отклонённого.
  */
-export async function fetchFreshContentToken(
+async function requestContentToken(
   queryClient: QueryClient,
-  { rejectedToken, ydocId }: { rejectedToken: string; ydocId: string },
+  { rejectedToken, ydocId }: TokenRequest,
 ): Promise<string | null> {
   if (!rejectedToken && !ydocId) return null;
 

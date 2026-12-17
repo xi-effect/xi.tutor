@@ -10,6 +10,8 @@ import { toast } from 'sonner';
 import i18n from 'i18next';
 import { reportBoardProblem } from './boardProblem';
 
+const SERVER_RETRY_MS = [1000, 3000];
+
 export type BoardAuthEntry = {
   refs: number;
   provider: HocuspocusProvider;
@@ -18,32 +20,78 @@ export type BoardAuthEntry = {
   tokenRecovery: CollabRecovery | null;
   /** Токен последней попытки авторизации может отличаться от текущего значения из props. */
   attemptedToken: string;
+  retryAuth?: () => void;
+  retryTimer?: ReturnType<typeof setTimeout>;
   authErrors: Set<(error: Error) => void>;
 };
 
 export function bindBoardAuth(entry: BoardAuthEntry, ydocId: string) {
   const { provider } = entry;
   const socket = provider.configuration.websocketProvider;
+  let attempts = 0;
+  let generation = 0;
+  const reset = () => {
+    generation++;
+    attempts = 0;
+    clearTimeout(entry.retryTimer);
+    entry.retryTimer = undefined;
+    entry.tokenRecovery = null;
+  };
   const fail = (reason: string) => {
+    socket.disconnect();
+    entry.tokenRecovery = null;
     if (!entry.authErrors.size) return;
     const error = reportBoardProblem('yjs-auth', `Authentication failed: ${reason}`, { reason });
     entry.authErrors.forEach((notify) => notify(error));
   };
-  provider.on('authenticated', () => {
-    entry.tokenRecovery = null;
-  });
+  // Не пересоздаём Y.Doc или store. После reconnect Hocuspocus синхронизирует
+  // изменения по векторам состояния, включая правки, сделанные до обрыва.
+  const reconnect = (delay: number) => {
+    socket.disconnect();
+    const current = generation;
+    entry.retryTimer = setTimeout(async () => {
+      entry.retryTimer = undefined;
+      if (!entry.refs || current !== generation) return;
+      if (socket.shouldConnect) return;
+      if (socket.status !== 'disconnected') {
+        fail('Socket close timed out');
+        return;
+      }
+      try {
+        await socket.connect();
+      } catch {
+        if (entry.refs && current === generation) fail('Socket reconnect failed');
+      }
+    }, delay);
+  };
+  entry.retryAuth = () => {
+    if (!entry.refs || entry.retryTimer !== undefined || socket.shouldConnect) return;
+    reset();
+    reconnect(socket.status === 'disconnected' ? 0 : SERVER_RETRY_MS[0]);
+  };
+  provider.on('authenticated', reset);
   provider.on('authenticationFailed', ({ reason }: onAuthenticationFailedParameters) => {
+    if (!entry.refs || entry.retryTimer !== undefined) return;
     const rejectedToken = entry.attemptedToken;
     if (rejectedToken !== entry.storageToken) {
       if (!entry.tokenRecovery) void provider.sendToken().catch(() => fail('Token resend failed'));
       return;
     }
     if (entry.tokenRecovery?.token === rejectedToken) return;
-    if (entry.tokenRecovery || !isRecoverableCollabAuthReason(reason)) {
-      socket.disconnect();
+    if (reason === 'Server Error' && attempts < SERVER_RETRY_MS.length) {
+      reconnect(SERVER_RETRY_MS[attempts++]);
+      return;
+    }
+    // Для отсутствующего документа перепроверяем storage-item один раз.
+    // recoverCollabSocket принимает новый токен только для того же ydoc_id.
+    if (
+      entry.tokenRecovery ||
+      !(reason === 'YDoc not found' || isRecoverableCollabAuthReason(reason))
+    ) {
       fail(reason);
       return;
     }
+    const current = generation;
     const recovery = shareCollabRecovery(null, rejectedToken, () =>
       recoverCollabSocket({
         socket,
@@ -53,7 +101,7 @@ export function bindBoardAuth(entry: BoardAuthEntry, ydocId: string) {
         applyToken: (token) => {
           entry.storageToken = token;
         },
-        shouldReconnect: () => entry.refs > 0,
+        shouldReconnect: () => current === generation && entry.refs > 0,
       }),
     );
     entry.tokenRecovery = recovery;

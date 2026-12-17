@@ -16,7 +16,7 @@ import { isMemoryConstrainedDevice } from './deviceBudget';
 import { blobToDataUrl } from './blobToDataUrl';
 import { getRegisteredTokens, unregisterToken } from './tokenRegistry';
 
-function getAxiosStatus(err: unknown): number | undefined {
+export function getAxiosStatus(err: unknown): number | undefined {
   if (typeof err !== 'object' || err === null) return undefined;
   const response = (err as { response?: { status?: number } }).response;
   return response?.status;
@@ -152,6 +152,7 @@ const inFlightCache = new Map<string, Promise<string>>();
  * из буфера обмена) всё ещё может попробовать.
  */
 const negativeCache = new Map<string, number>();
+export class CachedAssetError extends Error {}
 const NEGATIVE_CACHE_TTL_MS = 30_000;
 
 function makeCacheKey(src: string, token: string): string {
@@ -228,18 +229,17 @@ export async function resolveAssetUrl(
   if (cached) return cached;
 
   const primaryKey = makeCacheKey(src, token);
+  const existing = inFlightCache.get(primaryKey);
+  if (existing) return existing;
 
   if (!options?.ignoreNegativeCache) {
     const negExpiry = negativeCache.get(primaryKey);
     if (negExpiry !== undefined && Date.now() < negExpiry) {
-      throw new Error(`[resolveAssetUrl] asset in negative cache: ${src}`);
+      throw new CachedAssetError('[resolveAssetUrl] asset in negative cache');
     }
   } else {
     negativeCache.delete(primaryKey);
   }
-
-  const existing = inFlightCache.get(primaryKey);
-  if (existing) return existing;
 
   const url = isFullUrl(src) ? src : getFileUrl(src);
 

@@ -36,7 +36,7 @@ import { createAssetTokenHolder, myAssetStore } from '../features/imageStore';
 import { boardStoreShapeUtils } from '../shapes/boardShapeUtils';
 import { commentCustomRecords } from '../comments/commentRecords';
 import { putCachedBoardDoc } from '../utils/boardDocCache';
-import { reportBoardProblem } from '../utils/boardProblem';
+import { BoardProblem, reportBoardProblem } from '../utils/boardProblem';
 import { hydrateBoardStoreFromYjs } from '../utils/hydrateBoardStoreFromYjs';
 import {
   deleteYjsRecordFully,
@@ -80,6 +80,7 @@ type StoreWithStatusExt = {
 export type CameraState = { x: number; y: number; z: number };
 
 export type ExtendedStoreStatus = {
+  retryAuth?: () => void;
   store: DrStore;
   status: DrStoreWithStatus['status'];
   error?: Error;
@@ -255,12 +256,25 @@ function getOrCreateShared(
   return entry;
 }
 
-function connectSharedProvider(provider: HocuspocusProvider) {
+function connectSharedProvider(entry: SharedEntry) {
+  const { provider } = entry;
+  if (entry.tokenRecovery || entry.retryTimer !== undefined) return;
   provider.attach();
   const socket = provider.configuration.websocketProvider;
   // Повторный connect отменяет выполняющуюся попытку Hocuspocus.
   if (!socket.shouldConnect && socket.status === WebSocketStatus.Disconnected) {
-    void socket.connect();
+    void socket.connect().catch(() => {
+      if (
+        !entry.refs ||
+        !entry.authErrors.size ||
+        entry.retryTimer !== undefined ||
+        entry.tokenRecovery
+      )
+        return;
+      socket.disconnect();
+      const error = reportBoardProblem('yjs-auth', 'Socket connection failed');
+      entry.authErrors.forEach((notify) => notify(error));
+    });
   }
 }
 
@@ -275,6 +289,7 @@ function releaseShared(entry: SharedEntry) {
 
     if (entry.refs > 0) return;
 
+    clearTimeout(entry.retryTimer);
     try {
       entry.provider.detach();
     } catch {
@@ -387,7 +402,7 @@ export function useYjsStore({
     // Иначе при 2 потребителях или StrictMode будет "чужой" cleanup ронять сокет.
     // Без token не коннектимся — иначе Hocuspocus получит пустой auth.
     if (!localYjsPreview && sharedEntry.storageToken) {
-      connectSharedProvider(provider);
+      connectSharedProvider(sharedEntry);
     }
 
     const unsubs: Array<() => void> = [];
@@ -521,6 +536,7 @@ export function useYjsStore({
       if (syncListenersBound) {
         setStoreWithStatus((prev) => ({
           ...prev,
+          error: undefined,
           status: provider.synced || localYjsPreview ? 'synced-remote' : 'synced-local',
           connectionStatus: provider.synced ? 'online' : 'offline',
         }));
@@ -1022,7 +1038,7 @@ export function useYjsStore({
   useLayoutEffect(() => {
     if (!storageToken || localYjsPreview) return;
     sharedEntry.storageToken = storageToken;
-    connectSharedProvider(provider);
+    connectSharedProvider(sharedEntry);
   }, [storageToken, sharedEntry, provider, localYjsPreview]);
 
   function toggleReadonly() {
@@ -1039,17 +1055,39 @@ export function useYjsStore({
     );
   }
 
+  const localCameraKey = (userId: string) => `board-camera:${userId}:${cacheBoardId ?? ydocId}`;
+
+  function isCameraState(v: unknown): v is CameraState {
+    if (typeof v !== 'object' || !v) return false;
+    const c = v as Record<string, unknown>;
+    return typeof c.x === 'number' && typeof c.y === 'number' && typeof c.z === 'number';
+  }
+
   function getUserCamera(): CameraState | undefined {
     const id = currentUser?.id?.toString();
     if (!id) return undefined;
+    // localStorage пишется синхронно на pagehide, поэтому переживает перезагрузку вкладки
+    try {
+      const raw = localStorage.getItem(localCameraKey(id));
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (isCameraState(parsed)) return parsed;
+      }
+    } catch {
+      /* localStorage недоступен */
+    }
     const v = userCamerasMap.get(id);
-    if (typeof v !== 'object' || !v || !('x' in v) || !('y' in v) || !('z' in v)) return undefined;
-    return v as CameraState;
+    return isCameraState(v) ? v : undefined;
   }
 
   function setUserCamera(camera: CameraState) {
     const id = currentUser?.id?.toString();
     if (!id) return;
+    try {
+      localStorage.setItem(localCameraKey(id), JSON.stringify(camera));
+    } catch {
+      /* localStorage недоступен */
+    }
     yDoc.transact(() => {
       userCamerasMap.set(id, camera);
     }, 'user-camera');
@@ -1083,6 +1121,10 @@ export function useYjsStore({
     store,
     status: storeWithStatus.status,
     error: storeWithStatus.error,
+    retryAuth:
+      storeWithStatus.error instanceof BoardProblem && storeWithStatus.error.area === 'yjs-auth'
+        ? sharedEntry.retryAuth
+        : undefined,
     connectionStatus: storeWithStatus.connectionStatus,
 
     toggleReadonly,
