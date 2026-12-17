@@ -13,6 +13,9 @@ import { fillSigninForm, submitSignin } from './fixtures/forms';
 
 test.describe('Signin', () => {
   test.beforeEach(async ({ page }) => {
+    // Mocks registered by each test take precedence; no request should reach production.
+    await page.route('https://api.sovlium.ru/**', (route) => route.abort());
+    await page.route('https://umami.sovlium.ru/**', (route) => route.abort());
     await mockNoise(page);
   });
 
@@ -107,15 +110,69 @@ test.describe('Signin', () => {
       }
     });
 
-    await page.goto('/signin?redirect=/calendar');
+    await page.goto('/signin?redirect=/schedule');
     await fillSigninForm(page, user.email, 'password1');
 
     home.markAuthenticated();
     await submitSignin(page);
 
-    await expect(page).toHaveURL(/\/calendar/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/schedule/, { timeout: 15_000 });
     // Один home до входа и один после, уже с кукой. Ретрая на 401 нет.
-    expect(finishedHomes).toBe(2);
+    await expect.poll(() => finishedHomes).toBe(2);
+  });
+
+  test('повторяет загрузку профиля после двух 503 без повторного signin', async ({ page }) => {
+    const user = mockUser({ onboarding_stage: 'completed', default_layout: 'tutor' });
+    const home = await mockHomeAfterAuth(page, user);
+    await mockSigninSuccess(page);
+
+    let signinPosts = 0;
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().endsWith('/user-service/signin/')) {
+        signinPosts += 1;
+      }
+    });
+
+    await page.goto('/signin?redirect=/schedule');
+    await fillSigninForm(page, user.email, 'password1');
+    home.markAuthenticated(2);
+    await submitSignin(page);
+
+    const profileError = page.getByRole('heading', { name: 'Не удалось загрузить профиль' });
+    await expect(profileError).toBeVisible();
+    const profileLoaded = page.waitForResponse(
+      (response) => response.url().endsWith('/users/current/home/') && response.status() === 200,
+    );
+    await page.getByRole('button', { name: 'Повторить', exact: true }).click();
+    await profileLoaded;
+    await expect(profileError).toHaveCount(0);
+    await expect(page).toHaveURL(/\/schedule/);
+    await expect(page.locator('[data-lesson-capture-root]')).toBeVisible();
+    expect(signinPosts).toBe(1);
+  });
+
+  test('показывает таймаут signin и не отправляет пароль повторно', async ({ page }) => {
+    await mockUnauthenticatedSession(page);
+    await mockSigninSuccess(page);
+    let signinPosts = 0;
+
+    await page.route('**/api/public/user-service/signin/', async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      signinPosts += 1;
+      // Оставляем запрос без ответа: должен сработать клиентский таймаут.
+    });
+
+    await page.goto('/signin');
+    await fillSigninForm(page, 'user@example.com', 'password1');
+    await submitSignin(page);
+    await expect(page.getByText('Не дождались ответа. Попробуйте войти ещё раз.')).toBeVisible({
+      timeout: 16_000,
+    });
+    await expect(page.getByRole('button', { name: 'Войти' })).toBeEnabled();
+    expect(signinPosts).toBe(1);
   });
 
   test('краткий обрыв сети при refresh не открывает /signin', async ({ page }) => {
