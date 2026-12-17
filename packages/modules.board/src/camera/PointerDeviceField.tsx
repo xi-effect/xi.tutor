@@ -21,7 +21,7 @@ export function PointerDeviceField() {
             role="radio"
             aria-checked={preference === device}
             onClick={() => setPreference(device)}
-            className="hover:bg-background-page flex w-full items-center gap-3 rounded-lg px-1 py-2 text-left"
+            className="hover:bg-background-subtle flex w-full cursor-pointer appearance-none items-center gap-3 rounded-lg bg-transparent px-1 py-2 text-left"
             data-umami-event="board-pointer-device"
             data-umami-event-device={device}
           >
