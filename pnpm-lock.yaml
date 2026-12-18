@@ -61,6 +61,9 @@ importers:
       '@jitsi/robotjs':
         specifier: 0.6.24
         version: 0.6.24
+      common.webm-seek:
+        specifier: workspace:*
+        version: link:../../packages/common.webm-seek
       electron-log:
         specifier: ^5.4.3
         version: 5.4.4
@@ -1216,6 +1219,8 @@ importers:
       vitest:
         specifier: ^4.1.10
         version: 4.1.12(@types/node@20.19.43)(vite@8.3.8)
+
+  packages/common.webm-seek: {}
 
   packages/features.avatar.editor:
     dependencies:
@@ -4227,6 +4232,9 @@ importers:
       common.utils:
         specifier: workspace:*
         version: link:../common.utils
+      common.webm-seek:
+        specifier: workspace:*
+        version: link:../common.webm-seek
       fix-webm-duration:
         specifier: ^1.0.6
         version: 1.0.6

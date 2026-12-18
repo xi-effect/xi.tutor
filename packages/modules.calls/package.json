@@ -25,6 +25,7 @@
     "common.platform": "workspace:*",
     "common.services": "workspace:*",
     "common.utils": "workspace:*",
+    "common.webm-seek": "workspace:*",
     "fix-webm-duration": "^1.0.6",
     "i18next": "24.2.2",
     "modules.board": "workspace:*",

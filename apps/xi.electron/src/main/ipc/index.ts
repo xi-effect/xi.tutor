@@ -54,6 +54,7 @@ import {
   reportLessonRecordingPresence,
   reportLessonRecordingStatus,
   requestLessonRecordingStop,
+  revealLessonRecording,
   writeLessonRecording,
 } from '../lesson-recording';
 import { syncGlobalShortcuts } from '../shortcuts';
@@ -371,16 +372,20 @@ export function registerIpc(options: {
 
   handle(IPC.recordingClose, async (event, input) => closeLessonRecording(event, input));
 
+  handle(IPC.recordingReveal, async (event, input) =>
+    revealLessonRecording(event, input, getMainWindow),
+  );
+
   handle(IPC.recordingDiscard, async (event, input) => discardLessonRecording(event, input));
 
   handle(IPC.recordingRequestStop, async (event) => requestLessonRecordingStop(event, conference));
 
   handle(IPC.recordingReportStatus, async (event, input) => {
-    reportLessonRecordingStatus(event, input, getMainWindow);
+    reportLessonRecordingStatus(event, input, getMainWindow, conference);
   });
 
   handle(IPC.recordingReportPresence, async (event, input) => {
-    reportLessonRecordingPresence(event, input, getMainWindow);
+    reportLessonRecordingPresence(event, input, getMainWindow, conference);
   });
 
   handle(IPC.shortcutsSync, async (event, input) => {

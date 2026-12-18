@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { subscribeDisplayCaptureAudio } from 'common.platform';
 import { useCurrentUser } from 'common.services';
 import {
@@ -12,6 +12,8 @@ import {
 } from '@xipkg/calls-hooks';
 import { useLessonRecordingControlsStore } from '@xipkg/calls-store';
 import { RecordingBar } from './RecordingBar';
+import { useBrowserRecordingDownloads } from './RecordingReadyToast';
+import { BrowserRecordingDownloads } from './BrowserRecordingDownloads';
 import { ConferenceAudioMixer } from './audioMixer';
 import { LessonRecorder } from './LessonRecorder';
 import { captureLessonTab, mapCaptureError, sourcesAlongsidePlayback } from './capture';
@@ -25,7 +27,7 @@ import {
   trackLessonRecordingFailed,
   trackLessonRecordingStarted,
 } from './analytics';
-import type { LessonRecordingFailureReason } from './types';
+import type { BrowserRecordingDownload, LessonRecordingFailureReason } from './types';
 
 type Phase = 'idle' | 'starting' | 'recording' | 'stopping';
 
@@ -36,7 +38,13 @@ const ERROR_KEYS: Partial<Record<LessonRecordingFailureReason, string>> = {
   conference_unavailable: 'conferenceUnavailable',
 };
 
-export function BrowserLessonRecording() {
+function BrowserLessonRecording({
+  ownerId,
+  showReady,
+}: {
+  ownerId: string | null;
+  showReady: (file: BrowserRecordingDownload) => void;
+}) {
   const { t } = useTranslation('lessonRecording');
   const { data: user } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
@@ -86,18 +94,32 @@ export function BrowserLessonRecording() {
     const participantsCount = audioRef.current.participantCount;
     try {
       const result = await recorder.stop();
-      toast.success(t('saved'));
-      trackLessonRecordingCompleted({
-        lessonId,
-        role: user?.default_layout,
-        participantsCount,
-        format: result.format,
-        durationSeconds: result.durationSeconds,
-        sizeBytes: result.sizeBytes,
-      });
-      setError(null);
+      if (!result.download) throw new Error('sink_error');
+      showReady(result.download);
+      if (result.download.partial) {
+        trackLessonRecordingFailed({
+          lessonId,
+          role: user?.default_layout,
+          participantsCount,
+          format: result.format,
+          reason: 'sink_error',
+          durationSeconds: result.durationSeconds,
+        });
+        setError('sink_error');
+      } else {
+        trackLessonRecordingCompleted({
+          lessonId,
+          role: user?.default_layout,
+          participantsCount,
+          format: result.format,
+          durationSeconds: result.durationSeconds,
+          sizeBytes: result.sizeBytes,
+        });
+        setError(null);
+      }
     } catch {
       setError('sink_error');
+      toast.error(t('prepareError'));
       trackLessonRecordingFailed({
         lessonId,
         role: user?.default_layout,
@@ -110,7 +132,7 @@ export function BrowserLessonRecording() {
       setStartedAt(null);
       setPhase('idle');
     }
-  }, [lessonId, publish, t, user?.default_layout]);
+  }, [lessonId, publish, showReady, t, user?.default_layout]);
 
   const stopRef = useRef(stop);
   stopRef.current = stop;
@@ -139,7 +161,7 @@ export function BrowserLessonRecording() {
   }, [audio.connected, phase]);
 
   useEffect(() => {
-    if (phase !== 'recording') return;
+    if (phase !== 'recording' && phase !== 'stopping') return;
     const onLeave = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
@@ -156,7 +178,7 @@ export function BrowserLessonRecording() {
   }, [phase]);
 
   const start = async () => {
-    if (phaseRef.current !== 'idle' || !audioRef.current.connected) return;
+    if (!ownerId || phaseRef.current !== 'idle' || !audioRef.current.connected) return;
     phaseRef.current = 'starting';
     setPhase('starting');
     setError(null);
@@ -171,8 +193,9 @@ export function BrowserLessonRecording() {
       captured = await captureLessonTab();
       const playbackIncludesCall = captured.playbackIncludesCall && Boolean(captured.playbackTrack);
       playbackIncludesCallRef.current = playbackIncludesCall;
-      const sink = await createBrowserRecordingSink(filename);
+      const sink = await createBrowserRecordingSink(filename, ownerId);
       sinkCreated = true;
+      if (sink.volatile) toast.warning(t('recordingVolatileStart'));
       const recorder = await LessonRecorder.start({
         mixer,
         videoStream: captured.video,
@@ -184,6 +207,7 @@ export function BrowserLessonRecording() {
           mergeShareAudio(screenShareRef.current, displayAudioRef.current),
         ),
         sink,
+        onAutoStop: () => void stopRef.current(),
         mimeType: mime.mimeType,
         format: mime.format,
       });
@@ -248,11 +272,19 @@ export function BrowserLessonRecording() {
   return null;
 }
 
-export function WebLessonRecording() {
+function WebLessonRecordingSession({ ownerId }: { ownerId: string | null }) {
+  const { showReady, files, download } = useBrowserRecordingDownloads(ownerId);
   return (
     <>
       <LessonRecordingPresenceSync />
-      <BrowserLessonRecording />
+      <BrowserLessonRecording ownerId={ownerId} showReady={showReady} />
+      <BrowserRecordingDownloads files={files} download={download} />
     </>
   );
+}
+
+export function WebLessonRecording() {
+  const { data: user } = useCurrentUser();
+  const ownerId = user?.default_layout === 'tutor' && user.id != null ? String(user.id) : null;
+  return <WebLessonRecordingSession key={ownerId ?? 'no-account'} ownerId={ownerId} />;
 }

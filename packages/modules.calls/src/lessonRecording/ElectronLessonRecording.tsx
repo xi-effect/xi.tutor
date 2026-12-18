@@ -78,6 +78,7 @@ function ElectronConferenceRecordingEngine() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const recorderRef = useRef<LessonRecorder | null>(null);
+  const recordingIdRef = useRef<string | null>(null);
   const audioRef = useRef(audio);
   const screenShareRef = useRef(screenShare);
   const displayAudioRef = useRef<MediaStreamTrack[]>([]);
@@ -100,6 +101,8 @@ function ElectronConferenceRecordingEngine() {
     const recorder = recorderRef.current;
     if (!recorder) return;
     recorderRef.current = null;
+    const fileId = recordingIdRef.current;
+    recordingIdRef.current = null;
     playbackIncludesCallRef.current = false;
     const desktop = getSovliumDesktop();
     publish(false, null);
@@ -120,6 +123,7 @@ function ElectronConferenceRecordingEngine() {
         sizeBytes: result.sizeBytes,
         format: result.format,
         filename: result.filename,
+        fileId: result.fileId,
       });
     } catch {
       trackLessonRecordingFailed({
@@ -130,7 +134,11 @@ function ElectronConferenceRecordingEngine() {
         reason: 'sink_error',
         durationSeconds: Math.max(0, Math.round((Date.now() - recorder.startedAt) / 1000)),
       });
-      void desktop?.recording.reportStatus({ phase: 'error', reason: 'sink_error' });
+      void desktop?.recording.reportStatus({
+        phase: 'error',
+        reason: 'sink_error',
+        ...(fileId ? { fileId } : {}),
+      });
     } finally {
       setStartedAt(null);
       setPhase('idle');
@@ -183,6 +191,7 @@ function ElectronConferenceRecordingEngine() {
             mergeShareAudio(screenShareRef.current, displayAudioRef.current),
           ),
           sink,
+          onAutoStop: () => void stopRef.current(),
           mimeType: command.mimeType || mime.mimeType,
           format: mime.format,
         });
@@ -200,6 +209,7 @@ function ElectronConferenceRecordingEngine() {
           },
           { once: true },
         );
+        recordingIdRef.current = command.fileId;
         recorderRef.current = recorder;
         setStartedAt(recorder.startedAt);
         setPhase('recording');
@@ -233,7 +243,7 @@ function ElectronConferenceRecordingEngine() {
           format: mime.format,
           reason,
         });
-        void desktop?.recording.reportStatus({ phase: 'error', reason });
+        void desktop?.recording.reportStatus({ phase: 'error', reason, fileId: command.fileId });
       }
     },
     [lessonId, publish, user?.default_layout],
@@ -318,6 +328,7 @@ export function ElectronMainRecordingControls() {
   useEffect(() => {
     const desktop = getSovliumDesktop();
     if (!desktop) return;
+    let savedToast: ReturnType<typeof toast.success> | undefined;
     const offStatus = desktop.recording.onStatus((status: LessonRecordingStatus) => {
       if (status.phase === 'recording') {
         setPhase('recording');
@@ -325,14 +336,47 @@ export function ElectronMainRecordingControls() {
         setError(null);
         return;
       }
-      if (status.phase === 'saved') {
-        toast.success(t('saved'));
+      if (status.phase === 'saved' || (status.phase === 'error' && status.folder)) {
         setPhase('idle');
         setStartedAt(null);
+        if (!isTutor) return;
+        if (savedToast !== undefined) toast.dismiss(savedToast);
+        const { fileId, folder, filename } = status;
+        const reveal = desktop.recording.reveal;
+        const isPartial = status.phase === 'error';
+        if (isPartial) setError(asFailureReason(status.reason));
+        const originalOnly = status.phase === 'saved' && status.webmPreparation === 'original';
+        const location = folder
+          ? t(isPartial ? 'desktopPartialDescription' : 'savedInFolder', { filename, folder })
+          : t('savedInSelectedFolder');
+        const showToast = isPartial || originalOnly ? toast.warning : toast.success;
+        savedToast = showToast(t(isPartial ? 'desktopPartialSaved' : 'saved'), {
+          description: originalOnly ? `${location} ${t('desktopOriginalDescription')}` : location,
+          classNames: { description: '[overflow-wrap:anywhere]' },
+          duration: Infinity,
+          closeButton: true,
+          ...(fileId && reveal
+            ? {
+                action: {
+                  label: t('showInFolder'),
+                  onClick: (event) => {
+                    event.preventDefault();
+                    void reveal({ fileId })
+                      .then((shown) => {
+                        if (!shown) toast.error(t('revealError'));
+                      })
+                      .catch(() => toast.error(t('revealError')));
+                  },
+                },
+              }
+            : {}),
+        });
         return;
       }
       if (status.phase === 'error') {
-        setError(asFailureReason(status.reason));
+        const reason = asFailureReason(status.reason);
+        setError(reason);
+        if (reason === 'sink_error') toast.error(t('desktopSaveError'));
         setPhase('idle');
         setStartedAt(null);
         return;
@@ -344,8 +388,9 @@ export function ElectronMainRecordingControls() {
     return () => {
       offStatus();
       offPresence();
+      if (savedToast !== undefined) toast.dismiss(savedToast);
     };
-  }, [t]);
+  }, [isTutor, t, user?.id]);
 
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
