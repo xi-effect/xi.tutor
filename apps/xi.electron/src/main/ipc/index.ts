@@ -378,7 +378,9 @@ export function registerIpc(options: {
 
   handle(IPC.recordingDiscard, async (event, input) => discardLessonRecording(event, input));
 
-  handle(IPC.recordingRequestStop, async (event) => requestLessonRecordingStop(event, conference));
+  handle(IPC.recordingRequestStop, async (event) =>
+    requestLessonRecordingStop(event, conference, getMainWindow),
+  );
 
   handle(IPC.recordingReportStatus, async (event, input) => {
     reportLessonRecordingStatus(event, input, getMainWindow, conference);

@@ -67,8 +67,8 @@ function ElectronPresenceRelay() {
   return null;
 }
 
-/** Движок в окне конференции: здесь есть LiveKit, а картинка берётся с главного окна приложения. */
-function ElectronConferenceRecordingEngine() {
+/** Движок записи: LiveKit в этом окне, картинка берётся с главного окна приложения. */
+function ElectronRecordingEngine({ publishControls }: { publishControls: boolean }) {
   const audio = useConferenceAudioSources();
   const screenShare = useScreenShareAudioSources();
   const publish = usePublishLessonRecording();
@@ -283,6 +283,7 @@ function ElectronConferenceRecordingEngine() {
   startRef.current = start;
 
   useEffect(() => {
+    if (!publishControls) return;
     useLessonRecordingControlsStore.getState().setSession({
       visible: Boolean(isTutor && audio.connected),
       phase,
@@ -290,14 +291,14 @@ function ElectronConferenceRecordingEngine() {
       start: () => void startRef.current(),
       stop: () => void stopRef.current(),
     });
-  }, [audio.connected, isTutor, phase, startedAt]);
+  }, [audio.connected, isTutor, phase, publishControls, startedAt]);
 
   useEffect(() => {
     return () => {
-      useLessonRecordingControlsStore.getState().reset();
+      if (publishControls) useLessonRecordingControlsStore.getState().reset();
       void stopRef.current();
     };
-  }, []);
+  }, [publishControls]);
 
   return null;
 }
@@ -307,7 +308,20 @@ export function ElectronConferenceRecording() {
   return (
     <>
       <LessonRecordingPresenceSync />
-      <ElectronConferenceRecordingEngine />
+      <ElectronRecordingEngine publishControls />
+      <ElectronPresenceRelay />
+    </>
+  );
+}
+
+/** Звонок в главном окне: отдельный вид конференции сейчас не открывается. */
+export function ElectronMainCallRecording() {
+  const conference = useElectronConferenceState();
+  if (conference.active) return null;
+  return (
+    <>
+      <LessonRecordingPresenceSync />
+      <ElectronRecordingEngine publishControls={false} />
       <ElectronPresenceRelay />
     </>
   );
@@ -320,6 +334,7 @@ export function ElectronMainRecordingControls() {
   const { data: user } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
   const conference = useElectronConferenceState();
+  const audio = useConferenceAudioSources();
   const [phase, setPhase] = useState<Phase>('idle');
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [error, setError] = useState<LessonRecordingFailureReason | null>(null);
@@ -450,13 +465,13 @@ export function ElectronMainRecordingControls() {
 
   useEffect(() => {
     useLessonRecordingControlsStore.getState().setSession({
-      visible: Boolean(isTutor && conference.active),
+      visible: Boolean(isTutor && (conference.active || audio.connected)),
       phase,
       startedAt,
       start: () => void startRef.current(),
       stop: () => stopRef.current(),
     });
-  }, [conference.active, isTutor, phase, startedAt]);
+  }, [audio.connected, conference.active, isTutor, phase, startedAt]);
 
   useEffect(() => {
     return () => useLessonRecordingControlsStore.getState().reset();

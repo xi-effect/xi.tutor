@@ -11,17 +11,17 @@ overrides:
   '@tiptap/react': 3.30.1
   '@tiptap/starter-kit': 3.30.1
   '@tiptap/extensions': 3.30.1
-  '@xipkg/calls': ^0.2.2
-  '@xipkg/calls-chat': ^0.2.2
-  '@xipkg/calls-compactview': ^0.2.2
-  '@xipkg/calls-config': ^0.2.2
-  '@xipkg/calls-hooks': ^0.2.2
-  '@xipkg/calls-providers': ^0.2.2
-  '@xipkg/calls-risehand': ^0.2.2
-  '@xipkg/calls-store': ^0.2.2
-  '@xipkg/calls-types': ^0.2.2
-  '@xipkg/calls-ui': ^0.2.2
-  '@xipkg/calls-utils': ^0.2.2
+  '@xipkg/calls': ^0.2.3
+  '@xipkg/calls-chat': ^0.2.3
+  '@xipkg/calls-compactview': ^0.2.3
+  '@xipkg/calls-config': ^0.2.3
+  '@xipkg/calls-hooks': ^0.2.3
+  '@xipkg/calls-providers': ^0.2.3
+  '@xipkg/calls-risehand': ^0.2.3
+  '@xipkg/calls-store': ^0.2.3
+  '@xipkg/calls-types': ^0.2.3
+  '@xipkg/calls-ui': ^0.2.3
+  '@xipkg/calls-utils': ^0.2.3
   '@xipkg/label': 2.1.0
 
 importers:
@@ -4182,38 +4182,38 @@ importers:
         specifier: 4.3.0
         version: 4.3.0(@types/react@19.3.0)(react@19.3.1)
       '@xipkg/calls':
-        specifier: ^0.2.2
-        version: 0.2.2(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^0.2.3
+        version: 0.2.3(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@xipkg/calls-chat':
-        specifier: ^0.2.2
-        version: 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^0.2.3
+        version: 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@xipkg/calls-compactview':
-        specifier: ^0.2.2
-        version: 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^0.2.3
+        version: 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@xipkg/calls-config':
-        specifier: ^0.2.2
-        version: 0.2.2
+        specifier: ^0.2.3
+        version: 0.2.3
       '@xipkg/calls-hooks':
-        specifier: ^0.2.2
-        version: 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^0.2.3
+        version: 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@xipkg/calls-providers':
-        specifier: ^0.2.2
-        version: 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^0.2.3
+        version: 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@xipkg/calls-risehand':
-        specifier: ^0.2.2
-        version: 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^0.2.3
+        version: 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@xipkg/calls-store':
-        specifier: ^0.2.2
-        version: 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^0.2.3
+        version: 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@xipkg/calls-types':
-        specifier: ^0.2.2
-        version: 0.2.2
+        specifier: ^0.2.3
+        version: 0.2.3
       '@xipkg/calls-ui':
-        specifier: ^0.2.2
-        version: 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^0.2.3
+        version: 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@xipkg/calls-utils':
-        specifier: ^0.2.2
-        version: 0.2.2(react@19.3.1)
+        specifier: ^0.2.3
+        version: 0.2.3(react@19.3.1)
       '@xipkg/icons':
         specifier: 3.2.1
         version: 3.2.1(react@19.3.1)
@@ -11173,68 +11173,68 @@ packages:
     peerDependencies:
       react: ^19
 
-  '@xipkg/calls-chat@0.2.2':
-    resolution: {integrity: sha512-cfwJIrslkOiLJ2MDcDArFvjl9ZOVXJ4xhuJ3NHC+EUO61CZg8ux0mxDZXfP14SHgborPOBigTTU+suhyqn09AA==}
+  '@xipkg/calls-chat@0.2.3':
+    resolution: {integrity: sha512-peUvTZcNU2veViwY6+JXWrd6rCeUGp28i8hb/KR8jL7FO9GaxvqArPnU2d6x5/uu279Ldk6nOadc+hnlhGkfow==}
     peerDependencies:
       i18next: 24.2.2
       react: ^19.2.8
       react-i18next: 15.4.1
 
-  '@xipkg/calls-compactview@0.2.2':
-    resolution: {integrity: sha512-kMJiCx91xRM+iwElsrqBqWJ79Orl+yTcgcCybUJid6dWGuTCf9LJmH5LbJNJBrO85YqOGitifRZE6+N2Dv9KmQ==}
+  '@xipkg/calls-compactview@0.2.3':
+    resolution: {integrity: sha512-Fk9VRSPOfsGPXGjeXmuxSaZS34xszVCJb6z/V4BaYEbpfopc8GH1C5sVJVE2BZyuY+XqDcdnvnDIvlpl01cxWQ==}
     peerDependencies:
       i18next: 24.2.2
       react: ^19.2.8
       react-i18next: 15.4.1
 
-  '@xipkg/calls-config@0.2.2':
-    resolution: {integrity: sha512-uJIzPNXbAg0Ev35/gwGkl5Ot1pfN3pWtotJPBNob5dXgV9qFDsVWubbKLleSiBi0XGwAD8lX1qQKuxguYhvdNA==}
+  '@xipkg/calls-config@0.2.3':
+    resolution: {integrity: sha512-jSCdZK9bj2eV6GJnq07ti4bbOS0pS3IXWFCb/8EXpHiiNcLjXffa1rf2D4EEgjZTjGa8mO/OxWS0zuGPEqr4FQ==}
 
-  '@xipkg/calls-hooks@0.2.2':
-    resolution: {integrity: sha512-blGA2tN07pAPbASR7rzQwrLhTH1/SYXTXlpFAUZKgt+m0v3XZ3zDQDINVF3Ps6ubKfP63VzGcQQOugAx2mlA4A==}
+  '@xipkg/calls-hooks@0.2.3':
+    resolution: {integrity: sha512-x8ZdGIxXXrMDYhAZKG8UV3IfwuxKfVSIycM8LVsYGgrHR/x+Bq5bOAGOIfAeet7/NPejZNb4uMLKhsRDlI6F8g==}
     peerDependencies:
       i18next: 24.2.2
       react: ^19.2.8
 
-  '@xipkg/calls-providers@0.2.2':
-    resolution: {integrity: sha512-DFCoMH95KT3F0piDk4+Bdkb2hdkiGTJIrbV4iDypAwVaIsLozGflZ7WVeXqgVfrAfCWq1cTk12EbLN9WdZZkXA==}
+  '@xipkg/calls-providers@0.2.3':
+    resolution: {integrity: sha512-0ac6CdfwbHnKZb3VLtmrh//mgnq1b/bZHKGg2FvGsfrjjQKhocZ88SL/KGXiSs9Hhfg6QYuUlJT+RJZyFhbAFg==}
     peerDependencies:
       react: ^19.2.8
 
-  '@xipkg/calls-reactions@0.2.2':
-    resolution: {integrity: sha512-x1ipcY/hpIH59epBXpkH7OU9ALFiykMRhnNcpjVFN3KweVUWWT2zp6PjL0qOeAYQpzDVtfzoufaXCpdVjmeiKg==}
-    peerDependencies:
-      i18next: 24.2.2
-      react: ^19.2.8
-      react-i18next: 15.4.1
-
-  '@xipkg/calls-risehand@0.2.2':
-    resolution: {integrity: sha512-loBt+i2bxmwfu0whDesHrOm+N0fpjP0AIkQR6Eu0Embop+oPbyCO35uGUFCebppTB6EWj+KbB099RaZ5Lcw/Pw==}
-    peerDependencies:
-      react: ^19.2.8
-
-  '@xipkg/calls-store@0.2.2':
-    resolution: {integrity: sha512-TJSx+LWo2cvbFp2nEJWgdj/RzX9nj8D34v8C7ApVBIWgiFwj0Lj857HQzeXQ/cg2nS2+eG9jzuXdfYKJLknmEA==}
-    peerDependencies:
-      react: ^19.2.8
-
-  '@xipkg/calls-types@0.2.2':
-    resolution: {integrity: sha512-iJe1BvK4QdjTTjvmxJ+hWE/QVGqE524wzeSEZIzyReOoROIunSlhbNb2tbbO+PHx0N0vLTTZopW5285nUK9DrA==}
-
-  '@xipkg/calls-ui@0.2.2':
-    resolution: {integrity: sha512-DZ6fLZpXRhSIi7LoYGOXFV4lPAKSZLWsWSgc3AuMwudLwCs0Haq2UmNQ32yhr7OCNJ0fi3UsHY9ngkbFCHB3pg==}
+  '@xipkg/calls-reactions@0.2.3':
+    resolution: {integrity: sha512-OPVEkaRxTZSb165Lc3TlhFfwWfdD5l3yTkwiN4byUS26ZEOWEJQm7H/gFwI4mSRjQFVa/UA1O4nxgw04ZG3cEw==}
     peerDependencies:
       i18next: 24.2.2
       react: ^19.2.8
       react-i18next: 15.4.1
 
-  '@xipkg/calls-utils@0.2.2':
-    resolution: {integrity: sha512-dKqME2Rw9yiRcli0KV0LGcc7u7P49uQsdMZf9CAMfyJ/W68hFJRgWieD5+OzZ0swNtPieHz0MI71Ws2UYs5pBA==}
+  '@xipkg/calls-risehand@0.2.3':
+    resolution: {integrity: sha512-4hauouTB2zmlQUy+CzXQoYj/hBkbH6cnIbDe/mj9KboDI1+yuYHNGgUUBowgx/WMBO/L0j3EP71KDiLSgBxGmQ==}
     peerDependencies:
       react: ^19.2.8
 
-  '@xipkg/calls@0.2.2':
-    resolution: {integrity: sha512-zCngA+EPa5xP/wzT4pQtcaXB2/Ljew5hfqxeB0Fy87jiGcmfK2ly3jnzb1SAXIBpqXM4wPPlkV8yLSRUeRKhKA==}
+  '@xipkg/calls-store@0.2.3':
+    resolution: {integrity: sha512-0je9OcgSwBGGIAwhVNxAGEMvjVfy0p4j2drL+gtp/DNW69Z2UKYC/H3L4jx6wjduiW58qDvSQTDSCfYM2yYPrQ==}
+    peerDependencies:
+      react: ^19.2.8
+
+  '@xipkg/calls-types@0.2.3':
+    resolution: {integrity: sha512-qh9wj97ERcg4avlS18/YCIvfh7Z42XhGbzbyDnnyrKLsg8GLX3C7zBwqMHcFkDLlBz5IsJWigi68fUJg57Rbsg==}
+
+  '@xipkg/calls-ui@0.2.3':
+    resolution: {integrity: sha512-zUp6HwljJtuSTpx/p08Xv3vnDkltYxkWclUEPSlYkqXyO7fxdOF0xjZxoOLG6vlFmfwrG89YryC8Y48H7fRxaw==}
+    peerDependencies:
+      i18next: 24.2.2
+      react: ^19.2.8
+      react-i18next: 15.4.1
+
+  '@xipkg/calls-utils@0.2.3':
+    resolution: {integrity: sha512-cCElGgVUhsCIb6a4PbMHl18tyCaYMHHq3lU/HrTd17VsiN8ODkt7qBEHCLlkJlC3uUGqXcnkixeSAJ8SV3miJw==}
+    peerDependencies:
+      react: ^19.2.8
+
+  '@xipkg/calls@0.2.3':
+    resolution: {integrity: sha512-BepDUJo26+lLL0m8uF/kanKRPIlHI0lPYwFwVI/XJRHoA75ze7Gvq7c4TnxWe/UzWqTtwwR7eY9/o0fVoJcGbw==}
     peerDependencies:
       i18next: 24.2.2
       react: ^19.2.8
@@ -19089,7 +19089,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
 
-  '@xipkg/calls-chat@0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@xipkg/calls-chat@0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
       '@tiptap/core': 3.34.0(@tiptap/pm@3.30.1)
       '@tiptap/extension-bold': 3.30.1(@tiptap/core@3.34.0(@tiptap/pm@3.30.1))
@@ -19099,13 +19099,13 @@ snapshots:
       '@tiptap/react': 3.30.1(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.30.1))(@tiptap/pm@3.30.1)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tiptap/starter-kit': 3.30.1
       '@xipkg/button': 4.3.0(@types/react@19.3.0)(react@19.3.1)
-      '@xipkg/calls-config': 0.2.2
-      '@xipkg/calls-hooks': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-providers': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-store': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-types': 0.2.2
-      '@xipkg/calls-ui': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-utils': 0.2.2(react@19.3.1)
+      '@xipkg/calls-config': 0.2.3
+      '@xipkg/calls-hooks': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-providers': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-store': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-types': 0.2.3
+      '@xipkg/calls-ui': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-utils': 0.2.3(react@19.3.1)
       '@xipkg/icons': 3.2.1(react@19.3.1)
       '@xipkg/modal': 4.6.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xipkg/scrollarea': 2.3.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -19128,18 +19128,18 @@ snapshots:
       - tslib
       - use-sync-external-store
 
-  '@xipkg/calls-compactview@0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@xipkg/calls-compactview@0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
       '@xipkg/button': 4.3.0(@types/react@19.3.0)(react@19.3.1)
-      '@xipkg/calls-chat': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-config': 0.2.2
-      '@xipkg/calls-hooks': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-providers': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-risehand': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-store': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-types': 0.2.2
-      '@xipkg/calls-ui': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-utils': 0.2.2(react@19.3.1)
+      '@xipkg/calls-chat': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-config': 0.2.3
+      '@xipkg/calls-hooks': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-providers': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-risehand': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-store': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-types': 0.2.3
+      '@xipkg/calls-ui': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-utils': 0.2.3(react@19.3.1)
       '@xipkg/icons': 3.2.1(react@19.3.1)
       '@xipkg/scrollarea': 2.3.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xipkg/textarea': 1.3.0(react@19.3.1)
@@ -19161,18 +19161,18 @@ snapshots:
       - tslib
       - use-sync-external-store
 
-  '@xipkg/calls-config@0.2.2': {}
+  '@xipkg/calls-config@0.2.3': {}
 
-  '@xipkg/calls-hooks@0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@xipkg/calls-hooks@0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
       '@libreaudio/la-call': 0.1.4
       '@livekit/components-react': 2.9.24(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)
       '@sentry/browser': 10.67.0
-      '@xipkg/calls-config': 0.2.2
-      '@xipkg/calls-providers': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-store': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-types': 0.2.2
-      '@xipkg/calls-utils': 0.2.2(react@19.3.1)
+      '@xipkg/calls-config': 0.2.3
+      '@xipkg/calls-providers': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-store': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-types': 0.2.3
+      '@xipkg/calls-utils': 0.2.3(react@19.3.1)
       i18next: 24.2.2(typescript@5.7.3)
       livekit-client: 2.22.3(@types/dom-mediacapture-record@1.0.22)
       react: 19.3.1
@@ -19186,28 +19186,28 @@ snapshots:
       - tslib
       - use-sync-external-store
 
-  '@xipkg/calls-providers@0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@xipkg/calls-providers@0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
-      '@xipkg/calls-config': 0.2.2
-      '@xipkg/calls-store': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-types': 0.2.2
+      '@xipkg/calls-config': 0.2.3
+      '@xipkg/calls-store': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-types': 0.2.3
       react: 19.3.1
     transitivePeerDependencies:
       - '@types/react'
       - immer
       - use-sync-external-store
 
-  '@xipkg/calls-reactions@0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@xipkg/calls-reactions@0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
       '@astronautlabs/emoji': 17.1.0
       '@xipkg/button': 4.3.0(@types/react@19.3.0)(react@19.3.1)
-      '@xipkg/calls-config': 0.2.2
-      '@xipkg/calls-hooks': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-providers': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-store': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-types': 0.2.2
-      '@xipkg/calls-ui': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-utils': 0.2.2(react@19.3.1)
+      '@xipkg/calls-config': 0.2.3
+      '@xipkg/calls-hooks': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-providers': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-store': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-types': 0.2.3
+      '@xipkg/calls-ui': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-utils': 0.2.3(react@19.3.1)
       '@xipkg/dropdown': 3.1.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xipkg/icons': 3.2.1(react@19.3.1)
       '@xipkg/tooltip': 2.2.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -19228,15 +19228,15 @@ snapshots:
       - tslib
       - use-sync-external-store
 
-  '@xipkg/calls-risehand@0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@xipkg/calls-risehand@0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
       '@xipkg/button': 4.3.0(@types/react@19.3.0)(react@19.3.1)
-      '@xipkg/calls-config': 0.2.2
-      '@xipkg/calls-hooks': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-providers': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-store': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-ui': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-utils': 0.2.2(react@19.3.1)
+      '@xipkg/calls-config': 0.2.3
+      '@xipkg/calls-hooks': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-providers': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-store': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-ui': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-utils': 0.2.3(react@19.3.1)
       '@xipkg/icons': 3.2.1(react@19.3.1)
       '@xipkg/utils': 1.8.0(react@19.3.1)
       react: 19.3.1
@@ -19254,9 +19254,9 @@ snapshots:
       - tslib
       - use-sync-external-store
 
-  '@xipkg/calls-store@0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@xipkg/calls-store@0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
-      '@xipkg/calls-types': 0.2.2
+      '@xipkg/calls-types': 0.2.3
       react: 19.3.1
       zustand: 5.0.14(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     transitivePeerDependencies:
@@ -19264,9 +19264,9 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  '@xipkg/calls-types@0.2.2': {}
+  '@xipkg/calls-types@0.2.3': {}
 
-  '@xipkg/calls-ui@0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@xipkg/calls-ui@0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
       '@astronautlabs/emoji': 17.1.0
       '@livekit/components-react': 2.9.24(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)
@@ -19274,12 +19274,12 @@ snapshots:
       '@radix-ui/react-popover': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xipkg/badge': 2.1.0(react@19.3.1)
       '@xipkg/button': 4.3.0(@types/react@19.3.0)(react@19.3.1)
-      '@xipkg/calls-config': 0.2.2
-      '@xipkg/calls-hooks': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-providers': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-store': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-types': 0.2.2
-      '@xipkg/calls-utils': 0.2.2(react@19.3.1)
+      '@xipkg/calls-config': 0.2.3
+      '@xipkg/calls-hooks': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-providers': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-store': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-types': 0.2.3
+      '@xipkg/calls-utils': 0.2.3(react@19.3.1)
       '@xipkg/checkbox': 5.1.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xipkg/dropdown': 3.1.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xipkg/icons': 3.2.1(react@19.3.1)
@@ -19313,11 +19313,11 @@ snapshots:
       - tslib
       - use-sync-external-store
 
-  '@xipkg/calls-utils@0.2.2(react@19.3.1)':
+  '@xipkg/calls-utils@0.2.3(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
-  '@xipkg/calls@0.2.2(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@xipkg/calls@0.2.3(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
       '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@dnd-kit/modifiers': 9.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -19331,16 +19331,16 @@ snapshots:
       '@xipkg/alert': 1.2.0(react@19.3.1)
       '@xipkg/avatar': 3.4.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xipkg/button': 4.3.0(@types/react@19.3.0)(react@19.3.1)
-      '@xipkg/calls-chat': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-config': 0.2.2
-      '@xipkg/calls-hooks': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-providers': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-reactions': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-risehand': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-store': 0.2.2(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-types': 0.2.2
-      '@xipkg/calls-ui': 0.2.2(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
-      '@xipkg/calls-utils': 0.2.2(react@19.3.1)
+      '@xipkg/calls-chat': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-config': 0.2.3
+      '@xipkg/calls-hooks': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-providers': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-reactions': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-risehand': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-store': 0.2.3(@types/react@19.3.0)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-types': 0.2.3
+      '@xipkg/calls-ui': 0.2.3(@livekit/krisp-noise-filter@0.4.4(livekit-client@2.22.3(@types/dom-mediacapture-record@1.0.22)))(@types/dom-mediacapture-record@1.0.22)(@types/dom-mediacapture-transform@0.1.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(i18next@24.2.2(typescript@5.7.3))(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react-i18next@15.4.1(i18next@24.2.2(typescript@5.7.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tslib@2.9.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@xipkg/calls-utils': 0.2.3(react@19.3.1)
       '@xipkg/icons': 3.2.1(react@19.3.1)
       '@xipkg/label': 2.1.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xipkg/scrollarea': 2.3.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

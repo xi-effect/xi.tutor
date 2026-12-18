@@ -4,6 +4,7 @@ import {
   dialog,
   shell,
   type IpcMainInvokeEvent,
+  type WebContents,
 } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { createWriteStream, type WriteStream } from 'node:fs';
@@ -60,12 +61,37 @@ export function takeLessonSystemAudio(): boolean {
   return true;
 }
 
-function isConferenceSender(event: IpcMainInvokeEvent, conference: ConferenceController): boolean {
+/** LiveKit сейчас в отдельном виде конференции, а если его нет — в главном окне. */
+function recordingWriter(
+  conference: ConferenceController,
+  main: WebContents | null | undefined,
+): WebContents | null {
+  const conferenceWriter = conference.getRecordingWriter();
+  if (conferenceWriter) return conferenceWriter;
+  if (!main || main.isDestroyed()) return null;
+  return main;
+}
+
+function isRecordingWriter(event: IpcMainInvokeEvent, writer: WebContents | null): boolean {
   return Boolean(
+    writer &&
     event.senderFrame &&
     event.senderFrame === event.sender.mainFrame &&
-    conference.getRecordingWriter() === event.sender,
+    event.sender === writer,
   );
+}
+
+function postRecordingCommand(
+  writer: WebContents,
+  conference: ConferenceController,
+  payload: unknown,
+): boolean {
+  if (conference.getRecordingWriter() === writer) {
+    return conference.postToConference(EVENTS.recordingCommand, payload);
+  }
+  if (writer.isDestroyed()) return false;
+  sendToRenderer(writer, EVENTS.recordingCommand, payload);
+  return true;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -130,15 +156,18 @@ export async function openLessonRecording(
   },
 ): Promise<{ fileId: string } | { error: 'cancelled' | 'conference_unavailable' }> {
   const main = options.getMainWindow();
-  const writer = options.conference.getRecordingWriter();
-  if (!main || main.isDestroyed() || !writer) return { error: 'conference_unavailable' };
+  const mainContents = main && !main.isDestroyed() ? main.webContents : null;
+  const writer = recordingWriter(options.conference, mainContents);
+  if (!main || main.isDestroyed() || !mainContents || !writer) {
+    return { error: 'conference_unavailable' };
+  }
 
-  const mainContents = main.webContents;
   const isTargetCurrent = () =>
     options.getMainWindow() === main &&
     !main.isDestroyed() &&
     main.webContents === mainContents &&
-    options.conference.getRecordingWriter() === writer;
+    recordingWriter(options.conference, mainContents) === writer &&
+    !writer.isDestroyed();
   const canStillOpen = () => isTargetCurrent() && canOpenRecording(event, mainContents, writer);
   if (!canStillOpen()) return { error: 'conference_unavailable' };
 
@@ -190,7 +219,7 @@ export async function openLessonRecording(
     expectsWebm: mimeType ? /^video\/webm(?:\s*;|$)/i.test(mimeType) : /\.webm$/i.test(defaultName),
   });
 
-  const sent = options.conference.postToConference(EVENTS.recordingCommand, {
+  const sent = postRecordingCommand(writer, options.conference, {
     action: 'start',
     fileId,
     sourceId,
@@ -307,9 +336,12 @@ export async function discardLessonRecording(
 export function requestLessonRecordingStop(
   event: IpcMainInvokeEvent,
   conference: ConferenceController,
+  getMainWindow: () => BrowserWindow | null,
 ): void {
-  if (isConferenceSender(event, conference)) return;
-  conference.postToConference(EVENTS.recordingCommand, { action: 'stop' });
+  const main = getMainWindow();
+  const writer = recordingWriter(conference, main && !main.isDestroyed() ? main.webContents : null);
+  if (!writer || isRecordingWriter(event, writer)) return;
+  postRecordingCommand(writer, conference, { action: 'stop' });
 }
 
 function readStatus(value: unknown): Record<string, unknown> | null {
@@ -338,10 +370,10 @@ export function reportLessonRecordingStatus(
   getMainWindow: () => BrowserWindow | null,
   conference: ConferenceController,
 ): void {
-  if (!isConferenceSender(event, conference)) return;
+  const target = getMainWindow()?.webContents;
+  if (!isRecordingWriter(event, recordingWriter(conference, target))) return;
   const status = readStatus(input);
   if (!status) return;
-  const target = getMainWindow()?.webContents;
   const fileId = asRecord(input).fileId;
   if (typeof fileId === 'string' && (status.phase === 'saved' || status.phase === 'error')) {
     const recording = recentRecordings.get(fileId);
@@ -371,10 +403,11 @@ export function reportLessonRecordingPresence(
   getMainWindow: () => BrowserWindow | null,
   conference: ConferenceController,
 ): void {
-  if (!isConferenceSender(event, conference)) return;
+  const target = getMainWindow()?.webContents;
+  if (!isRecordingWriter(event, recordingWriter(conference, target))) return;
   const record = asRecord(input);
   if (typeof record.active !== 'boolean') return;
-  sendToRenderer(getMainWindow()?.webContents, EVENTS.recordingPresence, {
+  sendToRenderer(target, EVENTS.recordingPresence, {
     active: record.active,
     startedAt: record.active && typeof record.startedAt === 'number' ? record.startedAt : null,
   });

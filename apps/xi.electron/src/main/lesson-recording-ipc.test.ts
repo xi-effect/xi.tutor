@@ -190,6 +190,46 @@ for (const opener of ['conferenceView', 'main'] as const) {
   });
 }
 
+test('records in the main window when the conference view is not open', async (t) => {
+  const f = await fixture(t);
+  f.closeConference();
+  const opened = await f.open(from(f.main), { mimeType: 'video/webm' });
+  assert.ok('fileId' in opened);
+  const { fileId } = opened;
+  assert.equal(f.sends(), 0);
+  assert.deepEqual(f.sent, [
+    {
+      action: 'start',
+      fileId,
+      sourceId: 'window:1:0',
+      audioSourceId: '',
+      mimeType: 'video/webm',
+    },
+  ]);
+
+  assert.equal(await f.write(from(f.conferenceView), fileId), false);
+  assert.equal(await f.write(from(f.main), fileId), true);
+  assert.deepEqual(await f.close(from(f.main), fileId), {
+    sizeBytes: 6,
+    filename: 'trusted lesson.webm',
+  });
+
+  f.sent.length = 0;
+  f.report(from(f.conferenceView), { phase: 'saved', fileId });
+  assert.deepEqual(f.sent, []);
+  f.report(from(f.main), { phase: 'saved', fileId });
+  assert.deepEqual(f.sent, [
+    {
+      phase: 'saved',
+      fileId,
+      sizeBytes: 6,
+      format: 'webm',
+      filename: 'trusted lesson.webm',
+      folder: f.temp,
+    },
+  ]);
+});
+
 test('rejects a foreign window or subframe before showing the save dialog', async (t) => {
   const f = await fixture(t);
   const rejected = { error: 'conference_unavailable' };
