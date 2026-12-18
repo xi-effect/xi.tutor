@@ -269,6 +269,7 @@ export type SubscriptionOfferAnalytics = {
 
 export type SubscriptionAnalyticsSource =
   | 'expiry_notice'
+  | 'new_year_promo'
   | 'settings'
   | 'pricing'
   | 'product_limit'
