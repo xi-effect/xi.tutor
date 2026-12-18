@@ -140,5 +140,126 @@
     "title": "Task bank",
     "description": "Pick a task to insert its statement",
     "close": "Close"
+  },
+  "sections": {
+    "mine": "My tasks",
+    "ready": "Ready-made tasks"
+  },
+  "personal": {
+    "create": "Create task",
+    "searchPlaceholder": "Search by title and statement",
+    "created": "Task created",
+    "updated": "Changes saved",
+    "duplicated": "Copy created",
+    "deleted": "Task deleted",
+    "saveError": "Could not save the task",
+    "copySuffix": "copy",
+    "filters": {
+      "tags": "Tags",
+      "tagsCount": "Tags · {{count}}"
+    },
+    "empty": {
+      "title": "No tasks of your own yet",
+      "description": "Create a task with a statement, answer, and tags — it will stay in this section",
+      "favoritesTitle": "No favorite tasks yet",
+      "favoritesDescription": "Mark tasks with a heart to get back to them quickly"
+    },
+    "menu": {
+      "open": "Task actions",
+      "edit": "Edit",
+      "duplicate": "Make a copy",
+      "delete": "Delete"
+    },
+    "delete": {
+      "title": "Delete this task?",
+      "description": "“{{title}}” will disappear from your bank. This cannot be undone.",
+      "confirm": "Delete"
+    },
+    "form": {
+      "createTitle": "Create task",
+      "editTitle": "Edit task",
+      "title": "Task title",
+      "titlePlaceholder": "How the task appears in the list",
+      "titleRequired": "Enter a title",
+      "titleTooLong": "No more than {{max}} characters",
+      "tags": "Tags",
+      "statement": "Statement",
+      "statementPlaceholder": "Statement text, lists, and formulas",
+      "statementRequired": "Add statement text or a file",
+      "answerKind": "Answer type",
+      "shortAnswerPlaceholder": "Expected short answer",
+      "answerPlaceholder": "Expected answer",
+      "solutionPlaceholder": "Solution",
+      "hintsPlaceholder": "Hint for the student",
+      "check": "Checking",
+      "optionPlaceholder": "Option {{index}}",
+      "addOption": "Add option",
+      "removeOption": "Remove option",
+      "correctOption": "Correct option",
+      "dropdownHint": "The student picks an answer from a dropdown",
+      "cancel": "Cancel",
+      "create": "Create task",
+      "save": "Save changes",
+      "invalid": "Add a title and a statement",
+      "discardTitle": "Close without saving?",
+      "discardDescription": "The changes you entered will not be saved.",
+      "discardConfirm": "Close",
+      "discardCancel": "Stay"
+    },
+    "answerKind": {
+      "unset": "Not set",
+      "text": "Short answer",
+      "rubric": "Extended answer",
+      "choice": "Single choice",
+      "multi_choice": "Multiple choice",
+      "dropdown": "Dropdown",
+      "file": "File upload"
+    },
+    "check": {
+      "unset": "No check configured",
+      "manual": "Manual check",
+      "auto": "Automatic check",
+      "hint": "A short answer or choices can store automatic checking. The bank only keeps that setting with the task.",
+      "autoUnavailable": "This answer type can be checked manually or left unchecked."
+    },
+    "tags": {
+      "title": "Task tags",
+      "add": "Add tags",
+      "search": "Find a tag",
+      "none": "No tags yet",
+      "notFound": "No tags found",
+      "create": "Create tag",
+      "createTitle": "New tag",
+      "name": "Name",
+      "color": "Color",
+      "emptyName": "Enter a name",
+      "tooLong": "No more than {{max}} characters",
+      "duplicate": "This tag already exists",
+      "limit": "The tag limit has been reached"
+    },
+    "files": {
+      "add": "Attach files",
+      "remove": "Remove file",
+      "empty": "An empty file cannot be attached",
+      "nameTooLong": "The file name is too long",
+      "tooMany": "You can attach up to {{max}} files",
+      "readError": "Could not read the file"
+    },
+    "editor": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strike": "Strikethrough",
+      "bulletList": "Bulleted list",
+      "orderedList": "Numbered list",
+      "heading": "Heading",
+      "code": "Code block",
+      "alignLeft": "Align left",
+      "alignCenter": "Align center",
+      "alignRight": "Align right",
+      "formula": "Insert formula",
+      "formulaBlock": "Formula on its own line",
+      "formulaPlaceholder": "LaTeX"
+    }
   }
 }

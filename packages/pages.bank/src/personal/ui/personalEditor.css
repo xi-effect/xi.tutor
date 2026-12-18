@@ -1,0 +1,92 @@
+.personal-task-editor .ProseMirror {
+  color: var(--xi-text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.personal-task-editor .ProseMirror:focus {
+  outline: none;
+}
+
+.personal-task-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--xi-text-disabled);
+  pointer-events: none;
+}
+
+.personal-task-editor .ProseMirror p {
+  margin: 0.35rem 0;
+  line-height: 1.55;
+}
+
+.personal-task-editor .ProseMirror h2 {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.personal-task-editor .ProseMirror ul,
+.personal-task-editor .ProseMirror ol {
+  margin: 0.35rem 0;
+  padding-left: 1.25rem;
+}
+
+.personal-task-editor .ProseMirror ul {
+  list-style: disc;
+}
+
+.personal-task-editor .ProseMirror ol {
+  list-style: decimal;
+}
+
+.personal-task-editor .ProseMirror li {
+  margin: 0.15rem 0;
+}
+
+.personal-task-editor .ProseMirror blockquote {
+  margin: 0.5rem 0;
+  border-left: 2px solid var(--xi-border-default);
+  padding-left: 0.75rem;
+  color: var(--xi-text-secondary);
+}
+
+.personal-task-editor .ProseMirror pre {
+  margin: 0.5rem 0;
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  background: var(--xi-background-subtle);
+  padding: 0.75rem;
+}
+
+.personal-task-editor .ProseMirror code {
+  border-radius: 0.25rem;
+  background: var(--xi-background-subtle);
+  padding: 0.05rem 0.25rem;
+  font-size: 0.92em;
+}
+
+.personal-task-editor .ProseMirror ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.15rem;
+}
+
+.personal-task-editor .ProseMirror li[data-type='taskItem'] {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.personal-task-editor .tiptap-mathematics-render {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  vertical-align: middle;
+}
+
+.personal-task-editor [data-type='block-math'] {
+  display: block;
+  margin: 0.5rem 0;
+}

@@ -1,17 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Button } from '@xipkg/button';
-import {
-  BookOpened,
-  Check,
-  ChevronSmallBottom,
-  Close,
-  Copy,
-  Flag,
-  Hint,
-  Redo,
-  type IconProps,
-} from '@xipkg/icons';
+import { BookOpened, Check, Close, Copy, Flag, Hint, Redo } from '@xipkg/icons';
 import { Modal, ModalContent, ModalTitle } from '@xipkg/modal';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@xipkg/tooltip';
 import { cn } from '@xipkg/utils';
@@ -62,6 +52,7 @@ import { FavoriteHeart } from './FavoriteHeart';
 import { BankStatement } from './BankStatement';
 import { MathBankTaskReportForm } from './MathBankTaskReportForm';
 import { PhysicsFigure } from './PhysicsFigure';
+import { TaskAccordion } from './TaskAccordion';
 
 type MathBankTaskModalProps = {
   subject: BankSubject;
@@ -81,11 +72,6 @@ const variantTransition: Transition = {
   stiffness: 320,
   damping: 30,
   mass: 0.85,
-};
-
-const accordionTransition: Transition = {
-  duration: 0.22,
-  ease: [0.22, 1, 0.36, 1],
 };
 
 const copyStatement = async (text: string) => {
@@ -457,7 +443,7 @@ const TaskDetails = ({
       ) : null}
 
       <div className="flex flex-col gap-2">
-        <AccordionItem
+        <TaskAccordion
           title={isRubric ? t('task.rubric') : t('task.answer')}
           icon={Check}
           open={openSections.answer}
@@ -505,8 +491,8 @@ const TaskDetails = ({
           ) : (
             <p className="text-s-base text-text-secondary">{t('task.loading')}</p>
           )}
-        </AccordionItem>
-        <AccordionItem
+        </TaskAccordion>
+        <TaskAccordion
           title={subject === 'russian' ? t('task.explanation') : t('task.solution')}
           icon={BookOpened}
           open={openSections.solution}
@@ -553,9 +539,9 @@ const TaskDetails = ({
           ) : (
             <p className="text-s-base text-text-secondary">{t('task.loading')}</p>
           )}
-        </AccordionItem>
+        </TaskAccordion>
         {showHints ? (
-          <AccordionItem
+          <TaskAccordion
             title={t('task.hints')}
             icon={Hint}
             open={openSections.hints}
@@ -582,68 +568,9 @@ const TaskDetails = ({
             ) : (
               <p className="text-s-base text-text-secondary">{t('task.loading')}</p>
             )}
-          </AccordionItem>
+          </TaskAccordion>
         ) : null}
       </div>
     </div>
   );
 };
-
-type AccordionItemProps = {
-  title: string;
-  icon: (props: IconProps) => ReactNode;
-  open: boolean;
-  onToggle: () => void;
-  umamiEvent: string;
-  children: ReactNode;
-};
-
-const AccordionItem = ({
-  title,
-  icon: Icon,
-  open,
-  onToggle,
-  umamiEvent,
-  children,
-}: AccordionItemProps) => (
-  <div
-    className={cn(
-      'overflow-hidden rounded-2xl border transition-colors',
-      open ? 'border-border-focus' : 'border-border-default',
-    )}
-  >
-    <button
-      type="button"
-      className="flex w-full items-center gap-3 bg-transparent px-3 py-3 text-left"
-      onClick={onToggle}
-      aria-expanded={open}
-      data-umami-event={umamiEvent}
-    >
-      <span className="bg-status-info-background flex size-9 shrink-0 items-center justify-center rounded-[10px]">
-        <Icon className="fill-icon-brand size-5" />
-      </span>
-      <span className="text-m-base text-text-primary min-w-0 flex-1 font-medium">{title}</span>
-      <motion.span
-        className="flex size-7 shrink-0 items-center justify-center"
-        animate={{ rotate: open ? 180 : 0 }}
-        transition={accordionTransition}
-      >
-        <ChevronSmallBottom className="fill-icon-secondary size-4" />
-      </motion.span>
-    </button>
-    <AnimatePresence initial={false}>
-      {open ? (
-        <motion.div
-          key="content"
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: 'auto', opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={accordionTransition}
-          className="overflow-hidden"
-        >
-          <div className="px-4 pb-3">{children}</div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
-  </div>
-);
