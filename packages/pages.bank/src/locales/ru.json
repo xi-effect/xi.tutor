@@ -178,6 +178,9 @@
     "form": {
       "createTitle": "Создание задания",
       "editTitle": "Редактирование задания",
+      "modeEdit": "Редактирование",
+      "modePreview": "Предпросмотр",
+      "previewEmptyTitle": "Без названия",
       "title": "Название задания",
       "titlePlaceholder": "Как задание будет видно в списке",
       "titleRequired": "Введите название",

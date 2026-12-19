@@ -27,7 +27,7 @@ export const TaskAccordion = ({
 }: TaskAccordionProps) => (
   <div
     className={cn(
-      'overflow-hidden rounded-2xl border transition-colors',
+      'shrink-0 overflow-hidden rounded-2xl border transition-colors',
       open ? 'border-border-focus' : 'border-border-default',
     )}
   >

@@ -178,6 +178,9 @@
     "form": {
       "createTitle": "Create task",
       "editTitle": "Edit task",
+      "modeEdit": "Editing",
+      "modePreview": "Preview",
+      "previewEmptyTitle": "Untitled",
       "title": "Task title",
       "titlePlaceholder": "How the task appears in the list",
       "titleRequired": "Enter a title",

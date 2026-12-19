@@ -36,9 +36,9 @@ export const PersonalTagField = ({ tags, tagIds, onChange, onCreate }: PersonalT
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        {selected.length > 0 ? <TagChips tags={selected} /> : null}
+    <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+      {selected.length > 0 ? <TagChips tags={selected} className="mt-0 min-w-0 flex-1" /> : null}
+      <div className="shrink-0">
         <Popover
           open={open}
           onOpenChange={(next) => {
@@ -51,29 +51,34 @@ export const PersonalTagField = ({ tags, tagIds, onChange, onCreate }: PersonalT
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="text-s-base text-text-link hover:bg-status-info-background inline-flex h-8 items-center gap-1 rounded-lg px-2 font-medium"
+              className="text-s-base text-text-link hover:bg-status-info-background inline-flex h-8 cursor-pointer appearance-none items-center gap-1 rounded-lg border-0 bg-transparent px-2 font-medium shadow-none"
             >
               <Plus className="fill-icon-brand size-4" />
               {t('personal.tags.add')}
             </button>
           </PopoverTrigger>
           <PopoverContent
-            align="start"
-            className="border-border-default bg-background-surface z-50 flex w-80 flex-col rounded-3xl border p-4 shadow-[0px_4px_16px_rgba(0,0,0,0.08)]"
+            align="end"
+            side="bottom"
+            sideOffset={8}
+            collisionPadding={16}
+            className="border-border-default bg-background-surface pointer-events-auto z-100 flex max-h-[var(--radix-popover-content-available-height)] w-80 min-w-0 flex-col overflow-hidden rounded-3xl border p-4 shadow-[0px_4px_16px_rgba(0,0,0,0.08)] outline-none"
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => event.preventDefault()}
           >
-            <p className="text-text-primary pb-3 text-lg leading-7 font-semibold">
+            <p className="text-text-primary truncate pb-3 text-lg leading-7 font-semibold">
               {t('personal.tags.title')}
             </p>
-            <div className="border-border-control mb-3 flex h-9 items-center gap-1 rounded-xl border px-2">
+            <div className="border-border-control mb-3 flex h-9 w-full items-center gap-1 rounded-xl border px-2">
               <Search className="fill-icon-secondary size-4 shrink-0" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={t('personal.tags.search')}
-                className="text-s-base text-text-primary placeholder:text-text-secondary min-w-0 flex-1 bg-transparent outline-none"
+                className="text-s-base text-text-primary placeholder:text-text-secondary min-w-0 flex-1 bg-transparent leading-5 outline-none"
               />
             </div>
-            <div className="flex max-h-52 flex-col gap-1 overflow-y-auto">
+            <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto">
               {visible.length === 0 ? (
                 <p className="text-s-base text-text-secondary py-4 text-center">
                   {tags.length === 0 ? t('personal.tags.none') : t('personal.tags.notFound')}
@@ -89,16 +94,19 @@ export const PersonalTagField = ({ tags, tagIds, onChange, onCreate }: PersonalT
                       role="menuitemcheckbox"
                       aria-checked={checked}
                       disabled={disabled}
-                      className="hover:bg-background-subtle flex h-10 items-center gap-3 rounded-lg px-1 text-left disabled:opacity-50"
+                      className="hover:bg-background-subtle flex h-10 w-full min-w-0 cursor-pointer appearance-none items-center gap-3 rounded-lg border-0 bg-transparent px-1 text-left shadow-none disabled:cursor-default disabled:opacity-50"
                       onClick={() => toggle(tag.id)}
                     >
                       <TagDot color={tag.color} />
-                      <span className="text-text-primary min-w-0 flex-1 truncate text-sm">
+                      <span
+                        className="text-text-primary min-w-0 flex-1 truncate text-sm leading-5"
+                        title={tag.name}
+                      >
                         {tag.name}
                       </span>
                       <span
                         className={cn(
-                          'flex size-6 items-center justify-center rounded-md border',
+                          'flex size-6 shrink-0 items-center justify-center rounded-md border bg-transparent',
                           checked
                             ? 'border-border-focus bg-action-primary-background-default'
                             : 'border-border-control',
@@ -111,10 +119,14 @@ export const PersonalTagField = ({ tags, tagIds, onChange, onCreate }: PersonalT
                 })
               )}
             </div>
-            <div className="border-border-default mt-3 border-t pt-3">
+            <div className="border-border-default mt-3 shrink-0 border-t pt-3">
               <button
                 type="button"
-                className="text-text-link hover:bg-status-info-background flex h-10 w-full items-center gap-2 rounded-lg px-1 text-sm font-medium"
+                className={cn(
+                  'text-text-link flex h-10 w-full cursor-pointer appearance-none items-center gap-2 rounded-lg border-0 bg-transparent px-1 text-sm font-medium shadow-none outline-none',
+                  'hover:bg-status-info-background focus-visible:bg-status-info-background',
+                  '[&_svg]:fill-icon-brand',
+                )}
                 onClick={() => {
                   setOpen(false);
                   setCreateOpen(true);

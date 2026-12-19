@@ -76,7 +76,7 @@ export const PersonalTagsFilter = ({ tags, value, onChange }: PersonalTagsFilter
                   key={tag.id}
                   type="button"
                   disabled={disabled}
-                  className="hover:bg-background-subtle flex h-10 items-center gap-3 rounded-lg px-1 text-left disabled:opacity-50"
+                  className="hover:bg-background-subtle flex h-10 w-full cursor-pointer appearance-none items-center gap-3 rounded-lg border-0 bg-transparent px-1 text-left shadow-none disabled:opacity-50"
                   onClick={() => toggle(tag.id)}
                 >
                   <TagDot color={tag.color} />
@@ -101,14 +101,14 @@ export const PersonalTagsFilter = ({ tags, value, onChange }: PersonalTagsFilter
         <div className="flex items-center justify-between">
           <button
             type="button"
-            className="text-s-base text-text-link rounded-lg px-3 py-2 font-medium"
+            className="text-s-base text-text-link cursor-pointer appearance-none rounded-lg border-0 bg-transparent px-3 py-2 font-medium shadow-none"
             onClick={() => setDraft([])}
           >
             {t('filters.reset')}
           </button>
           <button
             type="button"
-            className="text-s-base bg-action-primary-background-default text-text-on-accent rounded-lg px-3 py-2 font-medium"
+            className="text-s-base bg-action-primary-background-default text-text-on-accent cursor-pointer appearance-none rounded-lg border-0 px-3 py-2 font-medium shadow-none"
             onClick={() => {
               onChange(draft);
               setOpen(false);
