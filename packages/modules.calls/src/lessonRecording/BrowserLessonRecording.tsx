@@ -13,7 +13,6 @@ import {
 import { useLessonRecordingControlsStore } from '@xipkg/calls-store';
 import { RecordingBar } from './RecordingBar';
 import { useBrowserRecordingDownloads } from './RecordingReadyToast';
-import { BrowserRecordingDownloads } from './BrowserRecordingDownloads';
 import { ConferenceAudioMixer } from './audioMixer';
 import { LessonRecorder } from './LessonRecorder';
 import { captureLessonTab, mapCaptureError, sourcesAlongsidePlayback } from './capture';
@@ -273,12 +272,11 @@ function BrowserLessonRecording({
 }
 
 function WebLessonRecordingSession({ ownerId }: { ownerId: string | null }) {
-  const { showReady, files, download } = useBrowserRecordingDownloads(ownerId);
+  const { showReady } = useBrowserRecordingDownloads(ownerId);
   return (
     <>
       <LessonRecordingPresenceSync />
       <BrowserLessonRecording ownerId={ownerId} showReady={showReady} />
-      <BrowserRecordingDownloads files={files} download={download} />
     </>
   );
 }

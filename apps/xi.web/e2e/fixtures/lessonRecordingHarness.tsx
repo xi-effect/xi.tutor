@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import i18n from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { Toaster } from 'sonner';
-import { BrowserRecordingDownloads } from '../../../../packages/modules.calls/src/lessonRecording/BrowserRecordingDownloads';
+import '../../src/index.css';
 import { useBrowserRecordingDownloads } from '../../../../packages/modules.calls/src/lessonRecording/RecordingReadyToast';
 import { createBrowserRecordingSink } from '../../../../packages/modules.calls/src/lessonRecording/sinks';
 import lessonRecording from '../../../../packages/modules.calls/src/lessonRecording/locales/en.json';
@@ -41,7 +41,7 @@ async function makeVideoSample(): Promise<{ data: Blob; durationMs: number }> {
 }
 
 function RecordingHarness() {
-  const { files, download, restoring, showReady } = useBrowserRecordingDownloads(owner);
+  const { showReady } = useBrowserRecordingDownloads(owner);
   const finish = async (realMedia = false) => {
     let durationMs = 0;
     const sink = await createBrowserRecordingSink('lesson.webm', owner);
@@ -68,40 +68,15 @@ function RecordingHarness() {
     if (!result.download) throw new Error('Missing download');
     showReady(result.download);
   };
-  const simulatedCall = params.has('call');
   return (
     <>
-      <main
-        id="recording-test-host"
-        style={simulatedCall ? { transform: 'translateZ(0)', paddingTop: 80 } : undefined}
-      >
-        {simulatedCall && (
-          <>
-            <div
-              aria-hidden
-              style={{
-                position: 'fixed',
-                inset: '0 0 auto',
-                height: 70,
-                zIndex: 210,
-                background: '#167',
-              }}
-            />
-            <button
-              type="button"
-              onClick={(event) => void event.currentTarget.closest('main')?.requestFullscreen()}
-            >
-              Fullscreen call
-            </button>
-          </>
-        )}
-        <button type="button" disabled={restoring} onClick={() => void finish()}>
+      <main id="recording-test-host">
+        <button type="button" onClick={() => void finish()}>
           Finish recording
         </button>
-        <button type="button" disabled={restoring} onClick={() => void finish(true)}>
+        <button type="button" onClick={() => void finish(true)}>
           Finish playable video
         </button>
-        <BrowserRecordingDownloads files={files} download={download} />
       </main>
       <Toaster />
     </>
