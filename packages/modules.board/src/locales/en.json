@@ -630,6 +630,7 @@
     "fileUploadSuccess": "File uploaded successfully",
     "fileUploadError": "File upload error",
     "fileUploadFailed": "Failed to upload file",
+    "fileNotQueued": "Could not save this file for retry. Select it again when you are online.",
     "offlineUpload": "No network connection; upload will continue when connected",
     "fileLimitTitle": "File limit",
     "fileLimitDesc": "The board can have at most {{max}} files.",
