@@ -109,10 +109,23 @@ function readRecordingStatus(payload: unknown): LessonRecordingStatus | null {
       sizeBytes: typeof record.sizeBytes === 'number' ? record.sizeBytes : 0,
       format: typeof record.format === 'string' ? record.format : 'webm',
       filename: typeof record.filename === 'string' ? record.filename : '',
+      ...(typeof record.fileId === 'string' ? { fileId: record.fileId } : {}),
+      ...(typeof record.folder === 'string' ? { folder: record.folder } : {}),
+      ...(record.webmPreparation === 'seekable' || record.webmPreparation === 'original'
+        ? { webmPreparation: record.webmPreparation }
+        : {}),
     };
   }
   if (record.phase === 'error' && typeof record.reason === 'string') {
-    return { phase: 'error', reason: record.reason };
+    return {
+      phase: 'error',
+      reason: record.reason,
+      ...(typeof record.fileId === 'string' &&
+      typeof record.filename === 'string' &&
+      typeof record.folder === 'string'
+        ? { fileId: record.fileId, filename: record.filename, folder: record.folder }
+        : {}),
+    };
   }
   if (record.phase === 'idle') return { phase: 'idle' };
   return null;
@@ -205,6 +218,7 @@ const api: SovliumDesktopAPI = {
     open: (input) => ipcRenderer.invoke(IPC.recordingOpen, input),
     write: (input) => ipcRenderer.invoke(IPC.recordingWrite, input),
     close: (input) => ipcRenderer.invoke(IPC.recordingClose, input),
+    reveal: (input) => ipcRenderer.invoke(IPC.recordingReveal, input),
     discard: (input) => ipcRenderer.invoke(IPC.recordingDiscard, input),
     requestStop: () => ipcRenderer.invoke(IPC.recordingRequestStop),
     reportStatus: (status) => ipcRenderer.invoke(IPC.recordingReportStatus, status),

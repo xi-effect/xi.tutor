@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import type { CallsNavigationT, UseCallsNavigationHookT } from '@xipkg/calls-providers';
+import { useCallStore } from '@xipkg/calls-store';
 import { isElectronConferenceSurface } from 'common.platform';
 import { asClassroomId, firstClassroomId } from './classroomId';
 
@@ -57,7 +58,7 @@ export const useTanstackCallsNavigation: UseCallsNavigationHookT = () => {
         navigate({
           to: '/classrooms/$classroomId',
           params: { classroomId: id },
-          search: { call: id },
+          search: useCallStore.getState().token ? { call: id } : {},
         });
       },
       navigateToClassroomOverview: (classroomId, options) => {

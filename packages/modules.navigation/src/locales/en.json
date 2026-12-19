@@ -20,6 +20,19 @@
     "description": "Overnight from 22 to 23 October, 22:00–6:00 MSK, sovlium may be unstable.",
     "dismiss": "Hide notice"
   },
+  "newYearPromo": {
+    "title": "New Year discounts",
+    "dismiss": "Hide New Year discounts",
+    "description": "New Year prices on 90, 180 and 360 days of Pro.",
+    "payAhead": "You can buy at the discounted price before your current subscription ends. The new days will be added to your current subscription.",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "regularPrice": "Regular price",
+    "promoPrice": "New Year price",
+    "savings": "Save {{amount}}",
+    "renewal": "If auto-renewal is on, it uses the regular price for the selected period.",
+    "continue": "Continue to checkout"
+  },
   "unpaidRenewal": {
     "title": "Couldn't renew the subscription",
     "description": "We couldn't charge your account. Top up its balance or change the payment method.",

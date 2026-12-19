@@ -7,10 +7,12 @@ const MAX_TIMEOUT_MS = 2_147_483_647;
  * Текущее время, которое обновляется на границе акции, при возврате во вкладку
  * и раз в минуту. Длительно открытое оформление не остаётся на старой цене.
  */
-export const useSubscriptionClock = (): { now: number; refresh: () => void } => {
+export const useSubscriptionClock = (stopAt?: number): { now: number; refresh: () => void } => {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
+    if (stopAt !== undefined && now >= stopAt) return;
+
     const refresh = () => setNow(Date.now());
     const onVisible = () => {
       if (document.visibilityState === 'visible') refresh();
@@ -36,7 +38,7 @@ export const useSubscriptionClock = (): { now: number; refresh: () => void } => 
       if (timeout) window.clearTimeout(timeout);
       window.clearInterval(interval);
     };
-  }, [now]);
+  }, [now, stopAt]);
 
   return { now, refresh: () => setNow(Date.now()) };
 };

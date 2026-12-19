@@ -24,10 +24,11 @@ import { useAuth } from 'common.auth';
 import { pickSettingsSearch } from 'modules.profile/sections';
 import { getTopMenuConfig } from './config/sidebarMenuConfig';
 import { MaintenanceNotice } from './MaintenanceNotice';
+import { NewYearPromoNotice, type OpenNewYearPromo } from './NewYearPromoNotice';
 import { SubscriptionExpiryNotice } from './SubscriptionExpiryNotice';
 import { UnpaidRenewalNotice } from './UnpaidRenewalNotice';
 
-export const SideBarItems = () => {
+export const SideBarItems = ({ onOpenPromo }: { onOpenPromo?: OpenNewYearPromo }) => {
   const { t } = useTranslation('navigation');
   const unpaidRenewal = useUnpaidRenewalNotice();
   const { close, isDesktopOpen } = useMenuStore();
@@ -191,6 +192,7 @@ export const SideBarItems = () => {
       </SidebarContent>
       <SidebarFooter className="bg-background-page gap-2">
         {unpaidRenewal ? <UnpaidRenewalNotice /> : <SubscriptionExpiryNotice />}
+        {onOpenPromo && <NewYearPromoNotice onOpen={onOpenPromo} />}
         <MaintenanceNotice />
         {user?.id ? (
           <div className="mt-1 overflow-visible pt-2">
