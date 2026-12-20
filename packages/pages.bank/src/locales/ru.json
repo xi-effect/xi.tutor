@@ -200,6 +200,7 @@
       "removeOption": "Удалить вариант",
       "correctOption": "Верный вариант",
       "dropdownHint": "Ученик выбирает ответ из выпадающего списка",
+      "back": "Назад в банк заданий",
       "cancel": "Отмена",
       "create": "Создать задание",
       "save": "Сохранить изменения",
@@ -262,7 +263,10 @@
       "alignRight": "По правому краю",
       "formula": "Вставить формулу",
       "formulaBlock": "Формула с новой строки",
-      "formulaPlaceholder": "LaTeX"
+      "formulaPlaceholder": "LaTeX",
+      "link": "Ссылка",
+      "insert": "Добавить блок",
+      "taskList": "Список задач"
     }
   }
 }

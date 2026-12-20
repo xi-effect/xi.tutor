@@ -200,6 +200,7 @@
       "removeOption": "Remove option",
       "correctOption": "Correct option",
       "dropdownHint": "The student picks an answer from a dropdown",
+      "back": "Back to task bank",
       "cancel": "Cancel",
       "create": "Create task",
       "save": "Save changes",
@@ -262,7 +263,10 @@
       "alignRight": "Align right",
       "formula": "Insert formula",
       "formulaBlock": "Formula on its own line",
-      "formulaPlaceholder": "LaTeX"
+      "formulaPlaceholder": "LaTeX",
+      "link": "Link",
+      "insert": "Add block",
+      "taskList": "Task list"
     }
   }
 }

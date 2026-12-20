@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { cn, useMediaQuery } from '@xipkg/utils';
 import { ConfirmDialog, NotFoundPage } from 'common.ui';
 import { useCurrentUser } from 'common.services';
@@ -11,7 +12,6 @@ import { useMathBankSurfaceAnalytics } from '../hooks/useMathBankSurfaceAnalytic
 import { useSyncLegacyMathBankFavorites } from '../hooks/useToggleMathBankFavorite';
 import { usePersonalBankController } from '../personal/usePersonalBankController';
 import { useMathBankUserStore } from '../store/useMathBankUserStore';
-import { PersonalTaskFormModal } from '../personal/ui/PersonalTaskFormModal';
 import { PersonalTaskViewModal } from '../personal/ui/PersonalTaskViewModal';
 import { PersonalTasks } from '../personal/ui/PersonalTasks';
 import { Header, type BankSection } from './Header';
@@ -23,6 +23,14 @@ export const MathBankPage = () => {
   const [section, setSection] = useState<BankSection>('mine');
   const [filters, setFilters] = useState<MathBankFiltersT>(DEFAULT_MATH_BANK_FILTERS);
   const personal = usePersonalBankController();
+  const navigate = useNavigate();
+  const openCreate = () => {
+    void navigate({ to: '/bank/new' });
+  };
+  const openEdit = (task: { id: string }) => {
+    personal.closeView();
+    void navigate({ to: '/bank/$taskId/edit', params: { taskId: task.id } });
+  };
   const parentRef = useRef<HTMLDivElement>(null);
   const isMobile = useMediaQuery('(max-width: 960px)');
   const debouncedSearch = useDebouncedValue(filters.search);
@@ -66,7 +74,7 @@ export const MathBankPage = () => {
         <Header
           section={section}
           onSectionChange={setSection}
-          onCreateTask={personal.openCreate}
+          onCreateTask={openCreate}
           subject={subject}
           filters={filters}
           catalog={catalog}
@@ -92,9 +100,9 @@ export const MathBankPage = () => {
             tags={personal.tags}
             filters={personal.filters}
             onResetFilters={personal.resetFilters}
-            onCreate={personal.openCreate}
+            onCreate={openCreate}
             onOpen={personal.openView}
-            onEdit={personal.openEdit}
+            onEdit={openEdit}
             onDuplicate={(task) => void personal.duplicate(task)}
             onDelete={personal.requestDelete}
             onToggleFavorite={(task) => void personal.toggleFavorite(task)}
@@ -120,19 +128,10 @@ export const MathBankPage = () => {
             personal.closeView();
           }
         }}
-        onEdit={personal.openEdit}
+        onEdit={openEdit}
         onDuplicate={(task) => void personal.duplicate(task)}
         onDelete={personal.requestDelete}
         onToggleFavorite={(task) => void personal.toggleFavorite(task)}
-      />
-      <PersonalTaskFormModal
-        key={personal.form?.key ?? 'closed'}
-        open={Boolean(personal.form)}
-        source={personal.form?.task ?? null}
-        tags={personal.tags}
-        onClose={personal.closeForm}
-        onCreateTag={personal.createTag}
-        onSave={personal.save}
       />
       <ConfirmDialog
         open={Boolean(personal.deleting)}

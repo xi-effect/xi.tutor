@@ -16,6 +16,7 @@ import { Route as appLayoutIndexRouteImport } from './pages/(app)/_layout/index'
 import { Route as DeploymentsDeploymentIdEnableRouteImport } from './pages/deployments/$deploymentId.enable'
 import { Route as DesktopConferenceClassroomIdRouteImport } from './pages/desktop/conference/$classroomId'
 import { Route as appLayoutBankIndexRouteImport } from './pages/(app)/_layout/bank/index'
+import { Route as appLayoutBankNewRouteImport } from './pages/(app)/_layout/bank/new'
 import { Route as appLayoutBoardBoardIdRouteImport } from './pages/(app)/_layout/board/$boardId'
 import { Route as appLayoutCallIndexRouteImport } from './pages/(app)/_layout/call/index'
 import { Route as appLayoutCallCallIdRouteImport } from './pages/(app)/_layout/call/$callId'
@@ -33,6 +34,7 @@ import { Route as commonLayoutConfirmEmailIndexRouteImport } from './pages/(comm
 import { Route as commonLayoutInviteInviteIdRouteImport } from './pages/(common)/_layout/invite/$inviteId'
 import { Route as commonWelcomeEmailIndexRouteImport } from './pages/(common)/welcome/email/index'
 import { Route as commonWelcomeRoleIndexRouteImport } from './pages/(common)/welcome/role/index'
+import { Route as appLayoutBankTaskIdEditRouteImport } from './pages/(app)/_layout/bank/$taskId/edit'
 import { Route as appLayoutClassroomsClassroomIdIndexRouteImport } from './pages/(app)/_layout/classrooms/$classroomId/index'
 import { Route as appLayoutSettingsSubscriptionPaymentResultRouteImport } from './pages/(app)/_layout/settings/subscription/payment-result'
 import { Route as appLayoutClassroomsClassroomIdBoardsBoardIdRouteImport } from './pages/(app)/_layout/classrooms/$classroomId/boards/$boardId'
@@ -72,6 +74,11 @@ const DesktopConferenceClassroomIdRoute =
 const appLayoutBankIndexRoute = appLayoutBankIndexRouteImport.update({
   id: '/bank/',
   path: '/bank/',
+  getParentRoute: () => appLayoutRoute,
+} as any)
+const appLayoutBankNewRoute = appLayoutBankNewRouteImport.update({
+  id: '/bank/new',
+  path: '/bank/new',
   getParentRoute: () => appLayoutRoute,
 } as any)
 const appLayoutBoardBoardIdRoute = appLayoutBoardBoardIdRouteImport.update({
@@ -164,6 +171,11 @@ const commonWelcomeRoleIndexRoute = commonWelcomeRoleIndexRouteImport.update({
   path: '/welcome/role/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const appLayoutBankTaskIdEditRoute = appLayoutBankTaskIdEditRouteImport.update({
+  id: '/bank/$taskId/edit',
+  path: '/bank/$taskId/edit',
+  getParentRoute: () => appLayoutRoute,
+} as any)
 const appLayoutClassroomsClassroomIdIndexRoute =
   appLayoutClassroomsClassroomIdIndexRouteImport.update({
     id: '/classrooms/$classroomId/',
@@ -205,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/': typeof appLayoutIndexRoute
   '/deployments/$deploymentId/enable': typeof DeploymentsDeploymentIdEnableRoute
   '/desktop/conference/$classroomId': typeof DesktopConferenceClassroomIdRoute
+  '/bank/new': typeof appLayoutBankNewRoute
   '/board/$boardId': typeof appLayoutBoardBoardIdRoute
   '/call/$callId': typeof appLayoutCallCallIdRoute
   '/settings/$section': typeof appLayoutSettingsSectionRoute
@@ -223,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/confirm-email/': typeof commonLayoutConfirmEmailIndexRoute
   '/welcome/email/': typeof commonWelcomeEmailIndexRoute
   '/welcome/role/': typeof commonWelcomeRoleIndexRoute
+  '/bank/$taskId/edit': typeof appLayoutBankTaskIdEditRoute
   '/settings/subscription/payment-result': typeof appLayoutSettingsSubscriptionPaymentResultRoute
   '/classrooms/$classroomId/': typeof appLayoutClassroomsClassroomIdIndexRoute
   '/classrooms/$classroomId/boards/$boardId': typeof appLayoutClassroomsClassroomIdBoardsBoardIdRoute
@@ -234,6 +248,7 @@ export interface FileRoutesByTo {
   '/': typeof appLayoutIndexRoute
   '/deployments/$deploymentId/enable': typeof DeploymentsDeploymentIdEnableRoute
   '/desktop/conference/$classroomId': typeof DesktopConferenceClassroomIdRoute
+  '/bank/new': typeof appLayoutBankNewRoute
   '/board/$boardId': typeof appLayoutBoardBoardIdRoute
   '/call/$callId': typeof appLayoutCallCallIdRoute
   '/settings/$section': typeof appLayoutSettingsSectionRoute
@@ -252,6 +267,7 @@ export interface FileRoutesByTo {
   '/confirm-email': typeof commonLayoutConfirmEmailIndexRoute
   '/welcome/email': typeof commonWelcomeEmailIndexRoute
   '/welcome/role': typeof commonWelcomeRoleIndexRoute
+  '/bank/$taskId/edit': typeof appLayoutBankTaskIdEditRoute
   '/settings/subscription/payment-result': typeof appLayoutSettingsSubscriptionPaymentResultRoute
   '/classrooms/$classroomId': typeof appLayoutClassroomsClassroomIdIndexRoute
   '/classrooms/$classroomId/boards/$boardId': typeof appLayoutClassroomsClassroomIdBoardsBoardIdRoute
@@ -267,6 +283,7 @@ export interface FileRoutesById {
   '/deployments/$deploymentId/enable': typeof DeploymentsDeploymentIdEnableRoute
   '/desktop/conference/$classroomId': typeof DesktopConferenceClassroomIdRoute
   '/(app)/_layout/': typeof appLayoutIndexRoute
+  '/(app)/_layout/bank/new': typeof appLayoutBankNewRoute
   '/(app)/_layout/board/$boardId': typeof appLayoutBoardBoardIdRoute
   '/(app)/_layout/call/$callId': typeof appLayoutCallCallIdRoute
   '/(app)/_layout/settings/$section': typeof appLayoutSettingsSectionRoute
@@ -285,6 +302,7 @@ export interface FileRoutesById {
   '/(common)/_layout/confirm-email/': typeof commonLayoutConfirmEmailIndexRoute
   '/(common)/welcome/email/': typeof commonWelcomeEmailIndexRoute
   '/(common)/welcome/role/': typeof commonWelcomeRoleIndexRoute
+  '/(app)/_layout/bank/$taskId/edit': typeof appLayoutBankTaskIdEditRoute
   '/(app)/_layout/settings/subscription/payment-result': typeof appLayoutSettingsSubscriptionPaymentResultRoute
   '/(app)/_layout/classrooms/$classroomId/': typeof appLayoutClassroomsClassroomIdIndexRoute
   '/(app)/_layout/classrooms/$classroomId/boards/$boardId': typeof appLayoutClassroomsClassroomIdBoardsBoardIdRoute
@@ -298,6 +316,7 @@ export interface FileRouteTypes {
     | '/'
     | '/deployments/$deploymentId/enable'
     | '/desktop/conference/$classroomId'
+    | '/bank/new'
     | '/board/$boardId'
     | '/call/$callId'
     | '/settings/$section'
@@ -316,6 +335,7 @@ export interface FileRouteTypes {
     | '/confirm-email/'
     | '/welcome/email/'
     | '/welcome/role/'
+    | '/bank/$taskId/edit'
     | '/settings/subscription/payment-result'
     | '/classrooms/$classroomId/'
     | '/classrooms/$classroomId/boards/$boardId'
@@ -327,6 +347,7 @@ export interface FileRouteTypes {
     | '/'
     | '/deployments/$deploymentId/enable'
     | '/desktop/conference/$classroomId'
+    | '/bank/new'
     | '/board/$boardId'
     | '/call/$callId'
     | '/settings/$section'
@@ -345,6 +366,7 @@ export interface FileRouteTypes {
     | '/confirm-email'
     | '/welcome/email'
     | '/welcome/role'
+    | '/bank/$taskId/edit'
     | '/settings/subscription/payment-result'
     | '/classrooms/$classroomId'
     | '/classrooms/$classroomId/boards/$boardId'
@@ -359,6 +381,7 @@ export interface FileRouteTypes {
     | '/deployments/$deploymentId/enable'
     | '/desktop/conference/$classroomId'
     | '/(app)/_layout/'
+    | '/(app)/_layout/bank/new'
     | '/(app)/_layout/board/$boardId'
     | '/(app)/_layout/call/$callId'
     | '/(app)/_layout/settings/$section'
@@ -377,6 +400,7 @@ export interface FileRouteTypes {
     | '/(common)/_layout/confirm-email/'
     | '/(common)/welcome/email/'
     | '/(common)/welcome/role/'
+    | '/(app)/_layout/bank/$taskId/edit'
     | '/(app)/_layout/settings/subscription/payment-result'
     | '/(app)/_layout/classrooms/$classroomId/'
     | '/(app)/_layout/classrooms/$classroomId/boards/$boardId'
@@ -444,6 +468,13 @@ declare module '@tanstack/react-router' {
       path: '/bank'
       fullPath: '/bank/'
       preLoaderRoute: typeof appLayoutBankIndexRouteImport
+      parentRoute: typeof appLayoutRoute
+    }
+    '/(app)/_layout/bank/new': {
+      id: '/(app)/_layout/bank/new'
+      path: '/bank/new'
+      fullPath: '/bank/new'
+      preLoaderRoute: typeof appLayoutBankNewRouteImport
       parentRoute: typeof appLayoutRoute
     }
     '/(app)/_layout/board/$boardId': {
@@ -565,6 +596,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof commonWelcomeRoleIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/(app)/_layout/bank/$taskId/edit': {
+      id: '/(app)/_layout/bank/$taskId/edit'
+      path: '/bank/$taskId/edit'
+      fullPath: '/bank/$taskId/edit'
+      preLoaderRoute: typeof appLayoutBankTaskIdEditRouteImport
+      parentRoute: typeof appLayoutRoute
+    }
     '/(app)/_layout/classrooms/$classroomId/': {
       id: '/(app)/_layout/classrooms/$classroomId/'
       path: '/classrooms/$classroomId'
@@ -612,6 +650,7 @@ declare module '@tanstack/react-router' {
 
 interface appLayoutRouteChildren {
   appLayoutIndexRoute: typeof appLayoutIndexRoute
+  appLayoutBankNewRoute: typeof appLayoutBankNewRoute
   appLayoutBoardBoardIdRoute: typeof appLayoutBoardBoardIdRoute
   appLayoutCallCallIdRoute: typeof appLayoutCallCallIdRoute
   appLayoutSettingsSectionRoute: typeof appLayoutSettingsSectionRoute
@@ -623,6 +662,7 @@ interface appLayoutRouteChildren {
   appLayoutScheduleIndexRoute: typeof appLayoutScheduleIndexRoute
   appLayoutSettingsIndexRoute: typeof appLayoutSettingsIndexRoute
   appLayoutStudentsIndexRoute: typeof appLayoutStudentsIndexRoute
+  appLayoutBankTaskIdEditRoute: typeof appLayoutBankTaskIdEditRoute
   appLayoutSettingsSubscriptionPaymentResultRoute: typeof appLayoutSettingsSubscriptionPaymentResultRoute
   appLayoutClassroomsClassroomIdIndexRoute: typeof appLayoutClassroomsClassroomIdIndexRoute
   appLayoutClassroomsClassroomIdBoardsBoardIdRoute: typeof appLayoutClassroomsClassroomIdBoardsBoardIdRoute
@@ -633,6 +673,7 @@ interface appLayoutRouteChildren {
 
 const appLayoutRouteChildren: appLayoutRouteChildren = {
   appLayoutIndexRoute: appLayoutIndexRoute,
+  appLayoutBankNewRoute: appLayoutBankNewRoute,
   appLayoutBoardBoardIdRoute: appLayoutBoardBoardIdRoute,
   appLayoutCallCallIdRoute: appLayoutCallCallIdRoute,
   appLayoutSettingsSectionRoute: appLayoutSettingsSectionRoute,
@@ -644,6 +685,7 @@ const appLayoutRouteChildren: appLayoutRouteChildren = {
   appLayoutScheduleIndexRoute: appLayoutScheduleIndexRoute,
   appLayoutSettingsIndexRoute: appLayoutSettingsIndexRoute,
   appLayoutStudentsIndexRoute: appLayoutStudentsIndexRoute,
+  appLayoutBankTaskIdEditRoute: appLayoutBankTaskIdEditRoute,
   appLayoutSettingsSubscriptionPaymentResultRoute:
     appLayoutSettingsSubscriptionPaymentResultRoute,
   appLayoutClassroomsClassroomIdIndexRoute:

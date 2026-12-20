@@ -67,10 +67,13 @@ export const usePersonalBankController = () => {
     setViewId(result.task.id);
   };
 
-  const save = async (draft: PersonalTaskDraft) => {
+  const save = async (
+    draft: PersonalTaskDraft,
+    source: PersonalTask | null = form?.task ?? null,
+  ) => {
     const now = new Date().toISOString();
     const task: PersonalTask = {
-      id: form?.task?.id ?? createPersonalId(),
+      id: source?.id ?? createPersonalId(),
       title: draft.title,
       tagIds: draft.tagIds,
       statement: draft.statement,
@@ -83,9 +86,9 @@ export const usePersonalBankController = () => {
       solution: draft.solution ?? createEmptyDocument(),
       hints: draft.hints ?? createEmptyDocument(),
       checkMode: draft.checkMode,
-      favorite: form?.task?.favorite ?? false,
-      createdAt: form?.task?.createdAt ?? now,
-      updatedAt: form?.task?.updatedAt ?? now,
+      favorite: source?.favorite ?? false,
+      createdAt: source?.createdAt ?? now,
+      updatedAt: source?.updatedAt ?? now,
     };
     const result = await store.save(task);
     if (!result.ok) {
@@ -94,7 +97,7 @@ export const usePersonalBankController = () => {
       );
       return false;
     }
-    toast.success(form?.task ? t('personal.updated') : t('personal.created'));
+    toast.success(source ? t('personal.updated') : t('personal.created'));
     return true;
   };
 

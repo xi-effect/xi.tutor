@@ -18,15 +18,15 @@
 }
 
 .personal-task-editor .ProseMirror p {
-  margin: 0.35rem 0;
-  line-height: 1.55;
+  margin: 0.5rem 0;
+  line-height: 1.6;
 }
 
 .personal-task-editor .ProseMirror h2 {
-  margin: 0.75rem 0 0.35rem;
-  font-size: 1.25rem;
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.5rem;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .personal-task-editor .ProseMirror ul,

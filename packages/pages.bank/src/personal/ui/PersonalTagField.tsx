@@ -14,9 +14,16 @@ type PersonalTagFieldProps = {
   tagIds: number[];
   onChange: (tagIds: number[]) => void;
   onCreate: (name: string, color: TagSchema['color']) => Promise<PersonalTagCreateResult>;
+  align?: 'start' | 'end';
 };
 
-export const PersonalTagField = ({ tags, tagIds, onChange, onCreate }: PersonalTagFieldProps) => {
+export const PersonalTagField = ({
+  tags,
+  tagIds,
+  onChange,
+  onCreate,
+  align = 'end',
+}: PersonalTagFieldProps) => {
   const { t } = useTranslation('mathBank');
   const [open, setOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -36,8 +43,15 @@ export const PersonalTagField = ({ tags, tagIds, onChange, onCreate }: PersonalT
   };
 
   return (
-    <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-      {selected.length > 0 ? <TagChips tags={selected} className="mt-0 min-w-0 flex-1" /> : null}
+    <div
+      className={cn(
+        'flex min-w-0 items-center gap-2',
+        align === 'end' ? 'flex-1 justify-end' : 'justify-start',
+      )}
+    >
+      {selected.length > 0 ? (
+        <TagChips tags={selected} className={cn('mt-0 min-w-0', align === 'end' && 'flex-1')} />
+      ) : null}
       <div className="shrink-0">
         <Popover
           open={open}

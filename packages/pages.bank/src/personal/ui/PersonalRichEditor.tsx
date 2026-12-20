@@ -4,9 +4,18 @@ import { Mathematics } from '@tiptap/extension-mathematics';
 import { TextAlign } from '@tiptap/extension-text-align';
 import { Underline } from '@tiptap/extension-underline';
 import { Placeholder } from '@tiptap/extensions';
+import type { EditorState } from '@tiptap/pm/state';
+import { TextSelection } from '@tiptap/pm/state';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import { BubbleMenu, FloatingMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 import { Button } from '@xipkg/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@xipkg/dropdown';
 import {
   AlignCentre,
   AlignLeft,
@@ -16,14 +25,17 @@ import {
   Formula,
   H2,
   Italic,
+  Link as LinkIcon,
   Ol,
+  Plus,
   Stroke,
+  Task,
   Ul,
   Underline as UnderlineIcon,
 } from '@xipkg/icons';
-import { cn } from '@xipkg/utils';
+import { cn, useMediaQuery } from '@xipkg/utils';
 import { collectDroppedFiles } from 'common.services';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PersonalDocument } from '../model/types';
 import './personalEditor.css';
@@ -70,6 +82,32 @@ const filesFromClipboard = (data: DataTransfer | null): File[] => {
   return Array.from(data.files);
 };
 
+const isValidTextSelection = (state: EditorState): boolean => {
+  const { doc, selection } = state;
+  if (!(selection instanceof TextSelection) || selection.empty) {
+    return false;
+  }
+  try {
+    const $from = doc.resolve(selection.from);
+    const $to = doc.resolve(selection.to);
+    return $from.parent.isTextblock && $to.parent.isTextblock;
+  } catch {
+    return false;
+  }
+};
+
+const findScrollParent = (element: HTMLElement | null): HTMLElement | Window => {
+  let node = element?.parentElement ?? null;
+  while (node) {
+    const overflowY = getComputedStyle(node).overflowY;
+    if (overflowY === 'auto' || overflowY === 'scroll') {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return window;
+};
+
 export const PersonalRichEditor = ({
   initialValue,
   onChange,
@@ -78,6 +116,8 @@ export const PersonalRichEditor = ({
   editable = true,
   className,
 }: PersonalRichEditorProps) => {
+  const menuId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
   const onAttachRef = useRef(onAttachFiles);
   onChangeRef.current = onChange;
@@ -92,7 +132,7 @@ export const PersonalRichEditor = ({
       immediatelyRender: true,
       editorProps: {
         attributes: {
-          class: cn('px-3 py-2', editable ? 'min-h-40' : 'min-h-0 px-0 py-0'),
+          class: cn(editable ? 'min-h-24 py-1' : 'min-h-0 px-0 py-0'),
         },
         handlePaste: (_view: unknown, event: ClipboardEvent) => {
           const files = filesFromClipboard(event.clipboardData);
@@ -123,17 +163,19 @@ export const PersonalRichEditor = ({
   const editor = useEditor(options);
 
   return (
-    <div className={cn('personal-task-editor min-w-0', className)}>
-      {editable && editor ? <PersonalEditorToolbar editor={editor} /> : null}
+    <div ref={rootRef} className={cn('personal-task-editor relative min-w-0', className)}>
       <EditorContent editor={editor} />
+      {editable && editor ? (
+        <PersonalEditorMenus editor={editor} menuId={menuId} rootRef={rootRef} />
+      ) : null}
     </div>
   );
 };
 
-const toolbarButtonClass =
-  'size-8 shrink-0 rounded-lg p-0 hover:bg-background-page active:bg-background-subtle';
+const menuButtonClass =
+  '[&_svg]:fill-icon-primary h-6 w-6 rounded-[2px] p-1 hover:bg-background-page';
 
-const ToolbarButton = ({
+const MenuButton = ({
   label,
   pressed,
   onClick,
@@ -149,39 +191,45 @@ const ToolbarButton = ({
     variant="none"
     aria-label={label}
     aria-pressed={pressed}
-    className={cn(toolbarButtonClass, pressed && 'bg-status-info-background')}
+    className={cn(menuButtonClass, pressed && 'bg-status-info-background [&_svg]:fill-icon-brand')}
+    onMouseDown={(event) => event.preventDefault()}
     onClick={onClick}
   >
     {children}
   </Button>
 );
 
-const PersonalEditorToolbar = ({ editor }: { editor: Editor }) => {
+const PersonalEditorMenus = ({
+  editor,
+  menuId,
+  rootRef,
+}: {
+  editor: Editor;
+  menuId: string;
+  rootRef: RefObject<HTMLDivElement | null>;
+}) => {
   const { t } = useTranslation('mathBank');
+  const isMobile = useMediaQuery('(max-width: 960px)');
+  const [formulaOpen, setFormulaOpen] = useState(false);
   const [latex, setLatex] = useState('');
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
+      focused: current.view.hasFocus(),
       bold: current.isActive('bold'),
       italic: current.isActive('italic'),
       underline: current.isActive('underline'),
       strike: current.isActive('strike'),
-      bullet: current.isActive('bulletList'),
-      ordered: current.isActive('orderedList'),
-      heading: current.isActive('heading', { level: 2 }),
-      code: current.isActive('codeBlock'),
+      link: current.isActive('link'),
       left: current.isActive({ textAlign: 'left' }),
       center: current.isActive({ textAlign: 'center' }),
       right: current.isActive({ textAlign: 'right' }),
     }),
   });
 
-  if (!active) {
-    return null;
-  }
-
-  const iconClass = (pressed?: boolean) =>
-    cn('size-4', pressed ? 'fill-icon-brand' : 'fill-icon-primary');
+  const scrollTarget = findScrollParent(rootRef.current);
+  const menuSurface =
+    'border-border-default bg-background-surface z-50 flex items-center gap-1 rounded-lg border p-2 shadow-lg';
 
   const insertMath = (block: boolean) => {
     const value = latex.trim();
@@ -195,97 +243,94 @@ const PersonalEditorToolbar = ({ editor }: { editor: Editor }) => {
       chain.insertInlineMath({ latex: value }).run();
     }
     setLatex('');
+    setFormulaOpen(false);
   };
 
-  return (
-    <div
-      className="border-border-default flex items-center gap-1 overflow-x-auto border-b px-2 py-1.5"
-      onMouseDown={(event) => {
-        const target = event.target;
-        if (target instanceof HTMLElement && target.closest('input')) {
-          return;
-        }
-        event.preventDefault();
-      }}
-    >
-      <ToolbarButton
+  const toggleLink = () => {
+    if (editor.isActive('link')) {
+      editor.chain().focus().extendMarkRange('link').unsetLink().run();
+      return;
+    }
+    const previous = editor.getAttributes('link').href as string | undefined;
+    const url = window.prompt('URL', previous || 'https://');
+    if (url === null) {
+      return;
+    }
+    if (!url.trim()) {
+      editor.chain().focus().extendMarkRange('link').unsetLink().run();
+      return;
+    }
+    editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
+  };
+
+  const formatButtons = (
+    <>
+      <MenuButton
         label={t('personal.editor.bold')}
-        pressed={active.bold}
+        pressed={active?.bold}
         onClick={() => editor.chain().focus().toggleBold().run()}
       >
-        <Bold className={iconClass(active.bold)} />
-      </ToolbarButton>
-      <ToolbarButton
+        <Bold className="size-4" />
+      </MenuButton>
+      <MenuButton
         label={t('personal.editor.italic')}
-        pressed={active.italic}
+        pressed={active?.italic}
         onClick={() => editor.chain().focus().toggleItalic().run()}
       >
-        <Italic className={iconClass(active.italic)} />
-      </ToolbarButton>
-      <ToolbarButton
+        <Italic className="size-4" />
+      </MenuButton>
+      <MenuButton
         label={t('personal.editor.underline')}
-        pressed={active.underline}
+        pressed={active?.underline}
         onClick={() => editor.chain().focus().toggleUnderline().run()}
       >
-        <UnderlineIcon className={iconClass(active.underline)} />
-      </ToolbarButton>
-      <ToolbarButton
+        <UnderlineIcon className="size-4" />
+      </MenuButton>
+      <MenuButton
         label={t('personal.editor.strike')}
-        pressed={active.strike}
+        pressed={active?.strike}
         onClick={() => editor.chain().focus().toggleStrike().run()}
       >
-        <Stroke className={iconClass(active.strike)} />
-      </ToolbarButton>
-      <ToolbarButton
-        label={t('personal.editor.bulletList')}
-        pressed={active.bullet}
-        onClick={() => editor.chain().focus().toggleBulletList().run()}
-      >
-        <Ul className={iconClass(active.bullet)} />
-      </ToolbarButton>
-      <ToolbarButton
-        label={t('personal.editor.orderedList')}
-        pressed={active.ordered}
-        onClick={() => editor.chain().focus().toggleOrderedList().run()}
-      >
-        <Ol className={iconClass(active.ordered)} />
-      </ToolbarButton>
-      <ToolbarButton
-        label={t('personal.editor.heading')}
-        pressed={active.heading}
-        onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-      >
-        <H2 className={iconClass(active.heading)} />
-      </ToolbarButton>
-      <ToolbarButton
-        label={t('personal.editor.code')}
-        pressed={active.code}
-        onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-      >
-        <Code className={iconClass(active.code)} />
-      </ToolbarButton>
-      <ToolbarButton
+        <Stroke className="size-4" />
+      </MenuButton>
+      <MenuButton label={t('personal.editor.link')} pressed={active?.link} onClick={toggleLink}>
+        <LinkIcon className="size-4" />
+      </MenuButton>
+      <span className="bg-border-default mx-0.5 w-px self-stretch" />
+      <MenuButton
         label={t('personal.editor.alignLeft')}
-        pressed={active.left}
+        pressed={active?.left}
         onClick={() => editor.chain().focus().setTextAlign('left').run()}
       >
-        <AlignLeft className={iconClass(active.left)} />
-      </ToolbarButton>
-      <ToolbarButton
+        <AlignLeft className="size-4" />
+      </MenuButton>
+      <MenuButton
         label={t('personal.editor.alignCenter')}
-        pressed={active.center}
+        pressed={active?.center}
         onClick={() => editor.chain().focus().setTextAlign('center').run()}
       >
-        <AlignCentre className={iconClass(active.center)} />
-      </ToolbarButton>
-      <ToolbarButton
+        <AlignCentre className="size-4" />
+      </MenuButton>
+      <MenuButton
         label={t('personal.editor.alignRight')}
-        pressed={active.right}
+        pressed={active?.right}
         onClick={() => editor.chain().focus().setTextAlign('right').run()}
       >
-        <AlignRight className={iconClass(active.right)} />
-      </ToolbarButton>
-      <div className="bg-border-default mx-1 h-5 w-px shrink-0" />
+        <AlignRight className="size-4" />
+      </MenuButton>
+      <span className="bg-border-default mx-0.5 w-px self-stretch" />
+      <MenuButton
+        label={t('personal.editor.formula')}
+        pressed={formulaOpen}
+        onClick={() => setFormulaOpen((open) => !open)}
+      >
+        <Formula className="size-4" />
+      </MenuButton>
+    </>
+  );
+
+  const formulaFields = formulaOpen ? (
+    <div className="flex items-center gap-1">
       <input
         value={latex}
         onChange={(event) => setLatex(event.target.value)}
@@ -294,17 +339,135 @@ const PersonalEditorToolbar = ({ editor }: { editor: Editor }) => {
             event.preventDefault();
             insertMath(event.shiftKey);
           }
+          if (event.key === 'Escape') {
+            setFormulaOpen(false);
+          }
         }}
         placeholder={t('personal.editor.formulaPlaceholder')}
         aria-label={t('personal.editor.formulaPlaceholder')}
-        className="text-s-base text-text-primary placeholder:text-text-secondary h-8 w-36 shrink-0 bg-transparent px-1 outline-none"
+        className="text-s-base text-text-primary placeholder:text-text-secondary h-7 w-32 bg-transparent px-1 outline-none"
       />
-      <ToolbarButton label={t('personal.editor.formula')} onClick={() => insertMath(false)}>
-        <Formula className={iconClass()} />
-      </ToolbarButton>
-      <ToolbarButton label={t('personal.editor.formulaBlock')} onClick={() => insertMath(true)}>
-        <Formula className={cn(iconClass(), 'size-5')} />
-      </ToolbarButton>
+      <MenuButton label={t('personal.editor.formula')} onClick={() => insertMath(false)}>
+        <Formula className="size-4" />
+      </MenuButton>
+      <MenuButton label={t('personal.editor.formulaBlock')} onClick={() => insertMath(true)}>
+        <Formula className="size-5" />
+      </MenuButton>
     </div>
+  ) : null;
+
+  return (
+    <>
+      <BubbleMenu
+        editor={editor}
+        pluginKey={`personal-bubble-${menuId}`}
+        appendTo={() => document.body}
+        className={cn(menuSurface, 'flex-col items-stretch')}
+        shouldShow={({ editor: current, state }) =>
+          current.view.hasFocus() && (formulaOpen || isValidTextSelection(state))
+        }
+        options={{
+          placement: 'top',
+          strategy: 'fixed',
+          scrollTarget,
+        }}
+      >
+        <div className="flex items-center gap-1">{formatButtons}</div>
+        {formulaFields}
+      </BubbleMenu>
+
+      <FloatingMenu
+        editor={editor}
+        pluginKey={`personal-insert-${menuId}`}
+        appendTo={() => document.body}
+        className={menuSurface}
+        shouldShow={({ editor: current, state }) => {
+          if (!current.view.hasFocus() || !state.selection.empty) {
+            return false;
+          }
+          const { $from } = state.selection;
+          return $from.parent.isTextblock && $from.parent.content.size === 0;
+        }}
+        options={{
+          placement: 'left-start',
+          strategy: 'fixed',
+          scrollTarget,
+        }}
+      >
+        <InsertMenu editor={editor} />
+      </FloatingMenu>
+
+      {isMobile && active?.focused ? (
+        <div className={cn(menuSurface, 'mt-2 flex-wrap')}>
+          {formatButtons}
+          {formulaFields}
+          <InsertMenu editor={editor} />
+        </div>
+      ) : null}
+    </>
+  );
+};
+
+const InsertMenu = ({ editor }: { editor: Editor }) => {
+  const { t } = useTranslation('mathBank');
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="none"
+          aria-label={t('personal.editor.insert')}
+          className="text-text-secondary hover:bg-background-page h-6 gap-1 rounded-md px-1.5"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <Plus className="fill-icon-secondary size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="z-50 min-w-48">
+        <DropdownMenuItem onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
+          <H2 className="size-4" />
+          {t('personal.editor.heading')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => editor.chain().focus().toggleBulletList().run()}>
+          <Ul className="size-4" />
+          {t('personal.editor.bulletList')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+          <Ol className="size-4" />
+          {t('personal.editor.orderedList')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => editor.chain().focus().toggleTaskList().run()}>
+          <Task className="size-4" />
+          {t('personal.editor.taskList')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
+          <Code className="size-4" />
+          {t('personal.editor.code')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => {
+            const latex = window.prompt(t('personal.editor.formulaPlaceholder'), '');
+            if (latex?.trim()) {
+              editor.chain().focus().insertInlineMath({ latex: latex.trim() }).run();
+            }
+          }}
+        >
+          <Formula className="size-4" />
+          {t('personal.editor.formula')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => {
+            const latex = window.prompt(t('personal.editor.formulaPlaceholder'), '');
+            if (latex?.trim()) {
+              editor.chain().focus().insertBlockMath({ latex: latex.trim() }).run();
+            }
+          }}
+        >
+          <Formula className="size-5" />
+          {t('personal.editor.formulaBlock')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };
