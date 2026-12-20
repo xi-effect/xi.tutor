@@ -32,6 +32,7 @@ import {
 } from './constants';
 import { SettingsSidebar } from './SettingsSidebar';
 import { NewYearPromoModal } from './NewYearPromoNotice';
+import { isNewYearPromoModalSearch, withoutNewYearPromoSearch } from './newYearPromoSearch';
 import { useSettingsSearch } from './useSettingsSearch';
 import {
   isSettingsPath,
@@ -56,7 +57,7 @@ const NavigationLayout = ({ children }: { children: React.ReactNode }) => {
   const isSupportOpen = useSupportModalStore((s) => s.isOpen);
   const setSupportOpen = useSupportModalStore((s) => s.setOpen);
   const hideMobileNav = isMobile && (focusMode || isBoardPath(pathname) || isCallPath(pathname));
-  const { data: user } = useCurrentUser();
+  const { data: user, isLoading: userLoading } = useCurrentUser();
   const { now: promoNow, refresh: refreshPromoTime } = useSubscriptionClock(
     Date.parse(NEW_YEAR_PROMO_ENDS_AT),
   );
@@ -64,16 +65,35 @@ const NavigationLayout = ({ children }: { children: React.ReactNode }) => {
     SUBSCRIPTION_BILLING_ENABLED &&
     user?.default_layout === 'tutor' &&
     isNewYearPromoActive(promoNow);
+  const promoFromUrl = isNewYearPromoModalSearch(location.search);
   const [promoOpen, setPromoOpen] = useState(false);
   const promoTrigger = useRef<HTMLButtonElement | null>(null);
   const promoPendingAfterDrawer = useRef(false);
+  const promoVisible = promoAvailable && (promoOpen || promoFromUrl);
+
+  const clearPromoSearch = () => {
+    if (!isNewYearPromoModalSearch(latestLocation.current.location.search)) return;
+    void navigate({
+      // Параметры поиска различаются между маршрутами, контракт модалки общий.
+      // @ts-expect-error TanStack Router search params typing issue
+      search: (prev: Record<string, unknown> = {}) => withoutNewYearPromoSearch(prev),
+      replace: true,
+    });
+  };
+
+  const onPromoOpenChange = (open: boolean) => {
+    setPromoOpen(open);
+    if (!open) clearPromoSearch();
+  };
 
   useEffect(() => {
-    if (!promoAvailable) {
-      promoPendingAfterDrawer.current = false;
-      setPromoOpen(false);
-    }
-  }, [promoAvailable]);
+    if (promoAvailable) return;
+
+    promoPendingAfterDrawer.current = false;
+    setPromoOpen(false);
+    // Пока профиль грузится, ссылку не снимаем: иначе диплинк пропадёт до проверки роли.
+    if (!userLoading && promoFromUrl) clearPromoSearch();
+  }, [navigate, promoAvailable, promoFromUrl, userLoading]);
 
   const openPromo = (trigger: HTMLButtonElement) => {
     promoTrigger.current = trigger;
@@ -115,7 +135,9 @@ const NavigationLayout = ({ children }: { children: React.ReactNode }) => {
     if (!isSettingsPath(current.pathname)) {
       const search =
         current.search && typeof current.search === 'object'
-          ? withoutUnpaidInvoiceSearch(current.search as Record<string, unknown>)
+          ? withoutNewYearPromoSearch(
+              withoutUnpaidInvoiceSearch(current.search as Record<string, unknown>),
+            )
           : current.search;
       rememberSettingsReturn(current.pathname, search);
     }
@@ -197,8 +219,8 @@ const NavigationLayout = ({ children }: { children: React.ReactNode }) => {
       <SupportModal open={isSupportOpen} onOpenChange={setSupportOpen} />
       {promoAvailable && (
         <NewYearPromoModal
-          open={promoOpen}
-          onOpenChange={setPromoOpen}
+          open={promoVisible}
+          onOpenChange={onPromoOpenChange}
           now={promoNow}
           refresh={refreshPromoTime}
           restoreFocus={restorePromoFocus}

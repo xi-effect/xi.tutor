@@ -23,6 +23,7 @@ import { setSubscriptionAnalyticsSource } from 'common.utils';
 import { withoutUnpaidInvoiceSearch } from 'features.subscription';
 import { rememberSettingsReturn } from 'modules.profile/sections';
 import { useTranslation } from 'react-i18next';
+import { withoutNewYearPromoSearch } from './newYearPromoSearch';
 import { useSettingsSearch } from './useSettingsSearch';
 import './newYearPromoMotion.css';
 
@@ -221,7 +222,9 @@ export const NewYearPromoModal = ({
       onOpenChange(false);
       return;
     }
-    const returnSearch = withoutUnpaidInvoiceSearch(search as Record<string, unknown>);
+    const returnSearch = withoutNewYearPromoSearch(
+      withoutUnpaidInvoiceSearch(search as Record<string, unknown>),
+    );
     rememberSettingsReturn(pathname, returnSearch);
     setSubscriptionAnalyticsSource('new_year_promo');
     useSubscriptionUiStore.getState().setAnalyticsSource('new_year_promo');

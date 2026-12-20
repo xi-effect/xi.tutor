@@ -138,6 +138,52 @@ test('не показывает предложение ученику', async ({
   await expect(page.getByRole('button', { name: TITLE, exact: true })).toHaveCount(0);
 });
 
+test('открывает модалку по ссылке с параметром modal', async ({ page }) => {
+  await mockAuthenticatedSession(page, mockUser({ default_layout: 'tutor' }));
+  await mockSubscription(page, false);
+  await page.goto('/schedule?modal=new-year-promo&tab=week');
+
+  const offer = page.getByRole('dialog', { name: TITLE });
+  await expect(offer.getByText(/^2\s790\s*₽$/)).toBeVisible();
+  await expect(page).toHaveURL(/\/schedule\?.*modal=new-year-promo/);
+  await expect(page).toHaveURL(/tab=week/);
+
+  await page.keyboard.press('Escape');
+  await expect(offer).toHaveCount(0);
+  await expect(page).not.toHaveURL(/modal=new-year-promo/);
+  await expect(page).toHaveURL(/tab=week/);
+});
+
+test('открывает модалку по ссылке даже если плашку скрыли', async ({ page }) => {
+  await mockAuthenticatedSession(page, mockUser({ default_layout: 'tutor' }));
+  await mockSubscription(page, false);
+  await page.goto('/schedule');
+  await page.getByRole('button', { name: DISMISS }).click();
+  await expect(page.getByRole('button', { name: TITLE, exact: true })).toHaveCount(0);
+
+  await page.goto('/schedule?modal=new-year-promo');
+  await expect(page.getByRole('dialog', { name: TITLE })).toBeVisible();
+  await expect(page.getByRole('button', { name: TITLE, exact: true })).toHaveCount(0);
+});
+
+test('не открывает модалку по ссылке ученику и снимает параметр', async ({ page }) => {
+  await mockAuthenticatedSession(page, mockUser({ default_layout: 'student' }));
+  await page.goto('/schedule?modal=new-year-promo');
+  await expect(page.locator('[data-lesson-capture-root]')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: TITLE })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/modal=new-year-promo/);
+});
+
+test('не открывает модалку по ссылке после окончания акции', async ({ page }) => {
+  await mockAuthenticatedSession(page, mockUser({ default_layout: 'tutor' }));
+  await mockSubscription(page, false);
+  await page.clock.setFixedTime(END);
+  await page.goto('/schedule?modal=new-year-promo');
+  await expect(page.locator('[data-lesson-capture-root]')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: TITLE })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/modal=new-year-promo/);
+});
+
 test('анимирует снежинки и суммы без зацикливания', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await mockAuthenticatedSession(page, mockUser({ default_layout: 'tutor' }));
