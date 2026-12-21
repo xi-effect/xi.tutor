@@ -1,17 +1,13 @@
 import { Button } from '@xipkg/button';
 import { MoreVert, Task } from '@xipkg/icons';
-import {
-  TagChips,
-  cardMaterialMenuButtonClass,
-  cardMenuIconClass,
-  cardTypeIconBoxClass,
-} from 'common.ui';
-import type { TagSchema } from 'common.api';
+import { cardMaterialMenuButtonClass, cardMenuIconClass, cardTypeIconBoxClass } from 'common.ui';
+import type { TagColor, TagSchema } from 'common.api';
 import { useTranslation } from 'react-i18next';
 import { FavoriteHeart } from '../../ui/FavoriteHeart';
 import { isDocumentEmpty } from '../model/document';
-import type { PersonalTask } from '../model/types';
+import type { PersonalTagCreateResult, PersonalTask } from '../model/types';
 import { PersonalStatementPreview } from './PersonalStatementPreview';
+import { PersonalTagField } from './PersonalTagField';
 import { PersonalTaskMenu } from './PersonalTaskMenu';
 
 type PersonalTaskCardProps = {
@@ -22,6 +18,8 @@ type PersonalTaskCardProps = {
   onEdit: (task: PersonalTask) => void;
   onDuplicate: (task: PersonalTask) => void;
   onDelete: (task: PersonalTask) => void;
+  onTagsChange: (task: PersonalTask, tagIds: number[]) => void;
+  onCreateTag: (name: string, color: TagColor) => Promise<PersonalTagCreateResult>;
 };
 
 const stop = (event: { stopPropagation: () => void }) => {
@@ -36,9 +34,10 @@ export const PersonalTaskCard = ({
   onEdit,
   onDuplicate,
   onDelete,
+  onTagsChange,
+  onCreateTag,
 }: PersonalTaskCardProps) => {
   const { t } = useTranslation('mathBank');
-  const taskTags = tags.filter((tag) => task.tagIds.includes(tag.id));
   const hasStatement = !isDocumentEmpty(task.statement);
 
   return (
@@ -106,11 +105,15 @@ export const PersonalTaskCard = ({
         {hasStatement ? <PersonalStatementPreview document={task.statement} /> : null}
       </div>
 
-      {taskTags.length > 0 ? (
-        <div className="mt-3 shrink-0" onClick={stop}>
-          <TagChips tags={taskTags} />
-        </div>
-      ) : null}
+      <div className="mt-3 w-full min-w-0 shrink-0" onClick={stop} onKeyDown={stop}>
+        <PersonalTagField
+          align="start"
+          tags={tags}
+          tagIds={task.tagIds}
+          onChange={(tagIds) => onTagsChange(task, tagIds)}
+          onCreate={onCreateTag}
+        />
+      </div>
     </div>
   );
 };

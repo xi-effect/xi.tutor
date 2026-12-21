@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 
 type PersonalTaskMenuProps = {
   children: ReactNode;
-  onEdit: () => void;
+  onEdit?: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
 };
@@ -34,10 +34,12 @@ export const PersonalTaskMenu = ({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={cardMenuSurfaceClass}>
-        <DropdownMenuItem className={cardMenuItemClass} onClick={onEdit}>
-          <Edit />
-          {t('personal.menu.edit')}
-        </DropdownMenuItem>
+        {onEdit ? (
+          <DropdownMenuItem className={cardMenuItemClass} onClick={onEdit}>
+            <Edit />
+            {t('personal.menu.edit')}
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem className={cardMenuItemClass} onClick={onDuplicate}>
           <Copy />
           {t('personal.menu.duplicate')}

@@ -106,6 +106,8 @@ export const MathBankPage = () => {
             onDuplicate={(task) => void personal.duplicate(task)}
             onDelete={personal.requestDelete}
             onToggleFavorite={(task) => void personal.toggleFavorite(task)}
+            onTagsChange={(task, tagIds) => void personal.setTaskTags(task, tagIds)}
+            onCreateTag={personal.createTag}
           />
         ) : isError ? (
           <MathBankErrorState />

@@ -101,6 +101,13 @@ export const usePersonalBankController = () => {
     return true;
   };
 
+  const setTaskTags = async (task: PersonalTask, tagIds: number[]) => {
+    const result = await store.save({ ...task, tagIds });
+    if (!result.ok) {
+      notifyFailure();
+    }
+  };
+
   const createTag = async (name: string, color: TagColor): Promise<PersonalTagCreateResult> => {
     const result = await store.createTag({ name, color });
     if (!result.ok) {
@@ -111,6 +118,16 @@ export const usePersonalBankController = () => {
       return { ok: false, reason: result.reason };
     }
     return { ok: true, id: result.tag.id };
+  };
+
+  const removeTask = async (task: PersonalTask) => {
+    const result = await store.remove(task.id);
+    if (!result.ok) {
+      notifyFailure();
+      return false;
+    }
+    toast.success(t('personal.deleted'));
+    return true;
   };
 
   const confirmDelete = async () => {
@@ -150,9 +167,11 @@ export const usePersonalBankController = () => {
     requestDelete: (task: PersonalTask) => setDeleteId(task.id),
     cancelDelete: () => setDeleteId(null),
     confirmDelete,
+    removeTask,
     toggleFavorite,
     duplicate,
     save,
+    setTaskTags,
     createTag,
   };
 };

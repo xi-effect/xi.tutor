@@ -3,7 +3,7 @@ import { Button } from '@xipkg/button';
 import { GridVirtualizer } from '@xipkg/gridvirtualizer';
 import { Plus } from '@xipkg/icons';
 import { useMediaQuery } from '@xipkg/utils';
-import type { TagSchema } from 'common.api';
+import type { TagColor, TagSchema } from 'common.api';
 import {
   EmptyMaterialsFull,
   PageEmptyState,
@@ -14,7 +14,12 @@ import { useTranslation } from 'react-i18next';
 import { MathBankEmpty, MathBankErrorState } from '../../ui/MathBankEmpty';
 import { MathBankSkeleton } from '../../ui/MathBankSkeleton';
 import { hasActivePersonalFilters, hasOnlyFavoritesFilter } from '../model/filter';
-import type { PersonalBankStatus, PersonalTask, PersonalTaskFilters } from '../model/types';
+import type {
+  PersonalBankStatus,
+  PersonalTagCreateResult,
+  PersonalTask,
+  PersonalTaskFilters,
+} from '../model/types';
 import { PersonalTaskCard } from './PersonalTaskCard';
 
 type PersonalTasksProps = {
@@ -31,6 +36,8 @@ type PersonalTasksProps = {
   onDuplicate: (task: PersonalTask) => void;
   onDelete: (task: PersonalTask) => void;
   onToggleFavorite: (task: PersonalTask) => void;
+  onTagsChange: (task: PersonalTask, tagIds: number[]) => void;
+  onCreateTag: (name: string, color: TagColor) => Promise<PersonalTagCreateResult>;
 };
 
 export const PersonalTasks = ({
@@ -47,6 +54,8 @@ export const PersonalTasks = ({
   onDuplicate,
   onDelete,
   onToggleFavorite,
+  onTagsChange,
+  onCreateTag,
 }: PersonalTasksProps) => {
   const { t } = useTranslation('mathBank');
   const isMobile = useMediaQuery('(max-width: 960px)');
@@ -118,6 +127,8 @@ export const PersonalTasks = ({
           onEdit={onEdit}
           onDuplicate={onDuplicate}
           onDelete={onDelete}
+          onTagsChange={onTagsChange}
+          onCreateTag={onCreateTag}
         />
       )}
     />

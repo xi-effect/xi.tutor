@@ -46,12 +46,10 @@ export const PersonalTagField = ({
     <div
       className={cn(
         'flex min-w-0 items-center gap-2',
-        align === 'end' ? 'flex-1 justify-end' : 'justify-start',
+        align === 'end' ? 'flex-1 justify-end' : 'w-full justify-start',
       )}
     >
-      {selected.length > 0 ? (
-        <TagChips tags={selected} className={cn('mt-0 min-w-0', align === 'end' && 'flex-1')} />
-      ) : null}
+      {selected.length > 0 ? <TagChips tags={selected} className="mt-0 min-w-0 flex-1" /> : null}
       <div className="shrink-0">
         <Popover
           open={open}

@@ -23,6 +23,7 @@ type PersonalAttachmentsProps = {
   onRemove?: (id: string) => void;
   onAdd?: (files: File[]) => void;
   onDropFiles?: (files: File[]) => void;
+  compact?: boolean;
 };
 
 export const PersonalAttachments = ({
@@ -31,6 +32,7 @@ export const PersonalAttachments = ({
   onRemove,
   onAdd,
   onDropFiles,
+  compact = false,
 }: PersonalAttachmentsProps) => {
   const { t } = useTranslation('mathBank');
   const [preview, setPreview] = useState<PersonalAttachment | null>(null);
@@ -136,8 +138,15 @@ export const PersonalAttachments = ({
       {onAdd ? (
         <label
           className={cn(
-            'text-s-base text-text-secondary hover:bg-background-subtle flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3',
-            dragging ? 'border-border-focus bg-status-info-background' : 'border-border-default',
+            'text-s-base text-text-secondary hover:bg-background-subtle flex cursor-pointer items-center gap-2',
+            compact
+              ? 'h-8 w-fit rounded-lg px-1'
+              : 'h-11 justify-center rounded-xl border border-dashed px-3',
+            !compact &&
+              (dragging
+                ? 'border-border-focus bg-status-info-background'
+                : 'border-border-default'),
+            compact && dragging && 'bg-status-info-background',
           )}
         >
           <Plus className="fill-icon-secondary size-4" />
