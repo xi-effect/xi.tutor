@@ -7,6 +7,7 @@ const AUDIO_BITS_PER_SECOND = 256_000;
 
 export type LessonRecorderStart = {
   videoStream: MediaStream;
+  videoBitsPerSecond?: number;
   audioSources: MixerAudioSource[];
   sink: RecordingSink;
   mimeType: string;
@@ -33,6 +34,7 @@ export class LessonRecorder {
   private readonly mimeType: string;
   private readonly mediaRecorder: MediaRecorder;
   private readonly onAutoStop?: () => void;
+  private readonly stopped: Promise<void>;
   private writeQueue: Promise<void> = Promise.resolve();
   private stopping: Promise<RecordingResult> | null = null;
   private sinkFailed = false;
@@ -59,6 +61,15 @@ export class LessonRecorder {
     this.mediaRecorder = options.mediaRecorder;
     this.onAutoStop = options.onAutoStop;
     this.startedAt = options.startedAt;
+    this.stopped = new Promise<void>((resolve) => {
+      this.mediaRecorder.addEventListener('stop', () => resolve(), { once: true });
+    });
+    void this.stopped.then(() => {
+      if (!this.stopping) {
+        this.recorderFailed = true;
+        this.requestAutoStop();
+      }
+    });
   }
 
   static async start(input: LessonRecorderStart): Promise<LessonRecorder> {
@@ -75,7 +86,11 @@ export class LessonRecorder {
       const tracks: MediaStreamTrack[] = [video];
       if (mixer.isRunning) tracks.push(mixer.audioTrack);
       const recordingStream = new MediaStream(tracks);
-      const mediaRecorder = createMediaRecorder(recordingStream, input.mimeType);
+      const mediaRecorder = createMediaRecorder(
+        recordingStream,
+        input.mimeType,
+        input.videoBitsPerSecond,
+      );
       const recorder = new LessonRecorder({
         mixer,
         videoStream: input.videoStream,
@@ -144,7 +159,13 @@ export class LessonRecorder {
   private async finish(): Promise<RecordingResult> {
     const durationMs = Math.max(0, Date.now() - this.startedAt);
     const durationSeconds = Math.round(durationMs / 1000);
-    await stopMediaRecorder(this.mediaRecorder);
+    // stop сам отдаёт последний фрагмент. Даже при inactive он ещё может быть в очереди.
+    try {
+      if (this.mediaRecorder.state !== 'inactive') this.mediaRecorder.stop();
+      await this.stopped;
+    } catch {
+      this.recorderFailed = true;
+    }
     try {
       await this.writeQueue;
     } catch {
@@ -175,16 +196,20 @@ export class LessonRecorder {
   }
 }
 
-function createMediaRecorder(stream: MediaStream, mimeType: string): MediaRecorder {
+function createMediaRecorder(
+  stream: MediaStream,
+  mimeType: string,
+  videoBitsPerSecond = VIDEO_BITS_PER_SECOND,
+): MediaRecorder {
   const attempts: MediaRecorderOptions[] = [
     {
       ...(mimeType ? { mimeType } : {}),
-      videoBitsPerSecond: VIDEO_BITS_PER_SECOND,
+      videoBitsPerSecond,
       audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
     },
     {
       ...(mimeType ? { mimeType } : {}),
-      videoBitsPerSecond: 8_000_000,
+      videoBitsPerSecond: Math.min(videoBitsPerSecond, 8_000_000),
       audioBitsPerSecond: 192_000,
     },
     mimeType ? { mimeType } : {},
@@ -217,18 +242,5 @@ function waitForVideoFrames(track: MediaStreamTrack): Promise<void> {
     const timer = window.setTimeout(() => finish(), 2000);
     track.addEventListener('unmute', onUnmute);
     track.addEventListener('ended', onEnded);
-  });
-}
-
-function stopMediaRecorder(recorder: MediaRecorder): Promise<void> {
-  if (recorder.state === 'inactive') return Promise.resolve();
-  return new Promise((resolve) => {
-    recorder.addEventListener('stop', () => resolve(), { once: true });
-    try {
-      if (recorder.state === 'recording') recorder.requestData();
-      recorder.stop();
-    } catch {
-      resolve();
-    }
   });
 }

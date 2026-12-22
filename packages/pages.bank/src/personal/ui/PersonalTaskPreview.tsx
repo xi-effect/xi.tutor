@@ -31,6 +31,7 @@ type PersonalTaskPreviewProps = {
   tags: TagSchema[];
   showTitle?: boolean;
   showTags?: boolean;
+  showCheck?: boolean;
 };
 
 export const PersonalTaskPreview = ({
@@ -38,6 +39,7 @@ export const PersonalTaskPreview = ({
   tags,
   showTitle = false,
   showTags = true,
+  showCheck = true,
 }: PersonalTaskPreviewProps) => {
   const { t } = useTranslation('mathBank');
   const [sections, setSections] = useState({ answer: false, solution: false, hints: false });
@@ -61,7 +63,9 @@ export const PersonalTaskPreview = ({
       {task.answerKind !== 'unset' ? (
         <p className="text-s-base text-text-secondary">
           {t(`personal.answerKind.${task.answerKind}`)}
-          {task.checkMode !== 'unset' ? ` · ${t(`personal.check.${task.checkMode}`)}` : null}
+          {showCheck && task.checkMode !== 'unset'
+            ? ` · ${t(`personal.check.${task.checkMode}`)}`
+            : null}
         </p>
       ) : null}
       {!isDocumentEmpty(task.statement) ? (
