@@ -71,6 +71,7 @@ export {
   resetTrackOnceKeys,
   captureCampaignAttribution,
   getCampaignId,
+  getCampaignUserId,
   trackProductLimitReached,
   trackFileSizeLimitReached,
   trackFileSizeLimitFromUploadError,

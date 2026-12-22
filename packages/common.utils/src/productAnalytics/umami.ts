@@ -81,16 +81,23 @@ function withCommonProperties(
   eventName?: string,
 ): Record<string, string | number | boolean> | undefined {
   const activationFlowId = getActivationFlowId();
+  const campaignProps = getCampaignEventProps();
 
-  return sanitizeUmamiPayload(
+  const sanitized = sanitizeUmamiPayload(
     {
       event_version: EVENT_VERSION,
       ...(activationFlowId ? { activation_flow_id: activationFlowId } : {}),
-      ...getCampaignEventProps(),
+      ...(campaignProps?.campaign_id ? { campaign_id: campaignProps.campaign_id } : {}),
       ...payload,
     },
     eventName,
   );
+
+  // user_id из рассылки добавляем после sanitize: в обычных событиях поле запрещено,
+  // но для атрибуции перехода из письма оно нужно.
+  if (campaignProps?.user_id == null) return sanitized;
+  if (sanitized?.user_id != null) return sanitized;
+  return { ...sanitized, user_id: campaignProps.user_id };
 }
 
 /**
