@@ -66,7 +66,9 @@ export const PdfNodeView = ({ node, getPos, updateAttributes, selected }: NodeVi
       className={cn('group relative my-3', selected && 'rounded-xl ring-2 ring-blue-500')}
       contentEditable={false}
     >
-      <div className="bg-background-page border-border-default w-full overflow-hidden rounded-xl border shadow-md">
+      {/* overflow hidden удален, так как обрезал отображение DrawingToolbar */}
+      {/* Для корректного обрезания краев внутри PdfViewer используется rounded-t-xl */}
+      <div className="bg-background-page border-border-default w-full rounded-xl border shadow-md">
         {!node.attrs.src || !isResolvedSrc(blobUrl) ? (
           <div className="text-text-disabled flex h-40 items-center justify-center text-sm">
             {t('pdf.loading')}
@@ -85,21 +87,22 @@ export const PdfNodeView = ({ node, getPos, updateAttributes, selected }: NodeVi
           />
         )}
       </div>
-      <div
-        className={cn(
-          'pointer-events-auto absolute top-2 right-2 flex flex-col-reverse gap-1 opacity-100 transition-opacity group-hover:opacity-100 pointer-fine:opacity-0',
-          isDrawing && 'pointer-events-none opacity-0 group-hover:opacity-0',
-        )}
-      >
-        <DrawSwitchButton onClick={toggle} />
-        <MediaBlockMenu
-          editor={editor}
-          getActiveBlock={getActiveBlock}
-          isReadOnly={isReadOnly}
-          onDownload={handleDownload}
-          onComment={startComment}
-        />
-      </div>
+      {!isDrawing && (
+        <div
+          className={
+            'pointer-events-auto absolute top-2 right-2 flex flex-col-reverse gap-1 opacity-100 transition-opacity group-hover:opacity-100 pointer-fine:opacity-0'
+          }
+        >
+          <DrawSwitchButton onClick={toggle} />
+          <MediaBlockMenu
+            editor={editor}
+            getActiveBlock={getActiveBlock}
+            isReadOnly={isReadOnly}
+            onDownload={handleDownload}
+            onComment={startComment}
+          />
+        </div>
+      )}
     </NodeViewWrapper>
   );
 };
