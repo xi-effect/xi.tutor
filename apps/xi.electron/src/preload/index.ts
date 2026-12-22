@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { contextBridge, ipcRenderer } from 'electron';
 import { EVENTS, IPC } from '../shared/channels';
 import { DESKTOP_DOWNLOAD_PAGE_URL } from '../shared/constants';
@@ -14,6 +15,17 @@ import {
   type UpdaterState,
   type UpdaterStatus,
 } from '../shared/types';
+
+if (process.isMainFrame && location.origin === 'https://app.sovlium.ru') {
+  window.addEventListener('online', () => ipcRenderer.send('desktop-web:online'));
+  window.addEventListener('sovlium-web-ready', () => ipcRenderer.send('desktop-web:ready'), {
+    once: true,
+  });
+  contextBridge.exposeInMainWorld('__SOVLIUM_WEB_BUILD__', {
+    buildId: process.argv.find((arg) => arg.startsWith('--sovlium-web-build='))?.split('=')[1],
+    shellVersion: process.argv.find((arg) => arg.startsWith('--sovlium-version='))?.split('=')[1],
+  });
+}
 
 function nativeOs(): 'macos' | 'windows' | 'linux' | 'unknown' {
   if (process.platform === 'darwin') return 'macos';
@@ -97,10 +109,23 @@ function readRecordingStatus(payload: unknown): LessonRecordingStatus | null {
       sizeBytes: typeof record.sizeBytes === 'number' ? record.sizeBytes : 0,
       format: typeof record.format === 'string' ? record.format : 'webm',
       filename: typeof record.filename === 'string' ? record.filename : '',
+      ...(typeof record.fileId === 'string' ? { fileId: record.fileId } : {}),
+      ...(typeof record.folder === 'string' ? { folder: record.folder } : {}),
+      ...(record.webmPreparation === 'seekable' || record.webmPreparation === 'original'
+        ? { webmPreparation: record.webmPreparation }
+        : {}),
     };
   }
   if (record.phase === 'error' && typeof record.reason === 'string') {
-    return { phase: 'error', reason: record.reason };
+    return {
+      phase: 'error',
+      reason: record.reason,
+      ...(typeof record.fileId === 'string' &&
+      typeof record.filename === 'string' &&
+      typeof record.folder === 'string'
+        ? { fileId: record.fileId, filename: record.filename, folder: record.folder }
+        : {}),
+    };
   }
   if (record.phase === 'idle') return { phase: 'idle' };
   return null;
@@ -175,7 +200,8 @@ const api: SovliumDesktopAPI = {
   remoteControl: {
     status: () => ipcRenderer.invoke(IPC.remoteControlStatus),
     requestAccess: () => ipcRenderer.invoke(IPC.remoteControlRequestAccess),
-    setActive: (enabled) => ipcRenderer.invoke(IPC.remoteControlSetActive, enabled),
+    setActive: (enabled, heldOnRenew) =>
+      ipcRenderer.invoke(IPC.remoteControlSetActive, enabled, heldOnRenew),
     input: (event) => ipcRenderer.send(IPC.remoteControlInput, event),
     releaseAll: () => ipcRenderer.send(IPC.remoteControlReleaseAll),
     onStopped: (handler) =>
@@ -192,6 +218,7 @@ const api: SovliumDesktopAPI = {
     open: (input) => ipcRenderer.invoke(IPC.recordingOpen, input),
     write: (input) => ipcRenderer.invoke(IPC.recordingWrite, input),
     close: (input) => ipcRenderer.invoke(IPC.recordingClose, input),
+    reveal: (input) => ipcRenderer.invoke(IPC.recordingReveal, input),
     discard: (input) => ipcRenderer.invoke(IPC.recordingDiscard, input),
     requestStop: () => ipcRenderer.invoke(IPC.recordingRequestStop),
     reportStatus: (status) => ipcRenderer.invoke(IPC.recordingReportStatus, status),

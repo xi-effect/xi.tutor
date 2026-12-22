@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../analytics', () => ({ trackShortcutTriggered: vi.fn() }));
 import {
   binding,
   bindingsEqual,
@@ -7,10 +9,12 @@ import {
   mouseBinding,
   setPlatformForTests,
   toElectronAccelerator,
+  wheelBinding,
 } from '../binding';
 import { checkBinding, contextsCanOverlap, findConflicts } from '../conflict';
 import { shortcutActions } from '../catalog';
 import { planShortcut } from '../engine';
+import { setCameraWheelMode } from '../runtime';
 import { resolveAllShortcuts, resolveShortcut } from '../resolve';
 import { defaultShortcutSettings, mergeShortcutSettings, parseShortcutSettings } from '../settings';
 import type { ResolvedShortcut, ShortcutAction, ShortcutBinding, ShortcutModifier } from '../types';
@@ -654,5 +658,95 @@ describe('согласованность реестра', () => {
     };
     expect(resolveShortcut(select, settings, 'linux').bindings).toEqual([keys('KeyB')]);
     expect(resolveShortcut(select, settings, 'macos').bindings).toEqual([keys('KeyB')]);
+  });
+});
+
+describe('колесо камеры', () => {
+  it('не даёт переназначить жест колеса и блокирует его для других действий', () => {
+    setPlatformForTests('windows');
+    const zoom = shortcutActions.find((item) => item.id === 'board.viewport.wheelZoom');
+    const pan = shortcutActions.find((item) => item.id === 'board.viewport.wheelPan');
+    expect(zoom && pan).toBeTruthy();
+    if (!zoom || !pan) return;
+    expect(zoom.customizable).toBe(false);
+    const settings = {
+      ...defaultShortcutSettings(),
+      overrides: [
+        {
+          actionId: zoom.id,
+          platform: 'all' as const,
+          bindings: [wheelBinding('vertical', ['Alt'])],
+          changedAt: 5,
+        },
+      ],
+    };
+    setCameraWheelMode('zoom');
+    expect(resolveShortcut(zoom, settings, 'windows')).toMatchObject({
+      source: 'default',
+      bindings: [wheelBinding('vertical', ['Primary'])],
+    });
+    expect(resolveShortcut(pan, settings, 'windows').bindings).toEqual([]);
+    setCameraWheelMode('pan');
+    expect(resolveShortcut(zoom, settings, 'windows').bindings).toEqual([
+      wheelBinding('vertical', ['Primary']),
+    ]);
+    expect(checkBinding(wheelBinding('vertical'), 'windows')).toMatchObject({
+      restriction: 'blocked',
+      reason: 'navigation',
+    });
+    expect(checkBinding(wheelBinding('vertical', ['Primary']), 'macos').restriction).toBe(
+      'blocked',
+    );
+    expect(checkBinding(wheelBinding('vertical', ['Shift']), 'windows').restriction).toBe(
+      'blocked',
+    );
+    expect(checkBinding(wheelBinding('horizontal'), 'windows').restriction).toBe('blocked');
+    expect(checkBinding(wheelBinding('vertical', ['Alt']), 'windows').restriction).toBeNull();
+  });
+
+  it('читает колесо из сохранённых настроек и не считает среднюю кнопку запрещённой', () => {
+    const parsed = parseShortcutSettings({
+      schemaVersion: 1,
+      enabled: true,
+      updatedAt: 1,
+      overrides: [
+        {
+          actionId: 'board.viewport.wheelPanX',
+          platform: 'all',
+          bindings: [{ modifiers: [], inputs: [{ type: 'wheel', axis: 'horizontal' }] }],
+          changedAt: 1,
+        },
+      ],
+    });
+    expect(parsed.overrides[0]?.bindings[0]).toEqual(wheelBinding('horizontal'));
+    expect(checkBinding(mouseBinding(1), 'windows').restriction).toBeNull();
+    expect(checkBinding(mouseBinding(0), 'windows').restriction).toBe('blocked');
+  });
+
+  it('не выполняет непрерывное колесо как дискретную команду', () => {
+    const zoom = shortcutActions.find((item) => item.id === 'board.viewport.wheelZoom');
+    expect(zoom?.passive).toBe(true);
+    if (!zoom) return;
+    const plan = planShortcut({
+      chord: {
+        control: true,
+        shift: false,
+        alt: false,
+        meta: false,
+        inputs: [{ type: 'wheel', axis: 'vertical' }],
+      },
+      repeat: false,
+      composing: false,
+      altGraph: false,
+      editable: false,
+      modal: false,
+      platform: 'windows',
+      enabled: true,
+      resolved: [resolved(zoom, zoom.defaultBindings)],
+      contexts: [{ id: 'board', kind: 'board', instanceId: 'board', blocking: false }],
+      handlers: [{ actionId: zoom.id, instanceId: 'board' }],
+      systemOwned: new Set(),
+    });
+    expect(plan.type).toBe('ignore');
   });
 });

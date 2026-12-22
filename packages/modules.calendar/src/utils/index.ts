@@ -40,10 +40,13 @@ export {
   buildRepetitionModeInput,
 } from './repetitionModePayload';
 export { resolveSchedulerStartsAt } from './resolveSchedulerStartsAt';
+export { toSeriesRepetition } from './seriesRepetition';
 export {
   interleaveWithFreeTimeGaps,
   interleaveLessonRowsWithFreeTimeGaps,
   type TimedFeedItem,
 } from './interleaveWithFreeTimeGaps';
 export { formatFreeSlotDuration } from './formatFreeSlotDuration';
+export { formatLessonDuration } from './formatLessonDuration';
+export { buildLessonCopy, type LessonCopyView } from './buildLessonCopy';
 export { canFitTypicalLesson } from './canFitTypicalLesson';

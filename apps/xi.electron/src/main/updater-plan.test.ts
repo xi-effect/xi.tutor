@@ -4,16 +4,15 @@ import {
   applyUpdaterPlan,
   installNow,
   keepsPreparedUpdate,
-  shouldInstallOnQuit,
   updaterRuntimePlan,
   versionAnnouncement,
 } from './updater-plan.ts';
 
 describe('desktop update plan', () => {
-  it('downloads and installs silently on Windows, and leaves macOS manual', () => {
+  it('downloads on Windows and defers installation until requested, and leaves macOS manual', () => {
     const windows = updaterRuntimePlan('win32');
     assert.equal(windows.autoDownload, true);
-    assert.equal(windows.autoInstallOnAppQuit, true);
+    assert.equal(windows.autoInstallOnAppQuit, false);
     assert.deepEqual(windows.immediateInstall, { isSilent: true, isForceRunAfter: true });
 
     for (const platform of ['darwin', 'linux'] as const) {
@@ -61,11 +60,9 @@ describe('desktop update plan', () => {
     assert.equal(keepsPreparedUpdate('not-available'), false);
   });
 
-  it('installs on an ordinary quit and skips the end of the Windows session', () => {
-    const plan = updaterRuntimePlan('win32');
-    assert.equal(shouldInstallOnQuit(plan, false, 0), true);
-    assert.equal(shouldInstallOnQuit(plan, true, 0), false);
-    assert.equal(shouldInstallOnQuit(plan, false, 1), false);
-    assert.equal(shouldInstallOnQuit(updaterRuntimePlan('darwin'), false, 0), false);
+  it('disables the library default install-on-quit on Windows', () => {
+    const target = { autoDownload: false, autoInstallOnAppQuit: true };
+    applyUpdaterPlan(target, updaterRuntimePlan('win32'));
+    assert.deepEqual(target, { autoDownload: true, autoInstallOnAppQuit: false });
   });
 });

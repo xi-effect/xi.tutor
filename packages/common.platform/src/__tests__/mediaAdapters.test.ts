@@ -1,3 +1,4 @@
+import { registerScreenCapturePrompt } from '../shareSourcePicker';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installNativeMediaAdapters, resetMediaAdaptersInstalled } from '../media';
 
@@ -122,5 +123,30 @@ describe('installNativeMediaAdapters permissions shim', () => {
     expect(first).toEqual([labeled]);
     expect(second).toEqual([labeled]);
     expect(stop).toHaveBeenCalled();
+  });
+
+  it('keeps a native capture error when screen recording is already granted', async () => {
+    const nativeError = new DOMException('Display disconnected', 'NotReadableError');
+    const capture = vi.fn(async () => {
+      throw nativeError;
+    });
+    vi.stubGlobal('window', {
+      __SOVLIUM_ELECTRON__: true,
+      __SOVLIUM_NATIVE_OS__: 'macos',
+      sovliumDesktop: {
+        permissions: { status: vi.fn(async () => 'granted') },
+        screenShare: { selectSource: vi.fn() },
+      },
+    });
+    vi.stubGlobal('navigator', { mediaDevices: { getDisplayMedia: capture } });
+    const prompt = vi.fn(async () => false);
+    const unregister = registerScreenCapturePrompt(prompt);
+    try {
+      installNativeMediaAdapters();
+      await expect(navigator.mediaDevices.getDisplayMedia()).rejects.toBe(nativeError);
+      expect(prompt).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+    }
   });
 });

@@ -11,6 +11,7 @@ import {
 import { textFormatterElements } from './textFormatterElements';
 import { LinkNavbarButton } from './LinkNavbarButton';
 import { MathFormatToolbar } from './MathFormatToolbar';
+import { SelectionFontFamilyMenu } from './SelectionFontFamilyMenu';
 import { TextFormattingBar } from './HighlightStyleMenu';
 import { useActiveStatuses, useHighlightStyleMenu } from './hooks';
 import { useEffect, useState } from 'react';
@@ -19,6 +20,7 @@ import { getShapesWithRichText } from './utils/shapeUtils';
 import { DrRichTextWithNodesT, MarkFormatT, ShapeTypesWithRichTextT } from './types';
 import { normalizeLink } from './utils/linkUtils';
 import { activeHighlightStyle } from '../../store/useTextHighlightStore';
+import { readCommonBoardFont, applyBoardFont } from './boardFontMarks';
 import {
   applyHighlightStyle,
   hasHighlightMark,
@@ -47,6 +49,7 @@ export const TextEditorToolbar = ({ editor }: { editor: Editor }) => {
   const highlightValue = readCommonHighlightStyle(
     richTextShapes.map((shape) => shape.props.richText),
   );
+  const fontId = readCommonBoardFont(richTextShapes.map((shape) => shape.props.richText));
   const highlightSourceId = richTextShapes.map((shape) => shape.id).join(',');
   const {
     open: highlightMenuOpen,
@@ -57,6 +60,15 @@ export const TextEditorToolbar = ({ editor }: { editor: Editor }) => {
   useEffect(() => {
     updateActiveStatuses();
   }, [updateActiveStatuses, selectedShapes]);
+
+  const changeFontHandler = (font: string) => {
+    closeHighlightMenu();
+    if (open) setOpen(false);
+
+    const shapes = getShapesWithRichText(editor.getSelectedShapes());
+    const richTexts = shapes.map((shape) => shape.props.richText);
+    commitRichText(applyBoardFont(richTexts, font));
+  };
 
   const changeLinkHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
     setLink(e.target.value);
@@ -219,6 +231,7 @@ export const TextEditorToolbar = ({ editor }: { editor: Editor }) => {
           onHighlightMenuClose={closeHighlightMenu}
           onHighlightChange={changeHighlightHandler}
         >
+          <SelectionFontFamilyMenu fontId={fontId} onChange={changeFontHandler} />
           <StickerTextFormatControls editor={editor} notes={notes} />
           {textFormatterElements.map((element) => {
             const isHighlight = element.type === 'highlight';

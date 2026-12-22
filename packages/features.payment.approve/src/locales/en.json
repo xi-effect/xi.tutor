@@ -33,7 +33,8 @@
   "tooltips": {
     "tutorSender": "If the invoice is already paid, you can confirm without waiting for the student",
     "studentSender": "Confirm the invoice payment so the tutor knows about it",
-    "receiver": "The student paid the invoice — confirm receipt of funds"
+    "receiver": "The student paid the invoice — confirm receipt of funds",
+    "inactiveClassroom": "Confirmation is unavailable: the classroom is not in the Studying status"
   },
   "date": {
     "today": "Today",

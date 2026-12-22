@@ -159,8 +159,8 @@ export function createInjector({ robot, platform, toScreen, settle }: InjectorOp
         modifiers.set(key, holders - 1);
         continue;
       }
-      modifiers.delete(key);
       if (holders === 1) robot.keyToggle(key, 'up');
+      modifiers.delete(key);
     }
   };
 
@@ -207,9 +207,9 @@ export function createInjector({ robot, platform, toScreen, settle }: InjectorOp
     if (!keys) return;
     moveTo(point);
     settle?.(point);
-    buttons.delete(button);
     try {
       robot.mouseToggle('up', button);
+      buttons.delete(button);
     } finally {
       dropModifiers(keys);
     }

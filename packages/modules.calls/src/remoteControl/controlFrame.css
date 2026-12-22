@@ -1,0 +1,12 @@
+/* calls-ui suppresses focus outlines on conference videos. Only override it for a control session. */
+video[data-sovlium-control],
+#videoConferenceContainer video[data-sovlium-control],
+.screen-share-stage video[data-sovlium-control] {
+  isolation: isolate;
+  outline: 2px solid var(--sovlium-control-frame, var(--color-brand-80, #8357db)) !important;
+  outline-offset: -2px;
+}
+
+video[data-sovlium-control='paused'] {
+  --sovlium-control-frame: var(--color-amber-400, #fbbf24);
+}

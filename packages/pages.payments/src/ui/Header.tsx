@@ -1,13 +1,14 @@
+import { useMemo } from 'react';
 import { Button } from '@xipkg/button';
+import { Plus } from '@xipkg/icons';
 import { SwitcherAnimate } from '@xipkg/switcher-animate';
+import { cn } from '@xipkg/utils';
 import {
   pageSwitcherIndicatorClass,
   pageSwitcherTabClass,
   pageSwitcherTrackClass,
 } from 'common.ui';
 import { useCurrentUser } from 'common.services';
-import { Plus } from '@xipkg/icons';
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface HeaderProps {
@@ -30,12 +31,14 @@ export const Header = ({
   const tabs = useMemo(() => {
     const baseTabs = [
       { id: 'invoices', label: t('tabs.invoices') },
+      { id: 'analytics', label: t('tabs.analytics') },
       { id: 'templates', label: t('tabs.templates') },
     ];
-    return isTutor ? baseTabs : baseTabs.filter((tab) => tab.id !== 'templates');
+    return isTutor ? baseTabs : baseTabs.filter((tab) => tab.id === 'invoices');
   }, [isTutor, t]);
 
   const isTemplatesTab = activeTab === 'templates';
+  const isAnalyticsTab = activeTab === 'analytics';
   const actionLabel = isTemplatesTab ? t('actions.createTemplate') : t('actions.createInvoice');
   const onActionClick = isTemplatesTab ? onCreateTemplate : onCreateInvoice;
 
@@ -51,14 +54,14 @@ export const Header = ({
             tabs={tabs}
             activeTab={activeTab}
             onChange={onTabChange}
-            className={pageSwitcherTrackClass}
-            tabClassName={pageSwitcherTabClass}
+            className={cn(pageSwitcherTrackClass, 'max-w-full')}
+            tabClassName={cn(pageSwitcherTabClass, '!px-2 sm:!px-4')}
             indicatorClassName={pageSwitcherIndicatorClass}
           />
         )}
       </div>
 
-      {isTutor && (
+      {isTutor && !isAnalyticsTab && (
         <div className="hidden items-center justify-start sm:flex">
           <Button
             variant="primary"

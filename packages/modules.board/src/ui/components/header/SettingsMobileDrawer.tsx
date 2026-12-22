@@ -13,12 +13,22 @@ import {
   getBoardBackgroundTypeLabel,
   normalizeBoardBackgroundType,
 } from '../../../config';
+import { PointerDeviceOption } from '../../../camera/PointerDeviceField';
+import { POINTER_DEVICE_OPTIONS, usePointerDevice } from '../../../camera/usePointerDevice';
 import type { InputMode } from '../../../store/useDrawStore';
 import type { BoardBackgroundState } from '../../../utils/boardBackground';
 import type { BoardBackgroundColorId } from '../../../config';
+import type { InputSettingsHelpTopic } from './InputSettingsHelpModal';
 
 type SettingsView =
-  'root' | 'inputMode' | 'backgroundType' | 'backgroundColor' | 'lock' | 'unlock' | 'eraser';
+  | 'root'
+  | 'pointerDevice'
+  | 'inputMode'
+  | 'backgroundType'
+  | 'backgroundColor'
+  | 'lock'
+  | 'unlock'
+  | 'eraser';
 
 type SettingsMobileDrawerProps = {
   open: boolean;
@@ -51,6 +61,7 @@ type SettingsMobileDrawerProps = {
   onToggleEraserCategory: (key: string) => void;
   onToggleAllEraser: () => void;
   allEraserChecked: boolean;
+  onOpenSettingsHelp: (topic: InputSettingsHelpTopic) => void;
 };
 
 export const SettingsMobileDrawer = ({
@@ -84,8 +95,14 @@ export const SettingsMobileDrawer = ({
   onToggleEraserCategory,
   onToggleAllEraser,
   allEraserChecked,
+  onOpenSettingsHelp,
 }: SettingsMobileDrawerProps) => {
   const { t } = useTranslation('board');
+  const {
+    preference: pointerDevice,
+    detected,
+    setPreference: setPointerDevice,
+  } = usePointerDevice();
   const [view, setView] = useState<SettingsView>('root');
 
   useEffect(() => {
@@ -94,6 +111,7 @@ export const SettingsMobileDrawer = ({
 
   const titleByView: Record<SettingsView, string> = {
     root: t('settings.menuTitle'),
+    pointerDevice: t('settings.pointerDevice'),
     inputMode: t('settings.inputMode'),
     backgroundType: t('settings.backgroundType'),
     backgroundColor: t('settings.backgroundColor'),
@@ -147,6 +165,13 @@ export const SettingsMobileDrawer = ({
           <button type="button" className={boardDrawerRowClass} onClick={onToggleComments}>
             <span>{commentsVisible ? t('settings.hideComments') : t('settings.showComments')}</span>
           </button>
+          {hasEditor && (
+            <SubRow
+              label={t('settings.pointerDevice')}
+              value={t(`pointerDevice.${pointerDevice}`)}
+              onClick={() => setView('pointerDevice')}
+            />
+          )}
           {hasEditor && (
             <SubRow label={t('settings.inputMode')} onClick={() => setView('inputMode')} />
           )}
@@ -209,6 +234,37 @@ export const SettingsMobileDrawer = ({
         </div>
       )}
 
+      {view === 'pointerDevice' && (
+        <div className="flex flex-col">
+          {POINTER_DEVICE_OPTIONS.map((device) => (
+            <button
+              key={device}
+              type="button"
+              className={cn(boardDrawerRowClass, 'h-auto justify-start gap-3')}
+              onClick={() => {
+                setPointerDevice(device);
+                setView('root');
+              }}
+            >
+              <PointerDeviceOption
+                device={device}
+                selected={pointerDevice === device}
+                detected={detected}
+                iconClassName="text-icon-primary size-6"
+              />
+            </button>
+          ))}
+          <button
+            type="button"
+            className="text-text-link py-3 text-center text-sm underline"
+            onClick={() => onOpenSettingsHelp('pointerDevice')}
+            data-umami-event="board-navigation-guide"
+          >
+            {t('navigation.title')}
+          </button>
+        </div>
+      )}
+
       {view === 'inputMode' && (
         <div className="flex flex-col gap-3">
           {INPUT_MODE_OPTIONS.map(({ value, label }) => (
@@ -222,6 +278,13 @@ export const SettingsMobileDrawer = ({
               }}
             />
           ))}
+          <button
+            type="button"
+            className="text-text-link py-1 text-center text-sm underline"
+            onClick={() => onOpenSettingsHelp('inputMode')}
+          >
+            {t('settings.learnMore')}
+          </button>
         </div>
       )}
 

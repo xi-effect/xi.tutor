@@ -5,6 +5,7 @@ import {
   expandModifiers,
   isBarePrimaryMouse,
   isPrefixBinding,
+  wheelBinding,
 } from './binding';
 import type {
   BindingCheck,
@@ -79,9 +80,24 @@ function unreliableCodes(): ShortcutBinding[] {
   ];
 }
 
+function isReservedNavigationWheel(value: ShortcutBinding, platform: PlatformId): boolean {
+  if (value.inputs.length !== 1 || value.inputs[0]?.type !== 'wheel') return false;
+  const reserved = [
+    wheelBinding('vertical'),
+    wheelBinding('vertical', ['Primary']),
+    wheelBinding('vertical', ['Shift']),
+    wheelBinding('horizontal'),
+  ];
+  const signature = canonicalBinding(value, platform);
+  return reserved.some((item) => canonicalBinding(item, platform) === signature);
+}
+
 export function checkBinding(value: ShortcutBinding, platform: PlatformId): BindingCheck {
   if (value.inputs.length === 0) {
     return { restriction: 'blocked', reason: 'empty' };
+  }
+  if (isReservedNavigationWheel(value, platform)) {
+    return { restriction: 'blocked', reason: 'navigation' };
   }
   if (isBarePrimaryMouse(value)) {
     return { restriction: 'blocked', reason: 'bare-mouse' };

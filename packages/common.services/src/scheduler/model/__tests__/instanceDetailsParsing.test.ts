@@ -59,6 +59,28 @@ describe('extractInstanceSlot', () => {
   it('возвращает null без starts_at/ends_at', () => {
     expect(extractInstanceSlot({ name: 'без слота' })).toBeNull();
   });
+
+  it('берёт starts_at_override поверх virtual_event_instance', () => {
+    expect(
+      extractInstanceSlot({
+        virtual_event_instance: {
+          starts_at: '2026-04-22T10:00:00Z',
+          ends_at: '2026-04-22T11:00:00Z',
+        },
+        persisted_event_instance: {
+          id: 'persisted-1',
+          starts_at_override: '2026-04-22T12:00:00Z',
+          ends_at_override: '2026-04-22T13:00:00Z',
+          cancelled_at: null,
+        },
+      }),
+    ).toEqual({
+      startsAt: '2026-04-22T12:00:00Z',
+      endsAt: '2026-04-22T13:00:00Z',
+      instanceId: 'persisted-1',
+      cancelledAt: null,
+    });
+  });
 });
 
 describe('normalizeEventInstanceDetailsResponse', () => {
@@ -74,8 +96,103 @@ describe('normalizeEventInstanceDetailsResponse', () => {
     ).toEqual({
       name: 'Алгебра',
       description: 'Тема',
+      seriesName: 'Алгебра',
+      seriesDescription: 'Тема',
+      nameOverride: null,
+      descriptionOverride: null,
+      repeating: false,
+      repetitionKind: null,
+      weeklyBitmaskUtc: null,
+      repetitionStartsAt: null,
+      repetitionDurationSeconds: null,
+      repetitionActivePeriodDays: null,
       starts_at: '2026-04-21T10:00:00Z',
       ends_at: '2026-04-21T11:00:00Z',
+    });
+  });
+
+  it('подставляет name_override и description_override вместо полей события', () => {
+    expect(
+      normalizeEventInstanceDetailsResponse({
+        kind: 'repeated_persisted',
+        event: { name: 'Серия', description: 'Описание серии' },
+        instance_index: 2,
+        virtual_event_instance: {
+          starts_at: '2026-04-22T10:00:00Z',
+          ends_at: '2026-04-22T11:00:00Z',
+        },
+        persisted_event_instance: {
+          id: 'persisted-1',
+          name_override: 'Только это',
+          description_override: 'Свой план',
+          starts_at_override: '2026-04-22T12:00:00Z',
+          ends_at_override: '2026-04-22T13:00:00Z',
+        },
+      } as never),
+    ).toEqual({
+      name: 'Только это',
+      description: 'Свой план',
+      seriesName: 'Серия',
+      seriesDescription: 'Описание серии',
+      nameOverride: 'Только это',
+      descriptionOverride: 'Свой план',
+      repeating: true,
+      repetitionKind: null,
+      weeklyBitmaskUtc: null,
+      repetitionStartsAt: null,
+      repetitionDurationSeconds: null,
+      repetitionActivePeriodDays: null,
+      starts_at: '2026-04-22T12:00:00Z',
+      ends_at: '2026-04-22T13:00:00Z',
+    });
+  });
+
+  it('пустое override не затирает название серии', () => {
+    expect(
+      normalizeEventInstanceDetailsResponse({
+        kind: 'repeated_virtual',
+        event: { name: 'Серия', description: null },
+        instance_index: 0,
+        repetition_mode_id: 'mode-1',
+        virtual_event_instance: {
+          starts_at: '2026-04-22T10:00:00Z',
+          ends_at: '2026-04-22T11:00:00Z',
+        },
+      } as never),
+    ).toMatchObject({
+      name: 'Серия',
+      description: null,
+      seriesName: 'Серия',
+      nameOverride: null,
+      descriptionOverride: null,
+      repeating: true,
+    });
+  });
+
+  it('читает режим повторения серии', () => {
+    expect(
+      normalizeEventInstanceDetailsResponse({
+        kind: 'repeated_virtual',
+        event: { name: 'Серия', description: null },
+        instance_index: 1,
+        repetition_mode: {
+          kind: 'weekly',
+          starts_at: '2026-04-02T10:00:00Z',
+          duration_seconds: 3600,
+          active_period_days: 90,
+          weekly_starting_bitmask: 8,
+        },
+        virtual_event_instance: {
+          starts_at: '2026-04-22T10:00:00Z',
+          ends_at: '2026-04-22T11:00:00Z',
+        },
+      } as never),
+    ).toMatchObject({
+      repetitionKind: 'weekly',
+      weeklyBitmaskUtc: 8,
+      repetitionStartsAt: '2026-04-02T10:00:00Z',
+      repetitionDurationSeconds: 3600,
+      repetitionActivePeriodDays: 90,
     });
   });
 

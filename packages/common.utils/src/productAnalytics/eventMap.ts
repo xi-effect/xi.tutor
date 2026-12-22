@@ -82,6 +82,16 @@ import type {
 
 type BaseProps = CommonActivationProperties;
 
+/** Дополнительные поля воронки. `billing_period` сохраняется для уже построенных отчётов. */
+type SubscriptionOfferEventProps = {
+  period_days?: number;
+  api_period?: string;
+  amount_rub?: number;
+  discount_rub?: number;
+  promo_active?: boolean;
+  should_auto_renew?: boolean;
+};
+
 type EventName = (typeof PRODUCT_ANALYTICS_EVENTS)[keyof typeof PRODUCT_ANALYTICS_EVENTS];
 
 /**
@@ -851,12 +861,12 @@ export type ProductAnalyticsEventMap = {
     current_plan?: string;
     target_plan: string;
     billing_period: SubscriptionBillingPeriod;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_billing_period_changed: {
     event_version?: number;
     billing_period: SubscriptionBillingPeriod;
     previous_billing_period: SubscriptionBillingPeriod;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_checkout_started: {
     event_version?: number;
     subscription_flow_id: string;
@@ -864,34 +874,34 @@ export type ProductAnalyticsEventMap = {
     current_plan?: string;
     target_plan: string;
     billing_period: SubscriptionBillingPeriod;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_payment_redirected: {
     event_version?: number;
     subscription_flow_id: string;
     target_plan: string;
     billing_period: SubscriptionBillingPeriod;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_checkout_failed: {
     event_version?: number;
     subscription_flow_id: string;
     target_plan: string;
     billing_period: SubscriptionBillingPeriod;
     reason: SubscriptionCheckoutFailureReason;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_payment_returned: {
     event_version?: number;
     subscription_flow_id?: string;
     target_plan?: string;
     billing_period?: SubscriptionBillingPeriod;
     result: SubscriptionPaymentReturnResult;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_activated: {
     event_version?: number;
     subscription_flow_id?: string;
     plan: string;
     billing_period: SubscriptionBillingPeriod;
     activation_type: SubscriptionActivationType;
-  };
+  } & SubscriptionOfferEventProps;
   subscription_management_opened: {
     event_version?: number;
     plan: string;

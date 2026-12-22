@@ -254,6 +254,22 @@ describe('injector', () => {
     assert.equal(calls.length, 3);
   });
 
+  it('retries a failed button release during shutdown', () => {
+    const { robot, calls } = fakeRobot();
+    const injector = createInjector({ robot, platform: 'win32', toScreen: (x, y) => ({ x, y }) });
+    injector.inject(button(true, 0, 0));
+    const toggle = robot.mouseToggle;
+    robot.mouseToggle = () => {
+      throw new Error('native release failed');
+    };
+    assert.throws(() => injector.inject(button(false, 0, 0)));
+    assert.equal(injector.isHolding(), true);
+    robot.mouseToggle = toggle;
+    injector.releaseAll();
+    assert.equal(calls.at(-1), 'toggle("up","left")');
+    assert.equal(injector.isHolding(), false);
+  });
+
   it('does not leave a modifier down when the native press fails', () => {
     const { robot, calls } = fakeRobot();
     robot.mouseToggle = () => {

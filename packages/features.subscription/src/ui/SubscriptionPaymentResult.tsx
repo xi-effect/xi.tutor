@@ -9,9 +9,11 @@ import {
   invalidateSubscriptionBilling,
   useCurrentUser,
   useMonetizationDevStore,
-  getCurrentSubscription,
+  currentSubscriptionFromDetails,
+  getCurrentSubscriptionDetails,
   subscriptionQueryKeys,
   type CurrentSubscription,
+  type CurrentSubscriptionDetails,
 } from 'common.services';
 import {
   isSubscriptionDebugEnabled,
@@ -143,14 +145,15 @@ export const SubscriptionPaymentResult = () => {
             trackSubscriptionPaymentReturned({
               result,
               targetPlan: 'pro',
-              subscriptionDays: payment.subscription_days,
+              subscriptionDays: payment.subscription_days ?? undefined,
+              amountRub: payment.amount_roubles ?? undefined,
             });
           });
           const previousEndsAt =
             typeof user.id === 'number'
-              ? (queryClient.getQueryData<CurrentSubscription | null>(
-                  subscriptionQueryKeys.currentSubscription(user.id),
-                )?.subscription.ends_at ?? null)
+              ? (queryClient.getQueryData<CurrentSubscriptionDetails>(
+                  subscriptionQueryKeys.currentSubscriptionDetails(user.id),
+                )?.subscription?.ends_at ?? null)
               : null;
           const waitForExtension = Boolean(
             previousEndsAt && isSubscriptionPeriodActive(previousEndsAt),
@@ -160,21 +163,26 @@ export const SubscriptionPaymentResult = () => {
 
           const attemptsLimit = waitForExtension ? 8 : ACTIVATION_CHECK_ATTEMPTS;
           for (let attempt = 0; attempt < attemptsLimit && !cancelled; attempt += 1) {
-            const subscription = await getCurrentSubscription();
+            const details = await getCurrentSubscriptionDetails();
             if (cancelled) return;
+            const subscription = currentSubscriptionFromDetails(details);
             if (subscription && subscriptionSettlesExpiryNotice(subscription, previousEndsAt)) {
               if (typeof user.id === 'number') {
                 queryClient.setQueryData(
-                  subscriptionQueryKeys.currentSubscription(user.id),
-                  subscription,
+                  subscriptionQueryKeys.currentSubscriptionDetails(user.id),
+                  details,
                 );
               }
               markSubscriptionPeriodExtendedLocally();
-              trackConfirmedSubscriptionActivation({
-                paymentId,
-                plan: subscription.subscription.plan_kind,
-                billingPeriod: billingPeriodFromSubscriptionDays(payment.subscription_days),
-              });
+              if (typeof payment.subscription_days === 'number') {
+                trackConfirmedSubscriptionActivation({
+                  paymentId,
+                  plan: subscription.subscription.plan_kind,
+                  billingPeriod: billingPeriodFromSubscriptionDays(payment.subscription_days),
+                  periodDays: payment.subscription_days,
+                  amountRub: payment.amount_roubles ?? undefined,
+                });
+              }
               return;
             }
             await wait(ACTIVATION_CHECK_INTERVAL_MS);
@@ -188,7 +196,8 @@ export const SubscriptionPaymentResult = () => {
             trackSubscriptionPaymentReturned({
               result,
               targetPlan: 'pro',
-              subscriptionDays: payment.subscription_days,
+              subscriptionDays: payment.subscription_days ?? undefined,
+              amountRub: payment.amount_roubles ?? undefined,
             });
           });
           if (!cancelled) setPhase('cancelled');

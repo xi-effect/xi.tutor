@@ -39,14 +39,14 @@ function chordMatches(binding: ShortcutBinding, chord: Chord, platform: Platform
   if (mods.control !== chord.control || mods.shift !== chord.shift) return false;
   if (mods.alt !== chord.alt || mods.meta !== chord.meta) return false;
   if (binding.inputs.length !== chord.inputs.length) return false;
-  const wanted = new Set(
-    binding.inputs.map((input) =>
-      input.type === 'keyboard' ? `k:${input.code}` : `m:${input.button}`,
-    ),
-  );
-  return chord.inputs.every((input) =>
-    wanted.has(input.type === 'keyboard' ? `k:${input.code}` : `m:${input.button}`),
-  );
+  const wanted = new Set(binding.inputs.map(inputKey));
+  return chord.inputs.every((input) => wanted.has(inputKey(input)));
+}
+
+function inputKey(input: Chord['inputs'][number]): string {
+  if (input.type === 'keyboard') return `k:${input.code}`;
+  if (input.type === 'mouse') return `m:${input.button}`;
+  return `w:${input.axis}`;
 }
 
 function contextIsOpen(action: ShortcutAction, contexts: readonly ContextRegistration[]): boolean {

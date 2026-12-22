@@ -51,6 +51,14 @@ export function handleSigninError(
     const status = error.response?.status;
     const detail: unknown = error.response?.data?.detail;
 
+    if (
+      !status &&
+      (error.code === AxiosError.ECONNABORTED || error.code === AxiosError.ETIMEDOUT)
+    ) {
+      toast(t('errors.signin_timeout'));
+      return 'network_error';
+    }
+
     if (status === 401) {
       if (detail === 'User not found') {
         const message = t('errors.not_found_account');
@@ -91,11 +99,13 @@ export type SigninSuccessDeps = {
   redirect?: string;
 };
 
-/** Успешный путь после signin(): login (уже refetch home) → umami → navigate. */
+/** Аналитика не должна задерживать переход после проверки профиля. */
 export async function completeSigninSuccess(deps: SigninSuccessDeps): Promise<void> {
   const user = await deps.login();
   if (user) {
-    await deps.trackUmamiSession(user as Parameters<TrackUmamiSession>[0], 'signin');
+    void deps.trackUmamiSession(user as Parameters<TrackUmamiSession>[0], 'signin').catch(() => {
+      // Аналитика не влияет на доступ в приложение.
+    });
   }
 
   deps.navigate({ to: resolveSigninRedirect(deps.redirect) });

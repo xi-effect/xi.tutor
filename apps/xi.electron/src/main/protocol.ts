@@ -1,7 +1,11 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Session } from 'electron';
 import { APP_HOST } from '../shared/constants';
+import { verifyFile, type SignedFile } from '../web-update/cache.mjs';
+
+type Inventory = ReadonlyMap<string, SignedFile>;
 
 const MIME_BY_EXT: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -73,15 +77,35 @@ export function resolveLocalPath(bundleRoot: string, pathname: string): string |
   return target;
 }
 
-function fileResponse(filePath: string): Response {
+function scriptPolicy(html: string): string {
+  const hashes = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+    .filter((match) => match[1])
+    .map(
+      (match) =>
+        "'sha256-" +
+        createHash('sha256').update(match[1].replace(/\r\n?/g, '\n')).digest('base64') +
+        "'",
+    );
+  return [
+    `script-src 'self' 'wasm-unsafe-eval' ${hashes.join(' ')}`,
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+  ].join('; ');
+}
+
+function fileResponse(filePath: string, signed?: SignedFile): Response {
   const body = fs.readFileSync(filePath);
+  if (signed) verifyFile(body, signed);
   return new Response(body, {
     status: 200,
     headers: {
       'content-type': mimeFor(filePath),
-      'cache-control': filePath.endsWith('.html')
-        ? 'no-cache'
-        : 'public, max-age=31536000, immutable',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': scriptPolicy(
+        filePath.endsWith('.html') ? body.toString('utf8') : '',
+      ),
     },
   });
 }
@@ -90,12 +114,19 @@ function notFound(): Response {
   return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
 }
 
-export function serveWebRequest(bundleRoot: string, requestUrl: URL): Response {
+export function serveWebRequest(
+  bundleRoot: string,
+  requestUrl: URL,
+  inventory?: Inventory,
+): Response {
   const pathname = requestUrl.pathname === '/' ? '/index.html' : requestUrl.pathname;
 
   const direct = resolveLocalPath(bundleRoot, pathname);
-  if (direct && fs.existsSync(direct) && fs.statSync(direct).isFile()) {
-    return fileResponse(direct);
+  const signed = direct
+    ? inventory?.get(path.relative(bundleRoot, direct).split(path.sep).join('/'))
+    : undefined;
+  if (direct && (!inventory || signed) && fs.existsSync(direct) && fs.statSync(direct).isFile()) {
+    return fileResponse(direct, signed);
   }
 
   if (isAssetLike(pathname)) {
@@ -104,18 +135,35 @@ export function serveWebRequest(bundleRoot: string, requestUrl: URL): Response {
 
   const index = path.join(bundleRoot, 'index.html');
   if (fs.existsSync(index)) {
-    return fileResponse(index);
+    return fileResponse(index, inventory?.get('index.html'));
   }
 
   return notFound();
 }
 
-export function createAppOriginHandler(ses: Session, bundleRoot: string) {
+export function createAppOriginHandler(ses: Session, bundleRoot: string, inventory?: Inventory) {
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     if (url.hostname !== APP_HOST) {
       return ses.fetch(request, { bypassCustomProtocolHandlers: true });
     }
-    return serveWebRequest(bundleRoot, url);
+    if (url.origin !== 'https://' + APP_HOST) return notFound();
+    if (/^\/(?:api|socket\.io)(?:\/|$)/.test(url.pathname)) {
+      if (request.mode === 'navigate' || request.destination) return notFound();
+      const response = await ses.fetch(request, {
+        bypassCustomProtocolHandlers: true,
+        redirect: 'error',
+      });
+      const headers = new Headers(response.headers);
+      // Data from a network endpoint must never become executable app-origin code.
+      headers.set('x-content-type-options', 'nosniff');
+      headers.set('content-security-policy', "sandbox; default-src 'none'");
+      if (/javascript|ecmascript|html|xml|wasm/i.test(headers.get('content-type') ?? '')) {
+        headers.set('content-type', 'application/octet-stream');
+      }
+      return new Response(response.body, { status: response.status, headers });
+    }
+    if (!['GET', 'HEAD'].includes(request.method)) return notFound();
+    return serveWebRequest(bundleRoot, url, inventory);
   };
 }

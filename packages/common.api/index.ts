@@ -5,15 +5,23 @@ export {
   SubscriptionQueryKey,
   subscriptionQueryKeys,
   getSubscriptionPaymentStatus,
+  currentSubscriptionFromDetails,
   parseCurrentPlan,
   parseCurrentSubscription,
+  parseCurrentSubscriptionDetails,
   parseStorageUsage,
   parseSubscriptionPayment,
   type CreateSubscriptionPaymentBody,
+  type AutomaticSubscriptionPayment,
   type CurrentPlan,
   type CurrentSubscription,
+  type CurrentSubscriptionDetails,
+  type DiscountedSubscriptionPeriod,
+  type ManualPaymentPeriod,
   type PlanKind,
   type RenewalPeriod,
+  type SubscriptionPeriod,
+  parseRenewalPeriod,
   type StorageUsage,
   type SubscriptionPayment,
   type SubscriptionPaymentStatus,
@@ -57,7 +65,12 @@ export {
 export { invitationsApiConfig, InvitationsQueryKey } from './src/invitations';
 export { paymentTemplatesApiConfig, PaymentTemplatesQueryKey } from './src/paymentTemplates';
 export { materialsApiConfig, MaterialsQueryKey } from './src/materials';
-export { paymentsApiConfig, PaymentsQueryKey } from './src/payments';
+export {
+  paymentsApiConfig,
+  PaymentsQueryKey,
+  type AllTimeRecipientInvoiceStatistics,
+  type RecipientInvoiceStatusStatistics,
+} from './src/payments';
 export {
   INVOICE_FILTER_MAX_COUNTERPARTIES,
   INVOICE_FILTER_MAX_PAYMENT_TYPES,
@@ -240,6 +253,7 @@ export {
   type GetEventInstanceDetailsResponseDto,
   type CreateClassroomEventRequestDto,
   type UpdateClassroomEventRequestDto,
+  type RepeatedEventInstanceMetadataPatchDto,
   type SoleEventInstanceDetailedDto,
   type PersistedRepeatedEventInstanceDetailedDto,
   type VirtualRepeatedEventInstanceDetailedDto,

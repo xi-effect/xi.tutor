@@ -1,8 +1,13 @@
+import { useTranslation } from 'react-i18next';
+import { stopEvent } from '../constants';
+
 type AudioPlayerErrorProps = {
   message: string;
+  retry: () => void;
 };
 
-export function AudioPlayerError({ message }: AudioPlayerErrorProps) {
+export function AudioPlayerError({ message, retry }: AudioPlayerErrorProps) {
+  const { t } = useTranslation('board');
   return (
     <div
       style={{ pointerEvents: 'none' }}
@@ -18,6 +23,19 @@ export function AudioPlayerError({ message }: AudioPlayerErrorProps) {
         />
       </svg>
       <span className="text-xs">{message}</span>
+      <button
+        type="button"
+        className="text-text-primary shrink-0 text-xs underline"
+        style={{ pointerEvents: 'auto', touchAction: 'manipulation' }}
+        onPointerDown={stopEvent}
+        onDoubleClick={stopEvent}
+        onClick={(event) => {
+          stopEvent(event);
+          retry();
+        }}
+      >
+        {t('problem.retry')}
+      </button>
     </div>
   );
 }

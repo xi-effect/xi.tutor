@@ -124,11 +124,12 @@ describe('RemoteControlHostSession: access', () => {
       sid: 'sid-1',
       controller: 'alice',
       paused: false,
+      connecting: true,
     });
     expect(host.calls.activate).toBe(0);
 
     host.session.handleMessage('alice', { type: 'ping', sid: 'sid-1' });
-    expect(host.session.getSnapshot().phase).toBe('active');
+    expect(host.session.getSnapshot().phase).toBe('connecting');
     // The shell has not answered yet.
     host.input('alice', PRESS);
     expect(host.injected).toEqual([]);
@@ -579,7 +580,7 @@ describe('RemoteControlHostSession: requests and announcements', () => {
 
   it('sends copied text to the controller and pastes only after their text is on this computer', async () => {
     let board = '';
-    let releaseWrite: (() => void) | null = null;
+    let releaseWrite!: () => void;
     const host = createHost({
       read: async () => board,
       write: (text) =>
@@ -626,7 +627,7 @@ describe('RemoteControlHostSession: requests and announcements', () => {
       host.input('alice', paste);
       expect(host.injected).toEqual([copy]);
 
-      releaseWrite?.();
+      releaseWrite();
       await vi.advanceTimersByTimeAsync(0);
       expect(board).toBe('from student');
       expect(host.injected).toEqual([copy, paste]);
@@ -634,4 +635,28 @@ describe('RemoteControlHostSession: requests and announcements', () => {
       vi.useRealTimers();
     }
   });
+});
+
+it('ends a paused grant on a system stop', async () => {
+  const host = createHost();
+  await host.start();
+  host.session.pause();
+  host.session.nativeStopped(false);
+  host.session.resume();
+  expect(host.lastState().message).toMatchObject({ controller: null, sid: null });
+  expect(host.session.getSnapshot().ended?.reason).toBe('system');
+});
+
+it('keeps a stationary drag while confirmed and releases a missed button-up', async () => {
+  const host = createHost();
+  await host.start();
+  host.input('alice', PRESS);
+  for (let second = 0; second < 8; second++) {
+    host.advance(1000);
+    host.session.handleMessage('alice', { type: 'ping', sid: 'sid-1', holding: true });
+    host.session.tick();
+  }
+  expect(host.calls.release).toBe(0);
+  host.session.handleMessage('alice', { type: 'ping', sid: 'sid-1', holding: false });
+  expect(host.calls.release).toBe(1);
 });

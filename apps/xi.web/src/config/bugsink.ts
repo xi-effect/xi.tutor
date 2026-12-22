@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/browser';
 import type { ErrorEvent, EventHint } from '@sentry/browser';
 import { env } from 'common.env';
-import { isStaleChunkError } from 'common.utils';
+import { isStaleChunkError, setCallProblemReporter } from 'common.utils';
 import { setBoardProblemReporter } from 'modules.board/problems';
 
 /**
@@ -164,6 +164,14 @@ const beforeSend = (event: ErrorEvent, hint: EventHint): ErrorEvent | null => {
     return null;
   }
 
+  // Отказ операции во время урока важен и при сетевой ошибке или 4xx.
+  if (
+    event.tags?.call_operation ||
+    ['yjs-auth', 'yjs-hydrate'].includes(String(event.tags?.board_problem))
+  ) {
+    return event;
+  }
+
   // Исключаем CORS ошибки
   if (isCorsError(originalException)) {
     return null; // Не отправляем CORS ошибки
@@ -202,8 +210,15 @@ export const initBugsink = () => {
     return;
   }
 
+  const desktop = (
+    window as Window & { __SOVLIUM_WEB_BUILD__?: { buildId: string; shellVersion: string } }
+  ).__SOVLIUM_WEB_BUILD__;
   Sentry.init({
+    initialScope: desktop
+      ? { tags: { web_build: desktop.buildId, desktop_version: desktop.shellVersion } }
+      : undefined,
     dsn,
+    release: import.meta.env.VITE_APP_RELEASE,
     environment: env.DEV ? 'development' : 'production',
     integrations: [
       Sentry.browserTracingIntegration(),
@@ -222,6 +237,12 @@ export const initBugsink = () => {
     sampleRate: 1.0,
     // Фильтр ошибок перед отправкой
     beforeSend,
+  });
+
+  setCallProblemReporter((error, operation, state) => {
+    Sentry.captureException(error, {
+      tags: { call_operation: operation, connection_state: state },
+    });
   });
 
   setBoardProblemReporter((problem) => {

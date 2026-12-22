@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { DrRichText, Editor } from '@ibodr/draw';
+import { TEXT_FONT_MARK } from './boardFonts';
 
 export type MarkFormatT =
   | 'bold'
@@ -15,7 +16,8 @@ export type MarkFormatT =
 export type ActiveFormatesMapT = Record<MarkFormatT, boolean>;
 
 export type MarkT = {
-  type: MarkFormatT;
+  // textFont — гарнитура текста, а не переключатель форматирования (см. boardFontMarks).
+  type: MarkFormatT | typeof TEXT_FONT_MARK;
   attrs?: Record<string, string | null>;
 };
 

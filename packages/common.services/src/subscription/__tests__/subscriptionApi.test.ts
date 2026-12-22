@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getSubscriptionPaymentStatus,
+  currentSubscriptionFromDetails,
   parseCurrentPlan,
   parseCurrentSubscription,
+  parseCurrentSubscriptionDetails,
   parseSubscriptionPayment,
   subscriptionApiConfig,
   SubscriptionQueryKey,
@@ -49,10 +51,16 @@ describe('subscription API', () => {
     expect(subscriptionApiConfig[SubscriptionQueryKey.CurrentSubscription].getUrl()).toContain(
       '/api/protected/subscription-service/users/current/subscription/',
     );
+    expect(
+      subscriptionApiConfig[SubscriptionQueryKey.CurrentSubscriptionDetails].getUrl(),
+    ).toContain('/api/protected/subscription-service/users/current/v2/subscription/');
     expect(subscriptionApiConfig[SubscriptionQueryKey.StorageUsage].getUrl()).toContain(
       '/api/protected/content-service/roles/tutor/storage-usage/',
     );
     expect(subscriptionApiConfig[SubscriptionQueryKey.CreatePayment].method).toBe('POST');
+    expect(subscriptionApiConfig[SubscriptionQueryKey.CreatePayment].getUrl()).toContain(
+      '/api/protected/subscription-service/users/current/manual-subscription-payments/',
+    );
     expect(subscriptionApiConfig[SubscriptionQueryKey.GetPayment].getUrl('pay/1')).toContain(
       '/api/protected/subscription-service/users/current/payments/pay%2F1/',
     );
@@ -66,14 +74,33 @@ describe('subscription API', () => {
   it('GET plan не считает ошибку тарифом Базовый', async () => {
     axiosMock.mockRejectedValue(new Error('network'));
     await expect(getCurrentPlan()).rejects.toThrow('network');
+    expect(axiosMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: expect.stringContaining(
+          '/api/protected/subscription-service/users/current/v2/subscription/',
+        ),
+      }),
+    );
   });
 
-  it('GET subscription 404 — отсутствие подписки', async () => {
-    axiosMock.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
+  it('GET subscription без объекта подписки — её не было', async () => {
+    axiosMock.mockResolvedValue({
+      data: {
+        plan: { kind: null, max_active_classrooms: 3, max_total_storage_bytes: 10 },
+        subscription: null,
+        auto_renewal: null,
+        latest_automatic_payment: null,
+      },
+    });
     await expect(getCurrentSubscription()).resolves.toBeNull();
+    await expect(getCurrentPlan()).resolves.toEqual({
+      kind: null,
+      max_active_classrooms: 3,
+      max_total_storage_bytes: 10,
+    });
   });
 
-  it('GET subscription пробрасывает ошибку, которая не 404', async () => {
+  it('GET subscription пробрасывает сетевую ошибку', async () => {
     axiosMock.mockRejectedValue(new Error('network'));
     await expect(getCurrentSubscription()).rejects.toThrow('network');
   });
@@ -88,7 +115,25 @@ describe('subscription API', () => {
     expect(axiosMock).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'POST',
+        url: expect.stringContaining('/manual-subscription-payments/'),
         data: { period: 'monthly', should_auto_renew: false },
+      }),
+    );
+  });
+
+  it('POST payment сохраняет акционный period без подмены', async () => {
+    axiosMock.mockResolvedValue({
+      data: { ...paymentBody, amount_roubles: 2790, subscription_days: 90 },
+    });
+
+    await createSubscriptionPayment({
+      period: 'quarterly_discounted',
+      should_auto_renew: true,
+    });
+
+    expect(axiosMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { period: 'quarterly_discounted', should_auto_renew: true },
       }),
     );
   });
@@ -165,6 +210,67 @@ describe('subscription API', () => {
     });
   });
 
+  it('разбирает v2-подписку и проецирует её в прежний объект', () => {
+    const details = parseCurrentSubscriptionDetails({
+      plan: {
+        kind: 'pro',
+        max_active_classrooms: 30,
+        max_total_storage_bytes: 1000,
+        max_file_size_bytes_per_kind: { image: 1 },
+      },
+      subscription: { ends_at: '2026-12-12T00:00:00Z' },
+      auto_renewal: { renewal_period: 'monthly' },
+      latest_automatic_payment: {
+        id: 'pay-1',
+        created_at: '2026-12-10T00:00:00Z',
+        completed_at: '2026-12-10T00:01:00Z',
+        cancellation_reason: 'insufficient_funds',
+      },
+    });
+
+    expect(details.latest_automatic_payment).toMatchObject({
+      id: 'pay-1',
+      cancellation_reason: 'insufficient_funds',
+      kind: 'automatic_subscription',
+      amount_roubles: null,
+    });
+    expect(currentSubscriptionFromDetails(details)).toEqual({
+      subscription: { plan_kind: 'pro', ends_at: '2026-12-12T00:00:00Z' },
+      auto_renewal: { renewal_period: 'monthly' },
+    });
+    expect(currentSubscriptionFromDetails({ ...details, subscription: null })).toBeNull();
+  });
+
+  it('принимает новые периоды автопродления и сводит акционные к обычным', () => {
+    expect(
+      parseCurrentSubscription({
+        subscription: { plan_kind: 'pro', ends_at: '2026-10-29T00:00:00Z' },
+        auto_renewal: { renewal_period: 'quarterly' },
+      }).auto_renewal,
+    ).toEqual({ renewal_period: 'quarterly' });
+
+    expect(
+      parseCurrentSubscription({
+        subscription: { plan_kind: 'pro', ends_at: '2026-10-29T00:00:00Z' },
+        auto_renewal: { renewal_period: 'semiyearly' },
+      }).auto_renewal,
+    ).toEqual({ renewal_period: 'semiyearly' });
+
+    expect(
+      parseCurrentSubscription({
+        subscription: { plan_kind: 'pro', ends_at: '2026-10-29T00:00:00Z' },
+        auto_renewal: { renewal_period: 'yearly_discounted' },
+      }).auto_renewal,
+    ).toEqual({ renewal_period: 'yearly' });
+
+    expect(() =>
+      parseCurrentSubscription({
+        subscription: { plan_kind: 'pro', ends_at: '2026-10-29T00:00:00Z' },
+        auto_renewal: { renewal_period: 'weekly' },
+      }),
+    ).toThrow('Invalid CurrentSubscription');
+  });
+
   it('разбирает подписку без автопродления', () => {
     expect(
       parseCurrentSubscription({
@@ -197,6 +303,31 @@ describe('getSubscriptionPaymentStatus', () => {
         cancellation_reason: 'canceled_by_user',
       }),
     ).toBe('cancelled');
+  });
+
+  it('принимает отменённый платёж без ссылки на оплату и суммы', () => {
+    expect(
+      parseSubscriptionPayment({
+        id: 'pay-1',
+        created_at: '2026-12-01T06:15:00.000Z',
+        completed_at: null,
+        provider_payment_id: null,
+        amount_roubles: null,
+        subscription_days: null,
+        confirmation_url: null,
+        cancellation_reason: 'insufficient_funds',
+        kind: 'subscription',
+      }),
+    ).toEqual({
+      id: 'pay-1',
+      provider_payment_id: null,
+      created_at: '2026-12-01T06:15:00.000Z',
+      amount_roubles: null,
+      subscription_days: null,
+      confirmation_url: null,
+      completed_at: null,
+      cancellation_reason: 'insufficient_funds',
+    });
   });
 
   it('пустые строки статуса считает отсутствующими', () => {

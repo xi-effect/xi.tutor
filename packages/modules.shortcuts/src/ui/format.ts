@@ -62,9 +62,11 @@ export function bindingParts(
 ): string[] {
   return [
     ...value.modifiers.map((modifier) => modifierLabel(modifier, mac, text)),
-    ...value.inputs.map((input) =>
-      input.type === 'keyboard' ? keyLabel(input.code) : text(`mouse.${input.button}`),
-    ),
+    ...value.inputs.map((input) => {
+      if (input.type === 'keyboard') return keyLabel(input.code);
+      if (input.type === 'mouse') return text(`mouse.${input.button}`);
+      return text(input.axis === 'horizontal' ? 'wheel.horizontal' : 'wheel.vertical');
+    }),
   ];
 }
 

@@ -41,9 +41,12 @@ export async function requestRemoteControlAccess(): Promise<RemoteControlStatus>
  * `true` starts input injection or renews its lease; the shell drops control
  * on its own when the lease is not renewed. `false` stops at once.
  */
-export async function setRemoteControlActive(enabled: boolean): Promise<RemoteControlActivation> {
+export async function setRemoteControlActive(
+  enabled: boolean,
+  heldOnRenew?: boolean,
+): Promise<RemoteControlActivation> {
   if (!isElectronShell()) return INACTIVE;
-  return (await getSovliumDesktop()?.remoteControl?.setActive(enabled)) ?? INACTIVE;
+  return (await getSovliumDesktop()?.remoteControl?.setActive(enabled, heldOnRenew)) ?? INACTIVE;
 }
 
 /** Input is dropped by the shell unless control is currently active. */

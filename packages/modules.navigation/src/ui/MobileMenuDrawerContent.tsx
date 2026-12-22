@@ -11,11 +11,14 @@ import {
   Task,
 } from '@xipkg/icons';
 import { useCurrentUser } from 'common.services';
+import { useUnpaidRenewalNotice } from 'features.subscription';
 import { useCallStore } from 'modules.calls';
 import { useMenuStore } from '../store';
 import { cn } from '@xipkg/utils';
 import { MaintenanceNotice } from './MaintenanceNotice';
+import { NewYearPromoNotice, type OpenNewYearPromo } from './NewYearPromoNotice';
 import { SubscriptionExpiryNotice } from './SubscriptionExpiryNotice';
+import { UnpaidRenewalNotice } from './UnpaidRenewalNotice';
 
 const menuRowClassName = cn(
   'flex h-[48px] w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors',
@@ -28,11 +31,18 @@ type MenuItem = {
   icon: React.ComponentType<{ className?: string }>;
 };
 
-export const MobileMenuDrawerContent = ({ onClose }: { onClose: () => void }) => {
+export const MobileMenuDrawerContent = ({
+  onClose,
+  onOpenPromo,
+}: {
+  onClose: () => void;
+  onOpenPromo?: OpenNewYearPromo;
+}) => {
   const { t } = useTranslation('navigation');
   const { close } = useMenuStore();
   const { data: user } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
+  const unpaidRenewal = useUnpaidRenewalNotice();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const search = useSearch({ strict: false });
@@ -76,7 +86,7 @@ export const MobileMenuDrawerContent = ({ onClose }: { onClose: () => void }) =>
   };
 
   return (
-    <div className="dark:bg-background-surface flex flex-col gap-5 rounded-t-2xl">
+    <div className="dark:bg-background-surface flex max-h-[calc(100dvh-6rem)] flex-col gap-5 overflow-y-auto rounded-t-2xl">
       <div className="flex flex-col gap-3">
         {menuItems.map((item) => {
           const isActive = getIsActive(item.url);
@@ -114,13 +124,24 @@ export const MobileMenuDrawerContent = ({ onClose }: { onClose: () => void }) =>
         })}
       </div>
 
-      <SubscriptionExpiryNotice
-        collapsedFallback={false}
-        onNavigate={() => {
-          close();
-          onClose();
-        }}
-      />
+      {unpaidRenewal ? (
+        <UnpaidRenewalNotice
+          collapsedFallback={false}
+          onNavigate={() => {
+            close();
+            onClose();
+          }}
+        />
+      ) : (
+        <SubscriptionExpiryNotice
+          collapsedFallback={false}
+          onNavigate={() => {
+            close();
+            onClose();
+          }}
+        />
+      )}
+      {onOpenPromo && <NewYearPromoNotice onOpen={onOpenPromo} mobile />}
       <MaintenanceNotice collapsedFallback={false} />
 
       <div className="flex items-center justify-between gap-3">

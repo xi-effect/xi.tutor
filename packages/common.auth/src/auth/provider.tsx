@@ -9,6 +9,8 @@ import {
   isAuthFailureError,
   resolveAuthState,
   useSessionRestoreNetworkToast,
+  setCurrentUserQueryPaused,
+  cancelInFlightCurrentUser,
 } from 'common.services';
 import {
   PRODUCT_ANALYTICS_EVENTS,
@@ -63,6 +65,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (resolvedAuth !== false) return;
     if (isAuthFailureError(authError)) {
       hasEverBeenUnauthenticated.current = true;
+      // 401 уже ответил: дальше home не нужен, пока человек сам не войдёт.
+      setCurrentUserQueryPaused(true);
     }
     setIsAuthenticated(false);
   }, [resolvedAuth, authError]);
@@ -86,17 +90,25 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, [isSuccess, user, hasTrackedSessionInit]);
 
-  const login = async () => {
+  const loadCurrentUser = async () => {
+    // Снимаем паузу и обрываем проверку, ушедшую ещё без куки.
+    // Иначе refetch дожидается старого 401 или стартует рядом со вторым home.
+    setCurrentUserQueryPaused(false);
     setIsAuthenticated(true);
+    cancelInFlightCurrentUser(queryClient);
     const result = await refetch();
     return result.data;
   };
+
+  const login = () => loadCurrentUser();
 
   const { signout: signoutService } = useSignout();
 
   const logout = async () => {
     hasEverBeenUnauthenticated.current = true;
     setActivationAnalyticsUser(null);
+    setCurrentUserQueryPaused(true);
+    cancelInFlightCurrentUser(queryClient);
     setIsAuthenticated(false);
 
     void signoutService.mutateAsync().catch((error) => {
@@ -110,16 +122,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const singupMutation = useMutation({
     mutationFn: async (userData: SignupData) => {
       const result = await signupService(userData);
-      setIsAuthenticated(true);
-      const refetched = await refetch();
+      const signedUpUser = await loadCurrentUser();
       // Идентифицируем до того, как форма сделает navigate — чтобы properties записались в текущую сессию
-      if (refetched.data) {
+      if (signedUpUser) {
         // Привязка до identify, чтобы signup-события этой попытки не уехали на чужой flow.
-        completeActivationFlow(refetched.data.id);
-        await trackUmamiSession(refetched.data, 'signup');
+        completeActivationFlow(signedUpUser.id);
+        await trackUmamiSession(signedUpUser, 'signup');
 
         // Один раз на пользователя (клиентский once + localStorage; backend-флага пока нет)
-        const storageKey = `auth_first_authenticated_session:${refetched.data.id}`;
+        const storageKey = `auth_first_authenticated_session:${signedUpUser.id}`;
         let alreadySent = false;
         try {
           alreadySent = localStorage.getItem(storageKey) === '1';
@@ -128,7 +139,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
 
         if (!alreadySent) {
-          const role = getProductAnalyticsRole(refetched.data.default_layout);
+          const role = getProductAnalyticsRole(signedUpUser.default_layout);
           const userRole = role === 'tutor' || role === 'student' ? role : 'unknown';
           trackOnce(storageKey, () => {
             trackProductEvent(PRODUCT_ANALYTICS_EVENTS.AUTH_FIRST_AUTHENTICATED_SESSION, {

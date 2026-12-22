@@ -44,6 +44,7 @@ export type RemoteControlStateMessage = {
   /** Identity of the participant in control. */
   controller: string | null;
   paused: boolean;
+  connecting?: boolean;
 };
 
 export type RemoteControlMessage =
@@ -51,7 +52,7 @@ export type RemoteControlMessage =
   | { type: 'request' }
   | { type: 'deny' }
   | { type: 'release'; sid: string }
-  | { type: 'ping'; sid: string }
+  | { type: 'ping'; sid: string; holding?: boolean }
   | { type: 'input'; sid: string; seq: number; at: number; input: RemoteInput }
   /** Text copied or about to be pasted. The sender is the LiveKit participant. */
   | { type: 'clipboard'; sid: string; text: string };
@@ -107,6 +108,7 @@ export function decodeRemoteControl(payload: Uint8Array): RemoteControlMessage |
         sid,
         controller,
         paused: value.paused === true,
+        ...(value.connecting === true ? { connecting: true } : {}),
       };
     }
     case 'request':
@@ -116,7 +118,13 @@ export function decodeRemoteControl(payload: Uint8Array): RemoteControlMessage |
     case 'release':
       return isId(value.sid) ? { type: 'release', sid: value.sid } : null;
     case 'ping':
-      return isId(value.sid) ? { type: 'ping', sid: value.sid } : null;
+      return isId(value.sid)
+        ? {
+            type: 'ping',
+            sid: value.sid,
+            ...(typeof value.holding === 'boolean' ? { holding: value.holding } : {}),
+          }
+        : null;
     case 'clipboard': {
       if (typeof value.text !== 'string' || value.text.length > MAX_CLIPBOARD_CHARS) return null;
       return isId(value.sid) ? { type: 'clipboard', sid: value.sid, text: value.text } : null;

@@ -11,6 +11,7 @@ import { useHighlightStyleMenu, useToggleFormat } from './hooks';
 import { activeHighlightStyle } from '../../store/useTextHighlightStore';
 import { MarkFormatT } from './types';
 import { hasFormat } from './utils/textEditorUtils';
+import { FontFamilyMenu } from './FontFamilyMenu';
 import { applyHighlightToSelection, readEditorHighlightStyle } from './highlightStyle';
 
 export const TextEditorToolbarWithContext = () => {
@@ -113,6 +114,7 @@ export const TextEditorToolbarWithContext = () => {
           applyHighlightToSelection(textEditor, style);
         }}
       >
+        <FontFamilyMenu textEditor={textEditor} />
         {textFormatterElements.map((element) => {
           const isHighlight = element.type === 'highlight';
 

@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Outlet, createFileRoute, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
+import { Button } from '@xipkg/button';
+import { useTranslation } from 'react-i18next';
 import { applyUserLanguage, LoadingScreen, useAppTimeZone } from 'common.ui';
 import { Suspense, lazy, useEffect, useRef, useCallback } from 'react';
 
@@ -7,7 +9,12 @@ import { Suspense, lazy, useEffect, useRef, useCallback } from 'react';
 import { CallsShell, CompactView, useCallStore, useUmamiActivityHeartbeat } from 'modules.calls';
 import { ShortcutAppBindings } from '../../components/ShortcutAppBindings';
 import { DemoCabinetOnTraining } from 'pages.main/demoCabinet';
-import { useCurrentUser, useSyncRoleFromSearch, useMarkNotificationAsRead } from 'common.services';
+import {
+  isAuthFailureError,
+  useCurrentUser,
+  useSyncRoleFromSearch,
+  useMarkNotificationAsRead,
+} from 'common.services';
 import { OnboardingStageT } from 'common.api';
 import { onboardingStageToPath } from 'pages.welcome';
 import { RoleT } from 'common.types';
@@ -77,7 +84,8 @@ function LayoutContent() {
 }
 
 const ProtectedLayout = () => {
-  const { data: user, isLoading } = useCurrentUser();
+  const { t } = useTranslation('signin');
+  const { data: user, isLoading, isError, error, isFetching, refetch } = useCurrentUser();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { role?: RoleT; read_notification_id?: string };
   const processedNotificationIdRef = useRef<string | null>(null);
@@ -153,6 +161,24 @@ const ProtectedLayout = () => {
     // Отмечаем уведомление как прочитанное
     markAsRead.mutate(notificationId);
   }, [user, search.read_notification_id, markAsRead]);
+
+  if (!user && isError && !isAuthFailureError(error)) {
+    return (
+      <main className="bg-background-page text-text-primary flex min-h-svh items-center justify-center px-6">
+        <div className="flex max-w-sm flex-col items-center gap-4 text-center">
+          <h1 className="text-xl font-semibold">{t('profile_load.title')}</h1>
+          <p className="text-text-secondary">{t('profile_load.description')}</p>
+          <Button
+            type="button"
+            disabled={isFetching}
+            onClick={() => void refetch({ cancelRefetch: false })}
+          >
+            {t('profile_load.retry')}
+          </Button>
+        </div>
+      </main>
+    );
+  }
 
   if (!user || isLoading) {
     return <LoadingScreen />;

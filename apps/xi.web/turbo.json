@@ -1,0 +1,7 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "build": { "env": ["VITE_APP_RELEASE", "GITHUB_SHA", "CI_COMMIT_SHA"] },
+    "build:electron": { "env": ["VITE_APP_RELEASE", "GITHUB_SHA", "CI_COMMIT_SHA"] }
+  }
+}

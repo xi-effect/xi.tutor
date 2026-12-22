@@ -1,4 +1,5 @@
 import { canonicalBinding, detectPlatform, isModifierCode } from './binding';
+import { storeCameraWheelMode, type CameraWheelMode } from './cameraDefaults';
 import { shortcutActions } from './catalog';
 import { planShortcut } from './engine';
 import { resolveAllShortcuts } from './resolve';
@@ -36,6 +37,7 @@ let revision = 0;
 let saveStatus: SaveStatus = 'idle';
 let installed = 0;
 let capture: ((event: Event, chord: Chord) => void) | null = null;
+let commandWasDown = false;
 const consumedButtons = new Set<number>();
 
 function handlerKey(actionId: string, instanceId: string): string {
@@ -72,6 +74,11 @@ export function setSaveStatus(status: SaveStatus): void {
 
 export function replaceShortcutSettings(next: ShortcutSettingsDocument): void {
   settings = next;
+  emit();
+}
+
+export function setCameraWheelMode(mode: CameraWheelMode): void {
+  if (!storeCameraWheelMode(mode)) return;
   emit();
 }
 
@@ -227,6 +234,7 @@ function releaseHolds(): void {
     );
   }
   pressedKeys.clear();
+  commandWasDown = false;
   pressedButtons.clear();
 }
 
@@ -292,15 +300,16 @@ function endReleasedHolds(chord: Chord): void {
   }
 }
 
+function sameInput(input: ShortcutInput, item: ShortcutInput): boolean {
+  if (input.type !== item.type) return false;
+  if (input.type === 'keyboard' && item.type === 'keyboard') return input.code === item.code;
+  if (input.type === 'mouse' && item.type === 'mouse') return input.button === item.button;
+  return input.type === 'wheel' && item.type === 'wheel' && input.axis === item.axis;
+}
+
 function holdMatches(hold: HoldState, chord: Chord): boolean {
   const needed = hold.binding.inputs.every((input) =>
-    chord.inputs.some(
-      (item) =>
-        item.type === input.type &&
-        (item.type === 'keyboard' && input.type === 'keyboard'
-          ? item.code === input.code
-          : item.type === 'mouse' && input.type === 'mouse' && item.button === input.button),
-    ),
+    chord.inputs.some((item) => sameInput(input, item)),
   );
   if (!needed) return false;
   return chordHasModifiers(hold.binding, chord);
@@ -329,7 +338,30 @@ function consume(event: Event): void {
   event.stopPropagation();
 }
 
+/** Песочница справочника использует свой редактор и не должна занимать сочетания доски и звонка. */
+function eventInNavigationSandbox(event: Event): boolean {
+  const target = event.target;
+  return target instanceof Element && target.closest('[data-board-navigation-sandbox]') !== null;
+}
+
+/** macOS can suppress letter keyup events while Command is held. */
+function reconcileCommandKeys(event: KeyboardEvent): void {
+  if (detectPlatform() !== 'macos') return;
+  if (
+    commandWasDown &&
+    (!event.metaKey || (event.type === 'keydown' && !event.repeat && !isModifierCode(event.code)))
+  ) {
+    // Each fresh Command keystroke starts a new chord: releases of earlier
+    // letters cannot be observed reliably. Plain multi-key chords are unchanged.
+    pressedKeys.clear();
+    endReleasedHolds(currentChord(event));
+  }
+  commandWasDown = event.metaKey;
+}
+
 function onKeyDown(event: KeyboardEvent): void {
+  if (eventInNavigationSandbox(event)) return;
+  reconcileCommandKeys(event);
   if (!isModifierCode(event.code)) pressedKeys.add(event.code);
   const chord = currentChord(event);
   if (capture) {
@@ -341,6 +373,8 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 function onKeyUp(event: KeyboardEvent): void {
+  if (eventInNavigationSandbox(event)) return;
+  reconcileCommandKeys(event);
   pressedKeys.delete(event.code);
   const chord = currentChord(event);
   if (capture) {
@@ -351,6 +385,7 @@ function onKeyUp(event: KeyboardEvent): void {
 }
 
 function onMouseDown(event: MouseEvent): void {
+  if (eventInNavigationSandbox(event)) return;
   pressedButtons.add(event.button);
   const chord = currentChord(event);
   if (capture) {
@@ -366,6 +401,7 @@ function onMouseDown(event: MouseEvent): void {
 }
 
 function onMouseUp(event: MouseEvent): void {
+  if (eventInNavigationSandbox(event)) return;
   pressedButtons.delete(event.button);
   const chord = currentChord(event);
   if (capture) {
@@ -374,6 +410,19 @@ function onMouseUp(event: MouseEvent): void {
   }
   endReleasedHolds(chord);
   consumedButtons.delete(event.button);
+}
+
+function onWheel(event: WheelEvent): void {
+  if (eventInNavigationSandbox(event)) return;
+  if (!capture) return;
+  const axis = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? 'horizontal' : 'vertical';
+  const chord = currentChord(event);
+  chord.inputs = [
+    ...chord.inputs.filter((input) => input.type !== 'wheel'),
+    { type: 'wheel', axis },
+  ];
+  capture(event, chord);
+  consume(event);
 }
 
 function onAuxClick(event: MouseEvent): void {
@@ -402,6 +451,7 @@ export function installShortcutInput(): () => void {
   window.addEventListener('mousedown', onMouseDown, true);
   window.addEventListener('mouseup', onMouseUp, true);
   window.addEventListener('auxclick', onAuxClick, true);
+  window.addEventListener('wheel', onWheel, { capture: true, passive: false });
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onVisibility);
   return () => {
@@ -412,6 +462,7 @@ export function installShortcutInput(): () => void {
     window.removeEventListener('mousedown', onMouseDown, true);
     window.removeEventListener('mouseup', onMouseUp, true);
     window.removeEventListener('auxclick', onAuxClick, true);
+    window.removeEventListener('wheel', onWheel, true);
     window.removeEventListener('blur', onBlur);
     document.removeEventListener('visibilitychange', onVisibility);
     releaseHolds();
@@ -459,11 +510,13 @@ export function resetShortcutRuntime(): void {
   contexts.clear();
   handlers.clear();
   pressedKeys.clear();
+  commandWasDown = false;
   pressedButtons.clear();
   systemOwned.clear();
   holds.splice(0, holds.length);
   settings = defaultShortcutSettings();
   saveStatus = 'idle';
   capture = null;
+  storeCameraWheelMode('zoom');
   emit();
 }

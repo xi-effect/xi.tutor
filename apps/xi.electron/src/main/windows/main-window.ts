@@ -1,4 +1,4 @@
-import { BrowserWindow, type WebPreferences } from 'electron';
+import { app, BrowserWindow, type WebPreferences } from 'electron';
 import { DEFAULT_WINDOW, PRODUCT_NAME } from '../../shared/constants';
 import type { ElectronSurface } from '../../shared/types';
 import {
@@ -10,6 +10,7 @@ import {
   isDev,
 } from '../config';
 import { installWindowNavigationGuard } from '../navigation';
+import { activeWebBuild, isWebTrial } from '../web-bundle';
 import { getSovliumSession } from '../session';
 import { loadWindowState, saveWindowState } from '../window-state';
 
@@ -22,7 +23,11 @@ export function createWebPreferences(surface: ElectronSurface): WebPreferences {
     nodeIntegration: false,
     webSecurity: true,
     allowRunningInsecureContent: false,
-    additionalArguments: [`--sovlium-surface=${surface}`],
+    additionalArguments: [
+      `--sovlium-surface=${surface}`,
+      `--sovlium-web-build=${activeWebBuild()}`,
+      `--sovlium-version=${app.getVersion()}`,
+    ],
   };
 }
 
@@ -92,7 +97,7 @@ export function createMainWindow(): BrowserWindow {
   window.on('close', persist);
 
   window.once('ready-to-show', () => {
-    window.show();
+    if (!isWebTrial()) window.show();
   });
 
   if (isDev()) {
@@ -104,7 +109,7 @@ export function createMainWindow(): BrowserWindow {
 }
 
 export function showMainWindow(window: BrowserWindow | null): void {
-  if (!window || window.isDestroyed()) return;
+  if (isWebTrial() || !window || window.isDestroyed()) return;
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();

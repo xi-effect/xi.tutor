@@ -17,11 +17,14 @@ function state(patch: Partial<RemoteControlStateMessage> = {}): RemoteControlSta
   return { type: 'state', available: true, sid: null, controller: null, paused: false, ...patch };
 }
 
-function createViewer(identity = 'alice') {
+function createViewer(identity = 'alice', requirePlayer = false) {
   let now = 5000;
   const sent: Sent[] = [];
   const session = new RemoteControlViewerSession({
-    publish: (to, message, reliable) => sent.push({ to, message, reliable }),
+    requirePlayer,
+    publish: (to, message, reliable) => {
+      sent.push({ to, message, reliable });
+    },
     now: () => now,
     localIdentity: () => identity,
   });
@@ -56,7 +59,7 @@ describe('RemoteControlViewerSession', () => {
 
     expect(viewer.view()).toMatchObject({ controlling: true });
     expect(viewer.sent).toEqual([
-      { to: 'tutor', message: { type: 'ping', sid: 'sid-2' }, reliable: true },
+      { to: 'tutor', message: { type: 'ping', sid: 'sid-2', holding: false }, reliable: true },
     ]);
   });
 
@@ -66,7 +69,7 @@ describe('RemoteControlViewerSession', () => {
 
     expect(viewer.view()).toMatchObject({ controlling: true, paused: false, controller: 'alice' });
     expect(viewer.sent).toEqual([
-      { to: 'tutor', message: { type: 'ping', sid: 'sid-1' }, reliable: true },
+      { to: 'tutor', message: { type: 'ping', sid: 'sid-1', holding: false }, reliable: true },
     ]);
 
     viewer.advance(999);
@@ -270,7 +273,7 @@ describe('RemoteControlViewerSession', () => {
     viewer.session.sendInput('tutor', TEXT);
     // The sharer would drop a number it has already seen.
     expect(viewer.sent.map((entry) => entry.message)).toMatchObject([
-      { type: 'ping', sid: 'sid-1' },
+      { type: 'ping', sid: 'sid-1', holding: false },
       { type: 'input', seq: 2 },
     ]);
   });
@@ -347,6 +350,7 @@ describe('remote control between a sharer and viewers', () => {
     expect(room.peer('alice').sendInput('tutor', TEXT)).toBe(false);
 
     room.host.grant('alice');
+    expect(room.peer('alice').sendInput('tutor', TEXT)).toBe(false);
     await room.settle();
     expect(room.host.getSnapshot().phase).toBe('active');
     expect(room.peer('alice').getSnapshot().tutor.controlling).toBe(true);
@@ -441,4 +445,33 @@ describe('remote control between a sharer and viewers', () => {
     expect(room.peer('alice').getSnapshot().tutor.request).toBe('denied');
     expect(room.injected).toEqual([]);
   });
+});
+
+it('keeps the grant across a player remount and stops confirming a permanently missing player', () => {
+  const viewer = createViewer('alice', true);
+  viewer.session.setPlayerAvailable('tutor', true);
+  viewer.granted();
+  viewer.session.setPlayerAvailable('tutor', false);
+  viewer.advance(1000);
+  viewer.session.tick();
+  expect(viewer.sent).toHaveLength(1);
+  viewer.session.setPlayerAvailable('tutor', true);
+  viewer.session.tick();
+  expect(viewer.sent.map(({ message }) => message)).toEqual([
+    { type: 'ping', sid: 'sid-1', holding: false },
+    { type: 'ping', sid: 'sid-1', holding: false },
+  ]);
+  expect(viewer.session.sendInput('tutor', TEXT)).toBe(true);
+});
+
+it('stops after a reliable publication fails and ignores failures from older grants', () => {
+  const viewer = createViewer();
+  viewer.granted();
+  viewer.granted('sid-2');
+  viewer.session.transportFailed('tutor', 'sid-1');
+  expect(viewer.session.sendInput('tutor', TEXT)).toBe(true);
+  viewer.session.transportFailed('tutor', 'sid-2');
+  viewer.granted('sid-2');
+  expect(viewer.session.sendInput('tutor', TEXT)).toBe(false);
+  expect(viewer.view().notice).toBe('lost');
 });

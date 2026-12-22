@@ -85,8 +85,31 @@ function matchesRejectedToken(
   rejectedToken: string,
   ydocId: string,
 ): boolean {
-  if (rejectedToken && data.content_token === rejectedToken) return true;
-  return Boolean(ydocId) && data.ydoc_id === ydocId;
+  if (ydocId) return data.ydoc_id === ydocId;
+  return Boolean(rejectedToken) && data.content_token === rejectedToken;
+}
+
+type TokenRequest = { rejectedToken: string; ydocId: string };
+
+// Аудио, PiP и Yjs могут одновременно получить отказ для одного документа.
+// Удаляем запись сразу после завершения, чтобы следующий ручной повтор был независим.
+const pendingTokens = new WeakMap<QueryClient, Map<string, Promise<string | null>>>();
+
+export function fetchFreshContentToken(
+  client: QueryClient,
+  request: TokenRequest,
+): Promise<string | null> {
+  const key = JSON.stringify([request.ydocId, request.rejectedToken]);
+  let requests = pendingTokens.get(client);
+  if (!requests) {
+    requests = new Map();
+    pendingTokens.set(client, requests);
+  }
+  const pending = requests.get(key);
+  if (pending) return pending;
+  const result = requestContentToken(client, request).finally(() => requests.delete(key));
+  requests.set(key, result);
+  return result;
 }
 
 /**
@@ -94,9 +117,9 @@ function matchesRejectedToken(
  * обратно в кэш. Ошибка запроса кэш не трогает: открытая доска и редактор остаются на месте.
  * Возвращает токен только если он отличается от отклонённого.
  */
-export async function fetchFreshContentToken(
+async function requestContentToken(
   queryClient: QueryClient,
-  { rejectedToken, ydocId }: { rejectedToken: string; ydocId: string },
+  { rejectedToken, ydocId }: TokenRequest,
 ): Promise<string | null> {
   if (!rejectedToken && !ydocId) return null;
 
@@ -111,13 +134,13 @@ export async function fetchFreshContentToken(
 
   if (matches.length === 0) return null;
 
-  let fresh: string | null = null;
-
-  await Promise.all(
+  const results = await Promise.all(
     matches.map(async (query) => {
       const url = storageItemUrl(query.queryKey);
-      if (!url) return;
+      const original = query.state.data;
+      if (!url || !isContentYDocItem(original)) return null;
 
+      let data: unknown;
       try {
         const axiosInstance = await getAxiosInstance();
         const response = await axiosInstance({
@@ -125,18 +148,32 @@ export async function fetchFreshContentToken(
           url,
           headers: { 'Content-Type': 'application/json' },
         });
-        const data: unknown = response.data;
-        if (!isContentYDocItem(data)) return;
-        if (!data.content_token || data.content_token === rejectedToken) return;
-
-        queryClient.setQueryData(query.queryKey, data);
-        fresh = data.content_token;
+        data = response.data;
       } catch {
-        // Кэш не обновляем: неуспешный refetch не должен размонтировать доску или редактор.
+        // Другой запрос мог обновить токен, пока этот завершался ошибкой.
       }
+      return { key: query.queryKey, original, data };
     }),
   );
 
+  // Сверяемся с кэшем после всех GET, чтобы порядок ответов не определял выбор токена.
+  let fresh: string | null = null;
+  for (const result of results) {
+    if (!result) continue;
+    const { key, original, data } = result;
+    const current = queryClient.getQueryData(key);
+    if (!isContentYDocItem(current) || current.ydoc_id !== original.ydoc_id) continue;
+    if (current.content_token !== original.content_token) {
+      if (current.content_token && current.content_token !== rejectedToken) {
+        fresh = current.content_token;
+      }
+      continue;
+    }
+    if (!isContentYDocItem(data) || data.ydoc_id !== original.ydoc_id) continue;
+    if (!data.content_token || data.content_token === rejectedToken) continue;
+    queryClient.setQueryData(key, { ...current, content_token: data.content_token });
+    fresh ??= data.content_token;
+  }
   return fresh;
 }
 

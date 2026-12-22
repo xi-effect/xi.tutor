@@ -1,10 +1,35 @@
 {
   "title": "Edit lesson",
   "aboutLesson": "About the lesson",
+  "seriesSection": "Lesson series",
+  "instanceSection": "This lesson",
+  "instanceSectionWhen": "This lesson, {{date}}, {{start}}–{{end}}",
+  "instanceSectionWhenStart": "This lesson, {{date}}, {{start}}",
+  "instanceSectionWhenSpan": "This lesson, {{startDate}}, {{start}} – {{endDate}}, {{end}}",
+  "seriesHint": "The title and description will be the same for every lesson in the series",
+  "instanceHint": "This lesson only. Its text is not copied into the series",
+  "repetitionDaily": "Every day",
+  "repetitionWeekdays": "On weekdays",
+  "repetitionWeeklyUnknown": "Every week",
+  "repetitionEveryMasculine": "Every {{day}}",
+  "repetitionEveryFeminine": "Every {{day}}",
+  "repetitionEveryNeuter": "Every {{day}}",
+  "repetitionEveryMany": "Every {{days}}",
+  "repetitionAnd": "and",
+  "repetitionTimeRange": "from {{start}} to {{end}}",
+  "repetitionDateRange": "from {{start}} to {{end}}",
+  "repetitionFromDate": "from {{date}}",
+  "weekdaysEvery": "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday",
+  "weekdaysEveryMany": "Mondays,Tuesdays,Wednesdays,Thursdays,Fridays,Saturdays,Sundays",
   "descriptionPlaceholder": "Add a description",
+  "metadataLoading": "Loading title and description",
+  "metadataError": "Could not load the title and description",
+  "retry": "Try again",
   "cancel": "Cancel",
   "save": "Save",
   "validation": {
-    "titleRequired": "Enter a title"
+    "titleRequired": "Enter a title",
+    "titleMax": "No more than 100 characters",
+    "descriptionMax": "No more than 1000 characters"
   }
 }

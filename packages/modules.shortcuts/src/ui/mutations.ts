@@ -60,6 +60,13 @@ export function applyBindingEdit(
   updateShortcutSettings((document) => {
     let next = document;
     for (const conflict of conflicts) {
+      if (
+        conflict.actionId === 'board.viewport.wheelZoom' ||
+        conflict.actionId === 'board.viewport.wheelPan' ||
+        conflict.actionId === 'board.viewport.wheelPanX'
+      ) {
+        continue;
+      }
       const owner = getResolvedShortcuts().find((item) => item.action.id === conflict.actionId);
       const remaining = (owner?.bindings ?? []).filter(
         (item) => !bindingsEqual(item, conflict.binding, detectPlatform()),

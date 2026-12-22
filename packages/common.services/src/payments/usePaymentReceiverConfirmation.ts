@@ -43,6 +43,9 @@ export const usePaymentReceiverConfirmation = ({
         }
         queryClient.invalidateQueries({ queryKey: [PaymentsQueryKey.TutorPayments, 'tutor'] });
         queryClient.invalidateQueries({ queryKey: [PaymentsQueryKey.TutorPayments, 'list'] });
+        queryClient.invalidateQueries({
+          queryKey: [PaymentsQueryKey.TutorRecipientInvoiceStatistics],
+        });
         if (classroomId) {
           queryClient.invalidateQueries({
             queryKey: [ClassroomPaymentsQueryKey.TutorPayments, classroomId, 'list'],

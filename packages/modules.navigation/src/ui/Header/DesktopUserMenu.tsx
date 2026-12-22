@@ -15,7 +15,6 @@ import { Portal as TooltipPortal } from '@radix-ui/react-tooltip';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@xipkg/tooltip';
 import { cn } from '@xipkg/utils';
 import { useNavigate } from '@tanstack/react-router';
-import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import {
   cardMenuDeleteItemClass,
@@ -24,8 +23,10 @@ import {
   cardMenuSurfaceClass,
   useSupportModalStore,
 } from 'common.ui';
+import { isDesktopNative, openUrl } from 'common.platform';
 
 import { UserPlanBadge } from './UserPlanBadge';
+import { DESKTOP_DOWNLOAD_URL } from '../constants';
 import {
   FIRST_STEPS_CLOSE_USER_MENU_EVENT,
   FIRST_STEPS_OPEN_USER_MENU_EVENT,
@@ -42,7 +43,6 @@ import {
   MessageHeartCircle,
   Settings,
 } from '@xipkg/icons';
-import { usePWAInstall } from 'common.services';
 
 interface DesktopUserMenuProps {
   withOutText: boolean;
@@ -67,7 +67,7 @@ export const DesktopUserMenu = ({
   const navigate = useNavigate();
   const { data: user } = useCurrentUser();
   const openSupportModal = useSupportModalStore((state) => state.open);
-  const { canInstall, promptInstall, isInstalled, installHintKey } = usePWAInstall();
+  const showInstallApp = !isDesktopNative();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
@@ -77,8 +77,7 @@ export const DesktopUserMenu = ({
   const allowTooltipRef = useRef(true);
 
   const displayName = user?.display_name?.trim() || '';
-  const email = user?.email?.trim() || '';
-  const showTooltip = !withOutText && Boolean(displayName || email);
+  const showTooltip = !withOutText && Boolean(displayName);
 
   const openHints = async () => {
     try {
@@ -139,7 +138,6 @@ export const DesktopUserMenu = ({
     >
       <UserProfile
         text={displayName}
-        label={email}
         id="userprofile"
         userId={userId}
         size="40"
@@ -149,7 +147,6 @@ export const DesktopUserMenu = ({
           withOutText ? 'w-10 shrink-0' : 'flex-1 overflow-hidden',
         )}
         classNameText="block w-full pl-1 text-left text-text-primary"
-        classNameLabel="block w-full pl-1 text-left text-text-secondary"
       />
       {!withOutText && showPlanOnTrigger ? <UserPlanBadge className="shrink-0" /> : null}
       {!withOutText ? <MenuDots className="fill-icon-secondary mr-1 ml-1 size-4 shrink-0" /> : null}
@@ -197,12 +194,9 @@ export const DesktopUserMenu = ({
                 sideOffset={8}
                 className="z-[100] max-w-[240px] font-normal"
               >
-                <div className="flex flex-col gap-0.5">
-                  {displayName ? (
-                    <span className="font-medium wrap-break-word">{displayName}</span>
-                  ) : null}
-                  {email ? <span className="break-all opacity-70">{email}</span> : null}
-                </div>
+                {displayName ? (
+                  <span className="font-medium wrap-break-word">{displayName}</span>
+                ) : null}
               </TooltipContent>
             </TooltipPortal>
           </Tooltip>
@@ -310,14 +304,13 @@ export const DesktopUserMenu = ({
             </DropdownMenuSubContent>
           </DropdownMenuSub>
 
-          {!isInstalled && (
+          {showInstallApp && (
             <DropdownMenuItem
-              onClick={() => {
-                if (canInstall) void promptInstall();
-                else toast.info(t(`installHints.${installHintKey}`));
+              onSelect={() => {
+                void openUrl(DESKTOP_DOWNLOAD_URL);
               }}
               className={cn(cardMenuItemClass, 'px-2 whitespace-nowrap')}
-              data-umami-event="header-pwa-install"
+              data-umami-event="header-desktop-install"
             >
               <Download />
               <span>{t('installApp')}</span>

@@ -134,6 +134,42 @@ describe('existing schedule notifications', () => {
     );
   });
 
+  it('automatic_payment_canceled_v2 показывает причину и открывает счёт на текущей странице', () => {
+    const notification: NotificationT = {
+      ...baseNotification,
+      id: '00000000-0000-0000-0000-000000000005',
+      payload: {
+        kind: 'automatic_payment_canceled_v2',
+        payment_id: '123e4567-e89b-12d3-a456-426614174000',
+        cancellation_reason: 'insufficient_funds',
+      },
+    };
+
+    expect(generateNotificationTitle(notification)).toBe(
+      'Не удалось продлить подписку на тариф PRO: недостаточно средств на счёте',
+    );
+    expect(generateNotificationDescription(notification)).toBe('Нажмите, чтобы посмотреть счёт');
+    expect(generateNotificationAction(notification)).toBe(
+      '?modal=cancelled-automatic-payment&payment_id=123e4567-e89b-12d3-a456-426614174000',
+    );
+  });
+
+  it('automatic_payment_canceled_v2 подставляет понятную причину для неизвестного кода', () => {
+    const notification: NotificationT = {
+      ...baseNotification,
+      id: '00000000-0000-0000-0000-000000000006',
+      payload: {
+        kind: 'automatic_payment_canceled_v2',
+        payment_id: '123e4567-e89b-12d3-a456-426614174000',
+        cancellation_reason: 'not_a_reason',
+      },
+    };
+
+    expect(generateNotificationTitle(notification)).toBe(
+      'Не удалось продлить подписку на тариф PRO: платёж отклонён',
+    );
+  });
+
   it('repeating_classroom_event_created_v1 продолжает работать без изменений', () => {
     expect(generateNotificationTitle(repeatingCreatedNotification)).toBe(
       'В ваше расписание добавлены новые регулярные занятия',

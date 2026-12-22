@@ -155,8 +155,15 @@ const loadTranslations = async () => {
     boardRu,
     shortcutsEn,
     shortcutsRu,
-    callsEn,
-    callsRu,
+    callsEn: {
+      ...callsEn,
+      roomUnavailable:
+        'The conference is no longer available. Try joining again from the classroom.',
+    },
+    callsRu: {
+      ...callsRu,
+      roomUnavailable: 'Конференция недоступна. Попробуйте войти снова из кабинета.',
+    },
     lessonRecordingEn,
     lessonRecordingRu,
     editorEn,

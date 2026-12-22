@@ -37,6 +37,16 @@ export function mouseBinding(button: number, modifiers: ShortcutModifier[] = [])
   };
 }
 
+export function wheelBinding(
+  axis: 'vertical' | 'horizontal',
+  modifiers: ShortcutModifier[] = [],
+): ShortcutBinding {
+  return {
+    modifiers: normalizeModifiers(modifiers),
+    inputs: [{ type: 'wheel', axis }],
+  };
+}
+
 export function normalizeModifiers(modifiers: readonly ShortcutModifier[]): ShortcutModifier[] {
   return MODIFIERS.filter((modifier) => modifiers.includes(modifier));
 }
@@ -49,12 +59,20 @@ export function normalizeBinding(value: ShortcutBinding): ShortcutBinding {
   };
 }
 
+function inputRank(input: ShortcutInput): number {
+  if (input.type === 'keyboard') return 0;
+  if (input.type === 'mouse') return 1;
+  return 2;
+}
+
 function compareInputs(left: ShortcutInput, right: ShortcutInput): number {
-  if (left.type !== right.type) return left.type === 'keyboard' ? -1 : 1;
+  const rank = inputRank(left) - inputRank(right);
+  if (rank !== 0) return rank;
   if (left.type === 'keyboard' && right.type === 'keyboard') {
     return left.code.localeCompare(right.code);
   }
   if (left.type === 'mouse' && right.type === 'mouse') return left.button - right.button;
+  if (left.type === 'wheel' && right.type === 'wheel') return left.axis.localeCompare(right.axis);
   return 0;
 }
 
@@ -85,9 +103,7 @@ export function canonicalBinding(
 ): string {
   const bindingValue = normalizeBinding(value);
   const mods = expandModifiers(bindingValue.modifiers, platform);
-  const inputs = bindingValue.inputs
-    .map((input) => (input.type === 'keyboard' ? `k:${input.code}` : `m:${input.button}`))
-    .join(',');
+  const inputs = bindingValue.inputs.map(inputToken).join(',');
   return `c${mods.control ? 1 : 0}a${mods.alt ? 1 : 0}s${mods.shift ? 1 : 0}m${mods.meta ? 1 : 0}|${inputs}`;
 }
 
@@ -122,14 +138,16 @@ export function isPrefixBinding(
 }
 
 function inputToken(input: ShortcutInput): string {
-  return input.type === 'keyboard' ? `k:${input.code}` : `m:${input.button}`;
+  if (input.type === 'keyboard') return `k:${input.code}`;
+  if (input.type === 'mouse') return `m:${input.button}`;
+  return `w:${input.axis}`;
 }
 
-export function bindingInputType(value: ShortcutBinding): 'keyboard' | 'mouse' | 'mixed' {
-  const hasKey = value.inputs.some((input) => input.type === 'keyboard');
-  const hasMouse = value.inputs.some((input) => input.type === 'mouse');
-  if (hasKey && hasMouse) return 'mixed';
-  if (hasMouse) return 'mouse';
+export function bindingInputType(value: ShortcutBinding): 'keyboard' | 'mouse' | 'wheel' | 'mixed' {
+  const kinds = new Set(value.inputs.map((input) => input.type));
+  if (kinds.size > 1) return 'mixed';
+  if (kinds.has('mouse')) return 'mouse';
+  if (kinds.has('wheel')) return 'wheel';
   return 'keyboard';
 }
 
@@ -140,12 +158,11 @@ export function isTypingBinding(value: ShortcutBinding): boolean {
   return modifiers.length === 0;
 }
 
+/** Левая и правая кнопки без модификаторов заняты рисованием и меню. Средняя кнопка назначается. */
 export function isBarePrimaryMouse(value: ShortcutBinding): boolean {
   if (value.modifiers.length > 0 || value.inputs.length !== 1) return false;
   const input = value.inputs[0];
-  return (
-    input?.type === 'mouse' && (input.button === 0 || input.button === 1 || input.button === 2)
-  );
+  return input?.type === 'mouse' && (input.button === 0 || input.button === 2);
 }
 
 const MODIFIER_CODES = new Set([

@@ -54,6 +54,7 @@ export const IPC = {
   recordingOpen: 'sovlium:recording:open',
   recordingWrite: 'sovlium:recording:write',
   recordingClose: 'sovlium:recording:close',
+  recordingReveal: 'sovlium:recording:reveal',
   recordingDiscard: 'sovlium:recording:discard',
   recordingRequestStop: 'sovlium:recording:request-stop',
   recordingReportStatus: 'sovlium:recording:report-status',

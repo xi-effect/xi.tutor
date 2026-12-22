@@ -1,3 +1,4 @@
+import { createPublicKey } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import esbuild from 'esbuild';
@@ -9,6 +10,17 @@ function shortBuildSha() {
   const raw = (process.env.SOVLIUM_BUILD_SHA || process.env.GITHUB_SHA || '').trim();
   if (!/^[0-9a-f]{7,40}$/i.test(raw)) return '';
   return raw.slice(0, 7).toLowerCase();
+}
+
+const pem = process.env.SOVLIUM_WEB_PUBLIC_KEY?.trim() || '';
+if (pem && !pem.startsWith('-----BEGIN PUBLIC KEY-----'))
+  throw Error('Expected an SPKI public key');
+const publicKey = pem ? createPublicKey(pem).export({ type: 'spki', format: 'pem' }) : '';
+if (
+  (process.env.GITHUB_ACTIONS && !publicKey) ||
+  (publicKey && createPublicKey(publicKey).asymmetricKeyType !== 'ed25519')
+) {
+  throw Error('A pinned Ed25519 public key is required for release');
 }
 
 const common = {
@@ -27,6 +39,7 @@ const mainOptions = {
   target: 'node20',
   external: ['electron', 'electron-updater', 'electron-log', '@jitsi/robotjs'],
   define: {
+    'process.env.SOVLIUM_WEB_PUBLIC_KEY': JSON.stringify(publicKey),
     'process.env.SOVLIUM_BUILD_SHA': JSON.stringify(shortBuildSha()),
   },
 };

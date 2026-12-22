@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,6 +82,26 @@ const serveLocalBankStatic = (): Plugin => ({
 const isHeavyOcrAsset = (filePath: string) =>
   /paddleocr|opencv|onnxruntime|ort\.bundle|ort-wasm|worker-entry/i.test(filePath);
 
+function webRelease(mode: string) {
+  const env = loadEnv(mode, appDir, '');
+  const explicit = env.VITE_APP_RELEASE?.trim();
+  if (explicit) return explicit;
+  let revision = env.GITHUB_SHA || env.CI_COMMIT_SHA;
+  if (!revision) {
+    try {
+      revision = execFileSync('git', ['rev-parse', 'HEAD'], {
+        cwd: appDir,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+    } catch {
+      // Сборка из архива без .git.
+      revision = 'build-' + Date.now();
+    }
+  }
+  return 'sovlium-web@' + revision;
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode, command }: ConfigEnv) => {
   const bankStaticOrigin = (
@@ -110,6 +131,9 @@ export default defineConfig(({ mode, command }: ConfigEnv) => {
   const resolveConditions: string[] = useCallsLink ? ['development', 'import'] : importConditions;
 
   const config = {
+    define: {
+      'import.meta.env.VITE_APP_RELEASE': JSON.stringify(webRelease(mode)),
+    },
     /**
      * vite-plugin-inspect v12 использует Vite DevTools.
      *

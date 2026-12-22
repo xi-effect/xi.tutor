@@ -2,6 +2,7 @@ export type NativeOs = 'macos' | 'windows' | 'linux' | 'ios' | 'android' | 'unkn
 export type ConferencePresentation = 'hidden' | 'inline' | 'floating';
 
 export interface AppInfo {
+  nativeApiVersion?: number;
   name: string;
   version: string;
   /** Short git SHA baked in at build time, or `dev`. */
@@ -84,7 +85,8 @@ export interface RemoteControlActivation {
 }
 
 /** Why the shell itself stopped injecting input. */
-export type RemoteControlStopReason = 'shortcut' | 'expired' | 'display' | 'permission';
+export type RemoteControlStopReason =
+  'shortcut' | 'expired' | 'display' | 'permission' | 'input-error';
 
 export interface ConferenceState {
   active: boolean;
@@ -119,8 +121,23 @@ export type LessonRecordingCommand =
 
 export type LessonRecordingStatus =
   | { phase: 'recording'; startedAt: number }
-  | { phase: 'saved'; sizeBytes: number; format: string; filename: string }
-  | { phase: 'error'; reason: string }
+  | {
+      phase: 'saved';
+      sizeBytes: number;
+      format: string;
+      filename: string;
+      fileId?: string;
+      folder?: string;
+      webmPreparation?: 'seekable' | 'original';
+    }
+  | {
+      phase: 'error';
+      reason: string;
+      /** Main adds the file details only when a nonempty partial recording was found. */
+      fileId?: string;
+      filename?: string;
+      folder?: string;
+    }
   | { phase: 'idle' };
 
 export interface LessonRecordingPresenceEvent {
@@ -207,7 +224,7 @@ export interface SovliumDesktopAPI {
      * `true` starts injection or renews its lease: the shell stops on its own
      * unless this is repeated every few seconds. `false` stops at once.
      */
-    setActive(enabled: boolean): Promise<RemoteControlActivation>;
+    setActive(enabled: boolean, heldOnRenew?: boolean): Promise<RemoteControlActivation>;
     input(event: RemoteInput): void;
     /** Lifts held buttons and modifiers without ending control. */
     releaseAll(): void;
@@ -220,7 +237,12 @@ export interface SovliumDesktopAPI {
     armSystemAudio(): Promise<void>;
     open(input: LessonRecordingOpenRequest): Promise<LessonRecordingOpenResult>;
     write(input: { fileId: string; bytes: Uint8Array }): Promise<boolean>;
-    close(input: { fileId: string }): Promise<{ sizeBytes: number } | null>;
+    close(input: { fileId: string; durationMs?: number }): Promise<{
+      sizeBytes: number;
+      filename?: string;
+      webmPreparation?: 'seekable' | 'original';
+    } | null>;
+    reveal?(input: { fileId: string }): Promise<boolean>;
     discard(input: { fileId: string }): Promise<void>;
     requestStop(): Promise<void>;
     reportStatus(status: LessonRecordingStatus): Promise<void>;

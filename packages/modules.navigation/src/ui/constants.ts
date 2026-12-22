@@ -1,6 +1,9 @@
 /** Высота нижней панели навигации на мобильных (px). */
 export const MOBILE_BOTTOM_BAR_HEIGHT = 64;
 
+/** Страница скачивания десктоп-приложения. */
+export const DESKTOP_DOWNLOAD_URL = 'https://sovlium.ru/desktop';
+
 /** Страница доски: /board/:id, /materials/:id/board, /classrooms/:id/boards/:id */
 export const isBoardPath = (pathname: string) =>
   /^\/board\/[^/]+/.test(pathname) ||

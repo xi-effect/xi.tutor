@@ -44,5 +44,7 @@
       "env": ["PORT", "NODE_ENV"],
       "outputs": []
     }
-  }
+  },
+  "cacheMaxAge": "7d",
+  "cacheMaxSize": "10GB"
 }

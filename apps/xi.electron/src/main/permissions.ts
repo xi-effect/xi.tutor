@@ -86,7 +86,7 @@ export async function requestMediaPermission(
     const status = await getMediaPermissionStatus(kind);
     // macOS does not show a screen-recording prompt. Opening the pane is the request,
     // including when an old switch is still on for a previous build.
-    if (process.platform === 'darwin') {
+    if (process.platform === 'darwin' && status !== 'granted') {
       await shell.openExternal(SCREEN_CAPTURE_SETTINGS_URL);
     }
     return status;

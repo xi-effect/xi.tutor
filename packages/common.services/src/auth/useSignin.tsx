@@ -5,6 +5,8 @@ import { getAxiosInstance } from 'common.config';
 import { normalizeEmail } from 'common.utils';
 import { useNetworkAuthIntegration } from '../network/useNetworkAuthIntegration';
 
+const SIGNIN_REQUEST_TIMEOUT_MS = 12_000;
+
 export const useSignin = () => {
   const { handleAuthError } = useNetworkAuthIntegration();
 
@@ -16,6 +18,7 @@ export const useSignin = () => {
           method: authApiConfig[AuthQueryKey.Signin].method,
           url: authApiConfig[AuthQueryKey.Signin].getUrl(),
           data: { email: normalizeEmail(email), password },
+          timeout: SIGNIN_REQUEST_TIMEOUT_MS,
           headers: {
             'Content-Type': 'application/json',
             'X-Testing': !env.VITE_ENABLE_X_TESTING ? 'false' : env.VITE_ENABLE_X_TESTING,

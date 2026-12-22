@@ -39,6 +39,9 @@ function parseInput(value: unknown): ShortcutInput | null {
   ) {
     return { type: 'mouse', button: value.button };
   }
+  if (value.type === 'wheel' && (value.axis === 'vertical' || value.axis === 'horizontal')) {
+    return { type: 'wheel', axis: value.axis };
+  }
   return null;
 }
 

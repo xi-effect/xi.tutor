@@ -3,15 +3,24 @@ import { Drawer } from '@xipkg/drawer';
 import { Sidebar, SidebarInset } from '@xipkg/sidebar';
 import { SideBarItems } from './SideBarItems';
 import { SidebarProvider } from '@xipkg/sidebar';
-import { FIRST_STEPS_EXPAND_SIDEBAR_EVENT } from 'common.services';
+import { FIRST_STEPS_EXPAND_SIDEBAR_EVENT, useCurrentUser } from 'common.services';
+import {
+  NEW_YEAR_PROMO_ENDS_AT,
+  SUBSCRIPTION_BILLING_ENABLED,
+  isNewYearPromoActive,
+} from 'common.subscription';
 import { FirstStepsTourHost, useFocusModeStore, useSupportModalStore } from 'common.ui';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { SupportModal } from './SupportModal';
 import { SubscriptionReleaseNoteHost } from './announcements/SubscriptionReleaseNoteHost';
 import { PostLessonFeedbackHost } from './feedback/PostLessonFeedbackHost';
-import { SubscriptionHost } from 'features.subscription';
+import {
+  SubscriptionHost,
+  useSubscriptionClock,
+  withoutUnpaidInvoiceSearch,
+} from 'features.subscription';
 import { useMenuStore } from '../store';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MobileBottomBar } from './MobileBottomBar';
 import { MobileMenuDrawerContent } from './MobileMenuDrawerContent';
 import { NavigationDrawerContent } from './NavigationDrawerContent';
@@ -22,6 +31,8 @@ import {
   isCallPath,
 } from './constants';
 import { SettingsSidebar } from './SettingsSidebar';
+import { NewYearPromoModal } from './NewYearPromoNotice';
+import { isNewYearPromoModalSearch, withoutNewYearPromoSearch } from './newYearPromoSearch';
 import { useSettingsSearch } from './useSettingsSearch';
 import {
   isSettingsPath,
@@ -46,6 +57,71 @@ const NavigationLayout = ({ children }: { children: React.ReactNode }) => {
   const isSupportOpen = useSupportModalStore((s) => s.isOpen);
   const setSupportOpen = useSupportModalStore((s) => s.setOpen);
   const hideMobileNav = isMobile && (focusMode || isBoardPath(pathname) || isCallPath(pathname));
+  const { data: user, isLoading: userLoading } = useCurrentUser();
+  const { now: promoNow, refresh: refreshPromoTime } = useSubscriptionClock(
+    Date.parse(NEW_YEAR_PROMO_ENDS_AT),
+  );
+  const promoAvailable =
+    SUBSCRIPTION_BILLING_ENABLED &&
+    user?.default_layout === 'tutor' &&
+    isNewYearPromoActive(promoNow);
+  const promoFromUrl = isNewYearPromoModalSearch(location.search);
+  const [promoOpen, setPromoOpen] = useState(false);
+  const promoTrigger = useRef<HTMLButtonElement | null>(null);
+  const promoPendingAfterDrawer = useRef(false);
+  const promoVisible = promoAvailable && (promoOpen || promoFromUrl);
+
+  const clearPromoSearch = () => {
+    if (!isNewYearPromoModalSearch(latestLocation.current.location.search)) return;
+    void navigate({
+      // Параметры поиска различаются между маршрутами, контракт модалки общий.
+      // @ts-expect-error TanStack Router search params typing issue
+      search: (prev: Record<string, unknown> = {}) => withoutNewYearPromoSearch(prev),
+      replace: true,
+    });
+  };
+
+  const onPromoOpenChange = (open: boolean) => {
+    setPromoOpen(open);
+    if (!open) clearPromoSearch();
+  };
+
+  useEffect(() => {
+    if (promoAvailable) return;
+
+    promoPendingAfterDrawer.current = false;
+    setPromoOpen(false);
+    // Пока профиль грузится, ссылку не снимаем: иначе диплинк пропадёт до проверки роли.
+    if (!userLoading && promoFromUrl) clearPromoSearch();
+  }, [navigate, promoAvailable, promoFromUrl, userLoading]);
+
+  const openPromo = (trigger: HTMLButtonElement) => {
+    promoTrigger.current = trigger;
+    if (isMobile) {
+      // DrawerClose закрывает меню; ждём, пока vaul освободит фокус и блокировку скролла.
+      promoPendingAfterDrawer.current = true;
+      return;
+    }
+    setPromoOpen(true);
+  };
+
+  const onDrawerAnimationEnd = (open: boolean) => {
+    if (open || useMenuStore.getState().isOpen || !promoPendingAfterDrawer.current) return;
+    promoPendingAfterDrawer.current = false;
+    if (promoAvailable) setPromoOpen(true);
+  };
+
+  const restorePromoFocus = () => {
+    const trigger = promoTrigger.current;
+    promoTrigger.current = null;
+    if (isMobile) {
+      document.querySelector<HTMLElement>('[data-umami-event="navigation-mobile-menu"]')?.focus();
+    } else if (trigger?.isConnected) {
+      trigger.focus();
+    }
+  };
+
+  const onOpenPromo = promoAvailable ? openPromo : undefined;
 
   // Старые ссылки ?profile=personalInfo открывают страницу настроек.
   // Путь, с которого ушли, запоминаем для кнопки «Назад».
@@ -57,7 +133,13 @@ const NavigationLayout = ({ children }: { children: React.ReactNode }) => {
         : undefined;
 
     if (!isSettingsPath(current.pathname)) {
-      rememberSettingsReturn(current.pathname, current.search);
+      const search =
+        current.search && typeof current.search === 'object'
+          ? withoutNewYearPromoSearch(
+              withoutUnpaidInvoiceSearch(current.search as Record<string, unknown>),
+            )
+          : current.search;
+      rememberSettingsReturn(current.pathname, search);
     }
 
     if (typeof profile !== 'string' || profile.length === 0) return;
@@ -100,9 +182,14 @@ const NavigationLayout = ({ children }: { children: React.ReactNode }) => {
     <>
       {/* Мобильное меню по бургеру — список навигации (не перекрывает нижнюю панель) */}
       {isMobile && !hideMobileNav && (
-        <Drawer open={isOpen} onOpenChange={(open) => (open ? openMenu() : close())} modal>
+        <Drawer
+          open={isOpen}
+          onOpenChange={(open) => (open ? openMenu() : close())}
+          onAnimationEnd={onDrawerAnimationEnd}
+          modal
+        >
           <NavigationDrawerContent className={DRAWER_CONTENT_ABOVE_BAR_CLASS}>
-            <MobileMenuDrawerContent onClose={close} />
+            <MobileMenuDrawerContent onClose={close} onOpenPromo={onOpenPromo} />
           </NavigationDrawerContent>
         </Drawer>
       )}
@@ -115,7 +202,7 @@ const NavigationLayout = ({ children }: { children: React.ReactNode }) => {
           collapsible="icon"
           className="bg-background-page border-r-border-default absolute w-full border-r md:w-(--sidebar-width)"
         >
-          {onSettings ? <SettingsSidebar /> : <SideBarItems />}
+          {onSettings ? <SettingsSidebar /> : <SideBarItems onOpenPromo={onOpenPromo} />}
         </Sidebar>
       )}
 
@@ -130,6 +217,15 @@ const NavigationLayout = ({ children }: { children: React.ReactNode }) => {
 
       <FirstStepsTourHost />
       <SupportModal open={isSupportOpen} onOpenChange={setSupportOpen} />
+      {promoAvailable && (
+        <NewYearPromoModal
+          open={promoVisible}
+          onOpenChange={onPromoOpenChange}
+          now={promoNow}
+          refresh={refreshPromoTime}
+          restoreFocus={restorePromoFocus}
+        />
+      )}
       <SubscriptionReleaseNoteHost />
       <PostLessonFeedbackHost />
       <SubscriptionHost />

@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import { EVENTS, IPC } from '../../shared/channels';
 import type { MediaPermissionKind, SlotBounds } from '../../shared/types';
 import type { ConferenceController } from '../conference/controller';
+import { API_VERSION } from '../../web-update/manifest.mjs';
 import { PRODUCT_NAME } from '../../shared/constants';
 import { openExternalUrl } from '../navigation';
 import { getMediaPermissionStatus, requestMediaPermission } from '../permissions';
@@ -53,6 +54,7 @@ import {
   reportLessonRecordingPresence,
   reportLessonRecordingStatus,
   requestLessonRecordingStop,
+  revealLessonRecording,
   writeLessonRecording,
 } from '../lesson-recording';
 import { syncGlobalShortcuts } from '../shortcuts';
@@ -101,6 +103,7 @@ export function registerIpc(options: {
     name: PRODUCT_NAME,
     version: app.getVersion(),
     build: getBuildSha(),
+    nativeApiVersion: API_VERSION,
     platform: nativeOs(),
     isDebug: !app.isPackaged,
   }));
@@ -248,9 +251,13 @@ export function registerIpc(options: {
     return requestRemoteControlAccess();
   });
 
-  handle(IPC.remoteControlSetActive, async (event, enabled) => {
+  handle(IPC.remoteControlSetActive, async (event, enabled, heldOnRenew) => {
     if (!isCallSurface(event)) return { active: false, stopShortcut: null };
-    return setRemoteControlActive(event.sender, asBoolean(enabled));
+    return setRemoteControlActive(
+      event.sender,
+      asBoolean(enabled),
+      typeof heldOnRenew === 'boolean' ? heldOnRenew : undefined,
+    );
   });
 
   // Fire-and-forget: pointer moves arrive at display refresh rate.
@@ -337,8 +344,10 @@ export function registerIpc(options: {
 
   handle(IPC.clipboardReadHtml, async () => readClipboardHtml());
 
-  handle(IPC.powerSetDisplaySleepBlocked, async (_event, enabled) => {
-    setDisplaySleepBlocked(asBoolean(enabled));
+  handle(IPC.powerSetDisplaySleepBlocked, async (event, enabled) => {
+    const inCall = asBoolean(enabled);
+    event.sender.setBackgroundThrottling(!inCall);
+    setDisplaySleepBlocked(inCall);
   });
 
   handle(IPC.updaterGetState, async () => getUpdaterState());
@@ -363,16 +372,22 @@ export function registerIpc(options: {
 
   handle(IPC.recordingClose, async (event, input) => closeLessonRecording(event, input));
 
+  handle(IPC.recordingReveal, async (event, input) =>
+    revealLessonRecording(event, input, getMainWindow),
+  );
+
   handle(IPC.recordingDiscard, async (event, input) => discardLessonRecording(event, input));
 
-  handle(IPC.recordingRequestStop, async (event) => requestLessonRecordingStop(event, conference));
+  handle(IPC.recordingRequestStop, async (event) =>
+    requestLessonRecordingStop(event, conference, getMainWindow),
+  );
 
   handle(IPC.recordingReportStatus, async (event, input) => {
-    reportLessonRecordingStatus(event, input, getMainWindow);
+    reportLessonRecordingStatus(event, input, getMainWindow, conference);
   });
 
   handle(IPC.recordingReportPresence, async (event, input) => {
-    reportLessonRecordingPresence(event, input, getMainWindow);
+    reportLessonRecordingPresence(event, input, getMainWindow, conference);
   });
 
   handle(IPC.shortcutsSync, async (event, input) => {

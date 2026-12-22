@@ -9,6 +9,7 @@
     "./collab-session": "./src/demo/collabSession.ts",
     "./locales": "./src/locales/index.ts",
     "./preferences": "./src/store/useBoardPreferencesStore.ts",
+    "./camera": "./src/camera/index.ts",
     "./activities": "./src/activities/document.ts",
     "./problems": "./src/utils/boardProblem.ts"
   },
@@ -23,8 +24,8 @@
   "dependencies": {
     "@hocuspocus/provider": "4.7.0",
     "@hookform/resolvers": "^5.2.2",
-    "@ibodr/draw": "^0.3.0",
-    "@ibodr/schema": "^0.3.0",
+    "@ibodr/draw": "^0.3.2",
+    "@ibodr/schema": "^0.3.2",
     "@paddleocr/paddleocr-js": "^0.4.2",
     "@radix-ui/react-context-menu": "^2.2.6",
     "@radix-ui/react-popover": "^1.1.6",
@@ -41,7 +42,7 @@
     "@xipkg/checkbox": "5.1.0",
     "@xipkg/drawer": "0.2.0",
     "@xipkg/dropdown": "3.1.0",
-    "@xipkg/emojipicker": "1.5.0",
+    "@xipkg/emojipicker": "1.6.0",
     "@xipkg/form": "4.3.0",
     "@xipkg/gridvirtualizer": "1.0.2",
     "@xipkg/icons": "3.2.1",
