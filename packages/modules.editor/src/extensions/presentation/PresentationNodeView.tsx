@@ -1,5 +1,6 @@
 import { NodeViewWrapper, NodeViewProps } from '@tiptap/react';
 import { downloadFileRequest, useUploadImage } from 'common.services';
+import { downloadEditorSrc, fileToDataUrl } from '../../utils/persistEditorFile';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -26,20 +27,30 @@ export const PresentationNodeView = ({ node, getPos }: NodeViewProps) => {
   const blobUrl = useProtectedImage(node.attrs.src, storageToken);
 
   const handleDownload = () => {
-    if (!node.attrs.src || !storageToken) return;
+    if (!node.attrs.src) return;
     toast.success(t('media.downloadStarted'));
-    void downloadFileRequest({
-      fileId: node.attrs.src,
-      fileName: node.attrs.fileName || 'presentation.pptx',
-      token: storageToken,
-    });
+    downloadEditorSrc(
+      node.attrs.src,
+      node.attrs.fileName || 'presentation.pptx',
+      storageToken,
+      () => {
+        void downloadFileRequest({
+          fileId: node.attrs.src,
+          fileName: node.attrs.fileName || 'presentation.pptx',
+          token: storageToken,
+        });
+      },
+    );
   };
 
   const handleExtract = useCallback(
     async (blob: Blob, slide: number) => {
-      if (!storageToken) return;
       const baseName = (node.attrs.fileName || 'presentation').replace(/\.pptx?$/i, '');
       const file = new File([blob], `${baseName}_slide${slide}.png`, { type: 'image/png' });
+      if (!storageToken) {
+        insertImage(await fileToDataUrl(file), `${baseName} slide ${slide}`);
+        return;
+      }
       const uploadedId = await uploadExtractedImage(file, storageToken, uploadImage);
       if (uploadedId) insertImage(uploadedId, `${baseName} slide ${slide}`);
     },

@@ -202,12 +202,11 @@ export async function captureLessonTab(): Promise<CapturedLesson> {
     throw new Error('getDisplayMedia is not available');
   }
 
-  const { width, height } = captureSize();
   const stream = await getUnpatchedDisplayMedia({
     video: {
-      frameRate: { ideal: 60 },
-      width: { ideal: width },
-      height: { ideal: height },
+      frameRate: { ideal: 30, max: 30 },
+      width: { ideal: 1920, max: 1920 },
+      height: { ideal: 1080, max: 1080 },
       displaySurface: 'browser',
     },
     audio: playbackAudioConstraints,

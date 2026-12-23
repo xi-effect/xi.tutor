@@ -20,8 +20,10 @@ async function waitForUploadToken(getToken: () => string, timeoutMs = 15_000) {
 
 async function ingestFiles(files: File[], getEditor: () => Editor | null, getToken: () => string) {
   const editor = getEditor();
-  const token = await waitForUploadToken(getToken);
-  if (!editor || editor.isDestroyed || !editor.isEditable || !token) return;
+  const currentToken = getToken();
+  const token = currentToken ? await waitForUploadToken(getToken) : '';
+  if (!editor || editor.isDestroyed || !editor.isEditable) return;
+  if (currentToken && !token) return;
 
   for (const file of files) {
     try {

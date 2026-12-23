@@ -11,10 +11,13 @@ export type MixerAudioSource = {
 export class ConferenceAudioMixer {
   private readonly context: AudioContext;
   private readonly destination: MediaStreamAudioDestinationNode;
-  private readonly nodes = new Map<string, MediaStreamAudioSourceNode>();
+  private readonly nodes = new Map<
+    string,
+    { track: MediaStreamTrack; node: MediaStreamAudioSourceNode }
+  >();
   private readonly shareNodes = new Map<
     string,
-    { node: { disconnect: () => void }; element: HTMLAudioElement }
+    { release: () => void; element: HTMLAudioElement | null }
   >();
   private readonly keepAlive: AudioScheduledSourceNode;
   private readonly keepAliveGain: GainNode;
@@ -69,15 +72,14 @@ export class ConferenceAudioMixer {
   }
 
   sync(sources: MixerAudioSource[]): void {
-    const nextIds = new Set(sources.map((source) => source.id));
-    for (const [id, node] of this.nodes) {
-      if (nextIds.has(id)) continue;
-      node.disconnect();
+    // LiveKit может заменить MediaStreamTrack без смены SID публикации.
+    const next = new Map(sources.map(({ id, track }) => [id, track]));
+    for (const [id, input] of this.nodes) {
+      if (next.get(id) === input.track && input.track.readyState !== 'ended') continue;
+      input.node.disconnect();
       this.nodes.delete(id);
-    }
-    for (const [id, share] of this.shareNodes) {
-      if (nextIds.has(id)) continue;
-      this.releaseShare(share);
+      const share = this.shareNodes.get(id);
+      if (share) this.releaseShare(share);
       this.shareNodes.delete(id);
     }
 
@@ -90,7 +92,7 @@ export class ConferenceAudioMixer {
       }
       const node = this.context.createMediaStreamSource(new MediaStream([source.track]));
       node.connect(this.destination);
-      this.nodes.set(source.id, node);
+      this.nodes.set(source.id, { track: source.track, node });
     }
   }
 
@@ -102,43 +104,51 @@ export class ConferenceAudioMixer {
     let sourceTrack = track;
     try {
       sourceTrack = track.clone();
-      track.addEventListener('ended', () => sourceTrack.stop(), { once: true });
     } catch {
-      sourceTrack = track;
+      // Используем исходный трек только для чтения.
     }
-    const node = this.context.createMediaStreamSource(new MediaStream([sourceTrack]));
-    node.connect(this.destination);
-    this.nodes.set(id, node);
-    this.holdSharePlayback(id, sourceTrack);
+    const stopClone = () => {
+      if (sourceTrack !== track) sourceTrack.stop();
+    };
+    if (sourceTrack !== track) track.addEventListener('ended', stopClone, { once: true });
+    const release = () => {
+      if (sourceTrack !== track) track.removeEventListener('ended', stopClone);
+      stopClone();
+    };
+    try {
+      const stream = new MediaStream([sourceTrack]);
+      const node = this.context.createMediaStreamSource(stream);
+      node.connect(this.destination);
+      this.nodes.set(id, { track, node });
+      // Без потребителя Chrome может не отдавать звук захваченной вкладки.
+      const element = typeof document === 'undefined' ? null : document.createElement('audio');
+      this.shareNodes.set(id, { release, element });
+      if (element) {
+        element.muted = true;
+        element.srcObject = stream;
+        element.style.display = 'none';
+        document.body?.append(element);
+        void element.play().catch(() => undefined);
+      }
+    } catch (error) {
+      this.nodes.get(id)?.node.disconnect();
+      this.nodes.delete(id);
+      this.shareNodes.delete(id);
+      release();
+      throw error;
+    }
   }
 
-  /** Прячет элемент в DOM: без потребителя Chrome не отдаёт звук захваченной вкладки. */
-  private holdSharePlayback(id: string, track: MediaStreamTrack): void {
-    if (typeof document === 'undefined') return;
-    const element = document.createElement('audio');
-    element.muted = true;
-    element.srcObject = new MediaStream([track]);
-    element.style.display = 'none';
-    document.body?.append(element);
-    void element.play().catch(() => undefined);
-    this.shareNodes.set(id, {
-      node: { disconnect() {} },
-      element,
-    });
-  }
-
-  private releaseShare(share: {
-    node: { disconnect: () => void };
-    element: HTMLAudioElement;
-  }): void {
-    share.node.disconnect();
+  private releaseShare(share: { release: () => void; element: HTMLAudioElement | null }): void {
+    share.release();
+    if (!share.element) return;
     share.element.pause();
     share.element.srcObject = null;
     share.element.remove();
   }
 
   async close(): Promise<void> {
-    for (const node of this.nodes.values()) node.disconnect();
+    for (const { node } of this.nodes.values()) node.disconnect();
     this.nodes.clear();
     for (const share of this.shareNodes.values()) this.releaseShare(share);
     this.shareNodes.clear();

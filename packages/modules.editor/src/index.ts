@@ -1,6 +1,9 @@
 export { Editor } from './ui/Editor';
 export { YjsProvider } from './providers/YjsProvider';
+export { LocalEditorProvider } from './providers/LocalEditorProvider';
 export { TiptapEditor } from './ui/components/TiptapEditor';
+export { LocalDocumentEditor } from './ui/LocalDocumentEditor';
+export type { EditorFeatures } from './context/EditorFeaturesContext';
 export { useInterfaceStore } from './store/interfaceStore';
 export { useYjsContext } from './hooks/useYjsContext';
 export { useCollaborators } from './hooks/useCollaborators';

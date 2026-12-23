@@ -5,9 +5,14 @@ import { FavoriteHeart } from './FavoriteHeart';
 type FavoritesFilterProps = {
   selected: boolean;
   onChange: (selected: boolean) => void;
+  umamiEvent?: string;
 };
 
-export const FavoritesFilter = ({ selected, onChange }: FavoritesFilterProps) => {
+export const FavoritesFilter = ({
+  selected,
+  onChange,
+  umamiEvent = 'math-bank-favorites-filter',
+}: FavoritesFilterProps) => {
   const { t } = useTranslation('mathBank');
 
   return (
@@ -22,7 +27,7 @@ export const FavoritesFilter = ({ selected, onChange }: FavoritesFilterProps) =>
       onClick={() => onChange(!selected)}
       aria-label={t('filters.favorites')}
       aria-pressed={selected}
-      data-umami-event="math-bank-favorites-filter"
+      data-umami-event={umamiEvent}
     >
       <FavoriteHeart active={selected} className="size-4" />
     </button>

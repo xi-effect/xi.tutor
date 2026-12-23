@@ -1,0 +1,57 @@
+{
+  "name": "modules.bank",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./locales": "./src/locales/index.ts",
+    "./picker": "./src/ui/MathBankPicker.tsx",
+    "./latex": "./src/utils/latex.ts"
+  },
+  "license": "MIT",
+  "scripts": {
+    "lint": "eslint .",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.73.3",
+    "@xipkg/button": "4.3.0",
+    "@xipkg/gridvirtualizer": "1.0.2",
+    "@xipkg/icons": "3.2.1",
+    "@xipkg/popover": "^4.0.0",
+    "@xipkg/utils": "1.8.0",
+    "common.api": "workspace:*",
+    "common.services": "workspace:*",
+    "common.ui": "workspace:*",
+    "common.utils": "workspace:*",
+    "features.bank": "workspace:*",
+    "i18next": "24.2.2",
+    "katex": "^0.18.7",
+    "react-i18next": "15.4.1",
+    "sonner": "^2.0.7",
+    "vaul": "^1.1.2",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.19.0",
+    "@types/node": "^20.3.1",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@xipkg/eslint": "4.6.0",
+    "@xipkg/tailwind": "1.0.0",
+    "@xipkg/typescript": "latest",
+    "common.eslint": "workspace:*",
+    "common.typescript": "workspace:*",
+    "eslint": "^9.19.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "eslint-plugin-react-refresh": "^0.4.18",
+    "globals": "^15.14.0",
+    "typescript": "~5.7.2",
+    "typescript-eslint": "^8.22.0"
+  },
+  "peerDependencies": {
+    "react": "19"
+  },
+  "description": "Общий UI банка заданий: пикер, фильтры и latex",
+  "author": "xi.effect"
+}

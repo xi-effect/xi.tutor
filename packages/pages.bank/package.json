@@ -4,32 +4,49 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./locales": "./src/locales/index.ts",
-    "./picker": "./src/ui/MathBankPicker.tsx",
-    "./latex": "./src/utils/latex.ts"
+    "./locales": "./src/locales/index.ts"
   },
   "license": "MIT",
   "scripts": {
     "dev": "tsc --watch",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@tanstack/react-query": "5.73.3",
+    "@tanstack/react-router": "^1.166.6",
+    "@tiptap/core": "^3.30.1",
+    "@tiptap/extension-list": "^3.23.6",
+    "@tiptap/extension-mathematics": "^3.31.3",
+    "@tiptap/extension-text-align": "^3.23.6",
+    "@tiptap/extension-underline": "^3.23.6",
+    "@tiptap/extensions": "3.30.1",
+    "@tiptap/pm": "3.30.1",
+    "@tiptap/react": "3.30.1",
+    "@tiptap/starter-kit": "3.30.1",
     "@xipkg/button": "4.3.0",
     "@xipkg/dropdown": "3.1.0",
+    "@xipkg/emojipicker": "1.6.0",
     "@xipkg/gridvirtualizer": "1.0.2",
     "@xipkg/icons": "3.2.1",
+    "@xipkg/input": "2.3.0",
     "@xipkg/modal": "4.6.0",
     "@xipkg/popover": "^4.0.0",
+    "@xipkg/select": "^3.0.0",
+    "@xipkg/switcher-animate": "1.1.0",
     "@xipkg/tooltip": "2.2.0",
     "@xipkg/utils": "1.8.0",
     "common.api": "workspace:*",
     "common.services": "workspace:*",
+    "common.subscription": "workspace:*",
     "common.ui": "workspace:*",
     "common.utils": "workspace:*",
     "features.bank": "workspace:*",
+    "features.tags": "workspace:*",
     "i18next": "24.2.2",
     "katex": "^0.18.7",
+    "modules.bank": "workspace:*",
+    "modules.editor": "workspace:*",
     "motion": "^13.1.1",
     "react-i18next": "15.4.1",
     "sonner": "^2.0.7",
@@ -51,7 +68,8 @@
     "eslint-plugin-react-refresh": "^0.4.18",
     "globals": "^15.14.0",
     "typescript": "~5.7.2",
-    "typescript-eslint": "^8.22.0"
+    "typescript-eslint": "^8.22.0",
+    "vitest": "^4.1.10"
   },
   "peerDependencies": {
     "react": "19"

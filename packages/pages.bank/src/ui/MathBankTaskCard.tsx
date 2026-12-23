@@ -3,10 +3,13 @@ import { Task } from '@xipkg/icons';
 import { cardTypeIconBoxClass } from 'common.ui';
 import type { ExamKind, MathTaskSearchDocument } from 'features.bank';
 import { useTranslation } from 'react-i18next';
+import {
+  BankStatement,
+  DIFFICULTY_GROUP_VALUES,
+  FavoriteHeart,
+  type MathDifficultyGroup,
+} from 'modules.bank';
 import { formatExamBadge, pickVisibleExamMappings } from '../utils/exam';
-import { DIFFICULTY_GROUP_VALUES, type MathDifficultyGroup } from '../types';
-import { FavoriteHeart } from './FavoriteHeart';
-import { BankStatement } from './BankStatement';
 
 const difficultyGroupOf = (difficulty: number): MathDifficultyGroup => {
   if (DIFFICULTY_GROUP_VALUES.advanced.includes(difficulty)) {
