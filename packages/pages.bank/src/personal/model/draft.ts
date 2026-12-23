@@ -72,6 +72,8 @@ export const uniqueTagIds = (tagIds: number[]): number[] => {
 
 export const createEmptyDraft = (): PersonalTaskDraft => ({
   title: '',
+  icon: null,
+  cover: null,
   tagIds: [],
   statement: createEmptyDocument(),
   statementFiles: [],
@@ -87,6 +89,8 @@ export const createEmptyDraft = (): PersonalTaskDraft => ({
 
 export const taskToDraft = (task: PersonalTask): PersonalTaskDraft => ({
   title: task.title,
+  icon: task.icon ?? null,
+  cover: task.cover ? { ...task.cover } : null,
   tagIds: [...task.tagIds],
   statement: cloneDocument(task.statement),
   statementFiles: structuredClone(task.statementFiles),
@@ -117,8 +121,9 @@ export const hasStatementContent = (
   draft: Pick<PersonalTaskDraft, 'statement' | 'statementFiles'>,
 ): boolean => !isDocumentEmpty(draft.statement) || draft.statementFiles.length > 0;
 
-export const isDraftValid = (draft: PersonalTaskDraft): boolean =>
-  getTitleError(draft.title) === null && hasStatementContent(draft);
+export const isDraftValid = (
+  draft: Pick<PersonalTaskDraft, 'title' | 'statement' | 'statementFiles'>,
+): boolean => getTitleError(draft.title) === null && hasStatementContent(draft);
 
 export const draftsEqual = (left: PersonalTaskDraft, right: PersonalTaskDraft): boolean =>
   JSON.stringify(left) === JSON.stringify(right);
@@ -133,7 +138,12 @@ export const withCopySuffix = (
   return `${title.trim().slice(0, room)}${addition}`.slice(0, max);
 };
 
-export const isAnswerSectionFilled = (draft: PersonalTaskDraft): boolean => {
+export const isAnswerSectionFilled = (
+  draft: Pick<
+    PersonalTaskDraft,
+    'answerFiles' | 'shortAnswer' | 'answerKind' | 'choices' | 'answer'
+  >,
+): boolean => {
   if (draft.answerFiles.length > 0 || draft.shortAnswer.trim()) {
     return true;
   }

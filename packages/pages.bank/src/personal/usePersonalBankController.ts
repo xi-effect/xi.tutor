@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { TagColor } from 'common.api';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useDebouncedValue } from 'modules.bank';
 import { createEmptyDocument } from './model/document';
 import { filterPersonalTasks, DEFAULT_PERSONAL_TASK_FILTERS } from './model/filter';
 import { createPersonalId, getSharedPersonalBankRepository } from './model/repository';
@@ -75,6 +75,8 @@ export const usePersonalBankController = () => {
     const task: PersonalTask = {
       id: source?.id ?? createPersonalId(),
       title: draft.title,
+      icon: draft.icon,
+      cover: draft.cover,
       tagIds: draft.tagIds,
       statement: draft.statement,
       statementFiles: draft.statementFiles,

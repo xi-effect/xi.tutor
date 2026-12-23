@@ -1,5 +1,6 @@
 import { NodeViewWrapper, NodeViewProps } from '@tiptap/react';
 import { downloadFileRequest, useUploadImage } from 'common.services';
+import { downloadEditorSrc, fileToDataUrl } from '../../utils/persistEditorFile';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -34,20 +35,25 @@ export const PdfNodeView = ({ node, getPos, updateAttributes, selected }: NodeVi
   const { startComment } = useNodeComment(editor, getPos);
 
   const handleDownload = () => {
-    if (!node.attrs.src || !storageToken) return;
+    if (!node.attrs.src) return;
     toast.success(t('media.downloadStarted'));
-    void downloadFileRequest({
-      fileId: node.attrs.src,
-      fileName: node.attrs.fileName || 'document.pdf',
-      token: storageToken,
+    downloadEditorSrc(node.attrs.src, node.attrs.fileName || 'document.pdf', storageToken, () => {
+      void downloadFileRequest({
+        fileId: node.attrs.src,
+        fileName: node.attrs.fileName || 'document.pdf',
+        token: storageToken,
+      });
     });
   };
 
   const handleExtract = useCallback(
     async (blob: Blob, page: number) => {
-      if (!storageToken) return;
       const baseName = (node.attrs.fileName || 'pdf').replace(/\.pdf$/i, '');
       const file = new File([blob], `${baseName}_p${page}.png`, { type: 'image/png' });
+      if (!storageToken) {
+        insertImage(await fileToDataUrl(file), `${baseName} p.${page}`);
+        return;
+      }
       const uploadedId = await uploadExtractedImage(file, storageToken, uploadImage);
       if (uploadedId) insertImage(uploadedId, `${baseName} p.${page}`);
     },

@@ -5,6 +5,11 @@
   word-break: break-word;
 }
 
+.personal-task-editor.is-editable .ProseMirror {
+  --editor-gutter: 1.75rem;
+  padding-left: var(--editor-gutter);
+}
+
 .personal-task-editor .ProseMirror:focus {
   outline: none;
 }
@@ -18,8 +23,16 @@
 }
 
 .personal-task-editor .ProseMirror p {
-  margin: 0.5rem 0;
+  margin: 0.35rem 0;
   line-height: 1.6;
+}
+
+.personal-task-editor .ProseMirror p:first-child {
+  margin-top: 0;
+}
+
+.personal-task-editor .ProseMirror p:last-child {
+  margin-bottom: 0;
 }
 
 .personal-task-editor .ProseMirror h2 {

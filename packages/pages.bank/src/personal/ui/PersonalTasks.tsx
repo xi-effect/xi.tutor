@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { Button } from '@xipkg/button';
 import { GridVirtualizer } from '@xipkg/gridvirtualizer';
 import { Plus } from '@xipkg/icons';
@@ -11,7 +11,7 @@ import {
   pageEmptyIllustrationClass,
 } from 'common.ui';
 import { useTranslation } from 'react-i18next';
-import { MathBankEmpty, MathBankErrorState } from '../../ui/MathBankEmpty';
+import { MathBankEmpty, MathBankErrorState } from 'modules.bank';
 import { MathBankSkeleton } from '../../ui/MathBankSkeleton';
 import { hasActivePersonalFilters, hasOnlyFavoritesFilter } from '../model/filter';
 import type {
@@ -58,6 +58,7 @@ export const PersonalTasks = ({
   onCreateTag,
 }: PersonalTasksProps) => {
   const { t } = useTranslation('mathBank');
+  const [tagsTaskId, setTagsTaskId] = useState<string | null>(null);
   const isMobile = useMediaQuery('(max-width: 960px)');
 
   if (status === 'loading') {
@@ -129,6 +130,8 @@ export const PersonalTasks = ({
           onDelete={onDelete}
           onTagsChange={onTagsChange}
           onCreateTag={onCreateTag}
+          tagsOpen={tagsTaskId === task.id}
+          onTagsOpenChange={(open) => setTagsTaskId(open ? task.id : null)}
         />
       )}
     />

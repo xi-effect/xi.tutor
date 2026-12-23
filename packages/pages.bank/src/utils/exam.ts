@@ -1,5 +1,5 @@
 import type { ExamKind, MathTaskExamMapping } from 'features.bank';
-import { EXAM_KINDS_BY_SUBJECT } from '../types';
+import { EXAM_KINDS_BY_SUBJECT } from 'modules.bank';
 
 export const EXAM_KINDS: readonly ExamKind[] = EXAM_KINDS_BY_SUBJECT.mathematics;
 

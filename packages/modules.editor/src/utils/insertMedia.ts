@@ -1,12 +1,8 @@
 import { Editor } from '@tiptap/core';
 import { toast } from 'sonner';
 import i18n from 'i18next';
-import {
-  getFileUploadErrorKind,
-  isFileNameTooLong,
-  MAX_FILENAME_LENGTH,
-  uploadFileIdRequest,
-} from 'common.services';
+import { getFileUploadErrorKind, isFileNameTooLong, MAX_FILENAME_LENGTH } from 'common.services';
+import { persistEditorFile } from './persistEditorFile';
 import {
   ALLOWED_AUDIO_MIME_TYPES,
   getFileExtension,
@@ -126,7 +122,7 @@ export async function insertImageFile(
     const optimized = await optimizeImage(file);
     // Лимит проверен по исходнику: «оптимизированный» файл больше него не отправляем.
     const toUpload = optimized.size <= file.size ? optimized : file;
-    const src = await uploadFileIdRequest({ file: toUpload, token });
+    const src = await persistEditorFile(toUpload, token);
     attempt.succeed();
     return insertAtomBlock(
       editor,
@@ -197,7 +193,7 @@ export async function insertAudioFile(
 
   try {
     const duration = await getAudioDuration(file);
-    const src = await uploadFileIdRequest({ file, token });
+    const src = await persistEditorFile(file, token);
     attempt.succeed();
     return insertAtomBlock(
       editor,
@@ -261,7 +257,7 @@ export async function insertPdfFile(
 
   try {
     const totalPages = await getPdfPageCount(file);
-    const src = await uploadFileIdRequest({ file, token });
+    const src = await persistEditorFile(file, token);
     attempt.succeed();
     return insertAtomBlock(
       editor,
@@ -316,7 +312,7 @@ export async function insertPresentationFile(
   }
 
   try {
-    const src = await uploadFileIdRequest({ file, token });
+    const src = await persistEditorFile(file, token);
     attempt.succeed();
     return insertAtomBlock(
       editor,
@@ -373,7 +369,7 @@ export async function insertFileBlock(
   }
 
   try {
-    const src = await uploadFileIdRequest({ file, token });
+    const src = await persistEditorFile(file, token);
     attempt.succeed();
     return insertAtomBlock(
       editor,

@@ -12,7 +12,7 @@ import {
 import type { BankSubject, MathTaskSearchDocument } from 'features.bank';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { toTaskReportContext } from '../utils/analytics';
+import { toTaskReportContext } from 'modules.bank';
 
 type MathBankTaskReportFormProps = {
   task: MathTaskSearchDocument;

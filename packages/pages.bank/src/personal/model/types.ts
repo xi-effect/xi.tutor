@@ -40,9 +40,22 @@ export type PersonalAttachment = {
 
 export type PersonalDocument = JSONContent;
 
+export const PERSONAL_COVER_KINDS = ['gradient', 'gallery', 'texture', 'upload', 'link'] as const;
+
+export type PersonalCoverKind = (typeof PERSONAL_COVER_KINDS)[number];
+
+export type PersonalCover = {
+  kind: PersonalCoverKind;
+  id?: string;
+  url?: string;
+  position: number;
+};
+
 export type PersonalTask = {
   id: string;
   title: string;
+  icon?: string | null;
+  cover?: PersonalCover | null;
   tagIds: number[];
   statement: PersonalDocument;
   statementFiles: PersonalAttachment[];
@@ -61,6 +74,8 @@ export type PersonalTask = {
 
 export type PersonalTaskDraft = {
   title: string;
+  icon: string | null;
+  cover: PersonalCover | null;
   tagIds: number[];
   statement: PersonalDocument;
   statementFiles: PersonalAttachment[];

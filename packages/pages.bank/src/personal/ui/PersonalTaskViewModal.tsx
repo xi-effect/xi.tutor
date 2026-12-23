@@ -13,7 +13,7 @@ import {
 } from 'common.ui';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FavoriteHeart } from '../../ui/FavoriteHeart';
+import { FavoriteHeart } from 'modules.bank';
 import type { PersonalTask } from '../model/types';
 import { PersonalTaskPreview } from './PersonalTaskPreview';
 

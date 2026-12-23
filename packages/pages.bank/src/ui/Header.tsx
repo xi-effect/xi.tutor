@@ -13,11 +13,13 @@ import {
 import { hasActivePersonalFilters } from '../personal/model/filter';
 import type { PersonalTaskFilters } from '../personal/model/types';
 import { PersonalTagsFilter } from '../personal/ui/PersonalTagsFilter';
-import type { MathBankFiltersT } from '../types';
-import { FavoritesFilter } from './FavoritesFilter';
-import { MathBankDisclaimer } from './MathBankDisclaimer';
-import { MathBankSearchField } from './MathBankSearchField';
-import { MathBankToolbar } from './MathBankToolbar';
+import {
+  FavoritesFilter,
+  MathBankDisclaimer,
+  MathBankSearchField,
+  MathBankToolbar,
+  type MathBankFiltersT,
+} from 'modules.bank';
 
 export type BankSection = 'mine' | 'ready';
 

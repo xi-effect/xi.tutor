@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { documentToPlainText, isDocumentEmpty } from '../document';
 import {
   draftsEqual,
@@ -16,6 +16,9 @@ import { PersonalBankRepository } from '../repository';
 import { createSeedPersonalBank } from '../seed';
 import { createMemoryPersonalBankStorage } from '../storage';
 import { createEmptyDocument } from '../document';
+import { isPersonalStickerIcon, PERSONAL_STICKERS } from '../stickers';
+import { clearEditorDraft, readEditorDraft, writeEditorDraft } from '../draftStorage';
+import { createEmptyDraft } from '../draft';
 import type { PersonalTask } from '../types';
 
 const createRepository = (stored: ReturnType<typeof createSeedPersonalBank> | null = null) => {
@@ -222,5 +225,42 @@ describe('PersonalBankRepository', () => {
       statementFiles: [],
     });
     expect(saved).toEqual({ ok: false, reason: 'invalid' });
+  });
+});
+
+describe('stickers', () => {
+  it('отличает стикер от эмодзи', () => {
+    expect(PERSONAL_STICKERS).toHaveLength(29);
+    expect(isPersonalStickerIcon('/stickers/0.webp')).toBe(true);
+    expect(isPersonalStickerIcon('🤓')).toBe(false);
+    expect(isPersonalStickerIcon('/stickers/evil.webp')).toBe(false);
+  });
+});
+
+describe('editor draft storage', () => {
+  const memory = new Map<string, string>();
+
+  beforeEach(() => {
+    memory.clear();
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => memory.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          memory.set(key, value);
+        },
+        removeItem: (key: string) => {
+          memory.delete(key);
+        },
+      },
+    });
+  });
+
+  it('сохраняет и читает черновик нового задания', () => {
+    const draft = { ...createEmptyDraft(), title: 'Черновик' };
+    writeEditorDraft(draft);
+    expect(readEditorDraft()?.title).toBe('Черновик');
+    clearEditorDraft();
+    expect(readEditorDraft()).toBeNull();
   });
 });

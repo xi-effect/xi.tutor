@@ -6,7 +6,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@xipkg/dropdown';
-import { Copy, Edit, Trash } from '@xipkg/icons';
+import { Copy, Edit, Settings, Trash } from '@xipkg/icons';
 import {
   cardMenuDeleteItemClass,
   cardMenuItemClass,
@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 type PersonalTaskMenuProps = {
   children: ReactNode;
   onEdit?: () => void;
+  onEditTags: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
 };
@@ -25,6 +26,7 @@ type PersonalTaskMenuProps = {
 export const PersonalTaskMenu = ({
   children,
   onEdit,
+  onEditTags,
   onDuplicate,
   onDelete,
 }: PersonalTaskMenuProps) => {
@@ -40,6 +42,10 @@ export const PersonalTaskMenu = ({
             {t('personal.menu.edit')}
           </DropdownMenuItem>
         ) : null}
+        <DropdownMenuItem className={cardMenuItemClass} onClick={onEditTags}>
+          <Settings />
+          {t('personal.menu.editTags')}
+        </DropdownMenuItem>
         <DropdownMenuItem className={cardMenuItemClass} onClick={onDuplicate}>
           <Copy />
           {t('personal.menu.duplicate')}

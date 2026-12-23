@@ -72,8 +72,34 @@ export const documentToPlainText = (document: PersonalDocument | null | undefine
     .trim();
 };
 
+const MEDIA_NODE_TYPES = new Set([
+  'image',
+  'file',
+  'pdf',
+  'audio',
+  'presentation',
+  'embed',
+  'activity',
+]);
+
+export const documentHasMedia = (document: PersonalDocument | null | undefined): boolean => {
+  const root = asNode(document);
+  if (!root) {
+    return false;
+  }
+
+  const walk = (node: PersonalNode): boolean => {
+    if (node.type && MEDIA_NODE_TYPES.has(node.type)) {
+      return true;
+    }
+    return Boolean(node.content?.some(walk));
+  };
+
+  return walk(root);
+};
+
 export const isDocumentEmpty = (document: PersonalDocument | null | undefined): boolean =>
-  documentToPlainText(document).length === 0;
+  documentToPlainText(document).length === 0 && !documentHasMedia(document);
 
 export const cloneDocument = (document: PersonalDocument | null | undefined): PersonalDocument => {
   if (!document) {

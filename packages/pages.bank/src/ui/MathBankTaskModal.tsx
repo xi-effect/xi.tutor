@@ -35,9 +35,14 @@ import {
   trackMathTaskSolutionOpen,
   trackTaskReportOpened,
 } from 'common.utils';
-import { useToggleMathBankFavorite } from '../hooks/useToggleMathBankFavorite';
-import { useMathBankUserStore } from '../store/useMathBankUserStore';
-import { toMathBankTaskSnapshot, toTaskReportContext } from '../utils/analytics';
+import {
+  BankStatement,
+  FavoriteHeart,
+  toMathBankTaskSnapshot,
+  toTaskReportContext,
+  useMathBankUserStore,
+  useToggleMathBankFavorite,
+} from 'modules.bank';
 import { formatExamBadge, pickVisibleExamMappings } from '../utils/exam';
 import {
   formatEnglishAnswerLines,
@@ -48,8 +53,6 @@ import {
   isRussianTask,
   type BankTask,
 } from '../utils/answer';
-import { FavoriteHeart } from './FavoriteHeart';
-import { BankStatement } from './BankStatement';
 import { MathBankTaskReportForm } from './MathBankTaskReportForm';
 import { PhysicsFigure } from './PhysicsFigure';
 import { TaskAccordion } from './TaskAccordion';

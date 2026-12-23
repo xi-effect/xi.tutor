@@ -5,17 +5,20 @@ import { ConfirmDialog, NotFoundPage } from 'common.ui';
 import { useCurrentUser } from 'common.services';
 import type { BankSubject } from 'features.bank';
 import { useTranslation } from 'react-i18next';
-import { DEFAULT_MATH_BANK_FILTERS, type MathBankFiltersT } from '../types';
-import { useDebouncedValue } from '../hooks/useDebouncedValue';
-import { useMathBankIndex } from '../hooks/useMathBankIndex';
-import { useMathBankSurfaceAnalytics } from '../hooks/useMathBankSurfaceAnalytics';
-import { useSyncLegacyMathBankFavorites } from '../hooks/useToggleMathBankFavorite';
+import {
+  DEFAULT_MATH_BANK_FILTERS,
+  MathBankErrorState,
+  useDebouncedValue,
+  useMathBankIndex,
+  useMathBankSurfaceAnalytics,
+  useMathBankUserStore,
+  useSyncLegacyMathBankFavorites,
+  type MathBankFiltersT,
+} from 'modules.bank';
 import { usePersonalBankController } from '../personal/usePersonalBankController';
-import { useMathBankUserStore } from '../store/useMathBankUserStore';
 import { PersonalTaskViewModal } from '../personal/ui/PersonalTaskViewModal';
 import { PersonalTasks } from '../personal/ui/PersonalTasks';
 import { Header, type BankSection } from './Header';
-import { MathBankErrorState } from './MathBankEmpty';
 import { MathBankTasks } from './MathBankTasks';
 
 export const MathBankPage = () => {

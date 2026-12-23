@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate } from '@tanstack/react-router';
 import { Button } from '@xipkg/button';
 import { Input } from '@xipkg/input';
-import { ArrowLeft, BookOpened, Check, Hint, Plus, Trash } from '@xipkg/icons';
+import { ArrowLeft, BookOpened, Check, Hint, Plus, Task, Trash } from '@xipkg/icons';
 import {
   Select,
   SelectContent,
@@ -11,20 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@xipkg/select';
-import { SwitcherAnimate } from '@xipkg/switcher-animate';
 import { cn } from '@xipkg/utils';
-import {
-  ConfirmDialog,
-  LoadingScreen,
-  NotFoundPage,
-  modalConfirmButtonClass,
-  pageSwitcherIndicatorClass,
-  pageSwitcherTabClass,
-  pageSwitcherTrackClass,
-} from 'common.ui';
-import { getFileTooLargeLimitMessage, tryStartUpload } from 'common.subscription';
-import { isFileNameTooLong, useCurrentUser } from 'common.services';
-import { toast } from 'sonner';
+import { ConfirmDialog, LoadingScreen, NotFoundPage, modalConfirmButtonClass } from 'common.ui';
+import { useCurrentUser } from 'common.services';
 import { useTranslation } from 'react-i18next';
 import { TaskAccordion } from '../../ui/TaskAccordion';
 import {
@@ -39,19 +28,20 @@ import {
   normalizeChoices,
   taskToDraft,
 } from '../model/draft';
-import { PERSONAL_ATTACHMENT_MAX_COUNT, attachmentFromFile, uploadKindOf } from '../model/files';
+import { clearEditorDraft, readEditorDraft, writeEditorDraft } from '../model/draftStorage';
 import { createPersonalId } from '../model/repository';
 import {
   PERSONAL_ANSWER_KINDS,
   type PersonalAnswerKind,
-  type PersonalAttachment,
   type PersonalTask,
   type PersonalTaskDraft,
 } from '../model/types';
 import { usePersonalBank, usePersonalBankController } from '../usePersonalBankController';
 import { PersonalAttachments } from './PersonalAttachments';
-import { PersonalRichEditor } from './PersonalRichEditor';
+import { PersonalDocumentEditor } from './PersonalDocumentEditor';
+import { PersonalEditorModeSwitch } from './PersonalEditorModeSwitch';
 import { PersonalTaskPreview } from './PersonalTaskPreview';
+import { PersonalTaskTitle } from './PersonalTaskTitle';
 
 type PersonalTaskEditorPageProps = {
   taskId?: string;
@@ -92,15 +82,19 @@ const PersonalTaskEditor = ({ source }: { source: PersonalTask | null }) => {
   const [baseline] = useState(() =>
     structuredClone(source ? taskToDraft(source) : createEmptyDraft()),
   );
-  const [draft, setDraft] = useState<PersonalTaskDraft>(() => structuredClone(baseline));
+  const [draft, setDraft] = useState<PersonalTaskDraft>(
+    () => readEditorDraft(source?.id) ?? structuredClone(baseline),
+  );
+  const [editorRevision, setEditorRevision] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
-  const [scrolled, setScrolled] = useState(false);
   const allowLeaveRef = useRef(false);
   const confirmingLeaveRef = useRef(false);
   const [sections, setSections] = useState({
-    answer: true,
+    statement: true,
+    answer: false,
     solution: false,
     hints: false,
   });
@@ -131,6 +125,17 @@ const PersonalTaskEditor = ({ source }: { source: PersonalTask | null }) => {
     }
   }, [mode]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (draftsEqual(draft, baseline)) {
+        clearEditorDraft(source?.id);
+        return;
+      }
+      writeEditorDraft(draft, source?.id);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [baseline, draft, source?.id]);
+
   const goBack = () => {
     void navigate({ to: '/bank' });
   };
@@ -141,47 +146,6 @@ const PersonalTaskEditor = ({ source }: { source: PersonalTask | null }) => {
     }
     scrollTopRef.current = scrollRef.current?.scrollTop ?? 0;
     setMode(next);
-  };
-
-  const addFiles = async (
-    current: PersonalAttachment[],
-    incoming: File[],
-    apply: (files: PersonalAttachment[]) => void,
-  ) => {
-    let next = current;
-    let tooMany = false;
-    for (const file of incoming) {
-      if (next.length >= PERSONAL_ATTACHMENT_MAX_COUNT) {
-        tooMany = true;
-        break;
-      }
-      if (file.size <= 0) {
-        toast.error(t('personal.files.empty'));
-        continue;
-      }
-      if (isFileNameTooLong(file.name)) {
-        toast.error(t('personal.files.nameTooLong'));
-        continue;
-      }
-      const evaluation = tryStartUpload(file, uploadKindOf(file));
-      if (!evaluation.ok) {
-        if (evaluation.reason === 'size') {
-          toast.error(getFileTooLargeLimitMessage());
-        }
-        continue;
-      }
-      try {
-        next = [...next, await attachmentFromFile(file, createPersonalId())];
-      } catch {
-        toast.error(t('personal.files.readError'));
-      }
-    }
-    if (tooMany) {
-      toast.error(t('personal.files.tooMany', { max: PERSONAL_ATTACHMENT_MAX_COUNT }));
-    }
-    if (next !== current) {
-      apply(next);
-    }
   };
 
   const setAnswerKind = (kind: PersonalAnswerKind) => {
@@ -200,6 +164,9 @@ const PersonalTaskEditor = ({ source }: { source: PersonalTask | null }) => {
     setSubmitted(true);
     if (!isDraftValid(draft) || saving) {
       setMode('edit');
+      if (!hasStatementContent(draft)) {
+        setSections((current) => ({ ...current, statement: true }));
+      }
       window.requestAnimationFrame(() => {
         if (getTitleError(draft.title)) {
           titleRef.current?.focus();
@@ -216,64 +183,28 @@ const PersonalTaskEditor = ({ source }: { source: PersonalTask | null }) => {
     if (saved) {
       allowLeaveRef.current = true;
       dirtyRef.current = false;
+      clearEditorDraft(source?.id);
       goBack();
     }
   };
 
+  const clearEditor = () => {
+    setDraft(createEmptyDraft());
+    setEditorRevision((current) => current + 1);
+    setSubmitted(false);
+    setMode('edit');
+    setSections({
+      statement: true,
+      answer: false,
+      solution: false,
+      hints: false,
+    });
+  };
+
   return (
     <div className="bg-background-page relative flex h-full min-h-0 flex-col">
-      <div
-        className={cn(
-          'bg-background-page z-20 flex h-16 min-h-16 w-full items-center gap-3 px-4 sm:px-5',
-          scrolled && 'shadow-[0px_8px_16px_-12px_rgba(16,16,16,0.28)]',
-        )}
-      >
-        <Button
-          variant="none"
-          type="button"
-          onClick={goBack}
-          className="size-10 shrink-0 p-2"
-          aria-label={t('personal.form.back')}
-        >
-          <ArrowLeft size="s" className="fill-icon-primary size-6" />
-        </Button>
-        <h1 className="text-text-primary min-w-0 truncate text-base font-semibold sm:shrink-0 sm:text-lg">
-          {source ? t('personal.form.editTitle') : t('personal.form.createTitle')}
-        </h1>
-        <SwitcherAnimate
-          tabs={[
-            { id: 'edit', label: t('personal.form.modeEdit') },
-            { id: 'preview', label: t('personal.form.modePreview') },
-          ]}
-          activeTab={mode}
-          onChange={switchMode}
-          className={cn(pageSwitcherTrackClass, 'w-auto shrink-0')}
-          tabClassName={cn(pageSwitcherTabClass, '!px-2 !text-sm sm:!px-3')}
-          indicatorClassName={pageSwitcherIndicatorClass}
-        />
-        <div className="min-w-0 flex-1" />
-        <Button
-          type="button"
-          variant="primary"
-          size="m"
-          className={cn(modalConfirmButtonClass, 'shrink-0')}
-          onClick={() => void save()}
-          disabled={saving}
-        >
-          {saving
-            ? t('personal.form.saving')
-            : source
-              ? t('personal.form.saveAction')
-              : t('personal.form.createAction')}
-        </Button>
-      </div>
-
-      <div
-        ref={scrollRef}
-        className="min-h-0 flex-1 overflow-auto px-5 pt-6 pb-16"
-        onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
-      >
-        <div className="mx-auto flex w-full max-w-[800px] flex-col gap-10">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto pb-40 sm:pb-28">
+        <div className="flex w-full flex-col">
           {mode === 'preview' ? (
             <PersonalTaskPreview
               task={{
@@ -284,10 +215,12 @@ const PersonalTaskEditor = ({ source }: { source: PersonalTask | null }) => {
               showTitle
               showTags={false}
               showCheck={false}
+              layout="editor"
             />
           ) : (
             <form
-              className="flex flex-col gap-8"
+              key={editorRevision}
+              className="flex flex-col gap-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 void save();
@@ -298,198 +231,229 @@ const PersonalTaskEditor = ({ source }: { source: PersonalTask | null }) => {
                 }
               }}
             >
-              <div className="flex flex-col gap-2">
-                <label className="sr-only" htmlFor={titleId}>
-                  {t('personal.form.title')}
-                </label>
-                <textarea
-                  id={titleId}
-                  ref={titleRef}
-                  autoFocus
-                  rows={1}
-                  maxLength={PERSONAL_TASK_TITLE_MAX}
-                  value={draft.title}
-                  placeholder={t('personal.form.titlePlaceholder')}
-                  className="text-text-primary placeholder:text-text-disabled w-full resize-none overflow-hidden bg-transparent text-[32px] leading-tight font-semibold outline-none"
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, title: event.target.value }))
-                  }
-                />
-                {titleError ? (
-                  <p className="text-text-danger text-xs leading-4">
-                    {titleError === 'empty'
-                      ? t('personal.form.titleRequired')
-                      : t('personal.form.titleTooLong', { max: PERSONAL_TASK_TITLE_MAX })}
-                  </p>
-                ) : null}
-              </div>
+              <PersonalTaskTitle
+                title={draft.title}
+                icon={draft.icon}
+                cover={draft.cover}
+                titleId={titleId}
+                titleRef={titleRef}
+                titleError={
+                  titleError === 'empty'
+                    ? t('personal.form.titleRequired')
+                    : titleError === 'tooLong'
+                      ? t('personal.form.titleTooLong', { max: PERSONAL_TASK_TITLE_MAX })
+                      : null
+                }
+                onTitleChange={(title) => setDraft((current) => ({ ...current, title }))}
+                onIconChange={(icon) => setDraft((current) => ({ ...current, icon }))}
+                onCoverChange={(cover) => setDraft((current) => ({ ...current, cover }))}
+              />
 
-              <div ref={statementRef} className="flex flex-col gap-3">
-                <p className="text-text-primary text-lg font-medium">
-                  {t('personal.form.description')}
-                </p>
-                <div className={cn(statementError && 'rounded-xl')}>
-                  <PersonalRichEditor
-                    initialValue={draft.statement}
-                    placeholder={t('personal.form.statementPlaceholder')}
-                    onChange={(statement) => setDraft((current) => ({ ...current, statement }))}
-                    onAttachFiles={(files) =>
-                      void addFiles(draft.statementFiles, files, (statementFiles) =>
-                        setDraft((current) => ({ ...current, statementFiles })),
-                      )
+              <div className="mx-auto flex w-full max-w-[800px] flex-col gap-4 px-4 sm:px-5">
+                <div ref={statementRef} className="flex flex-col gap-2">
+                  <TaskAccordion
+                    keepMounted
+                    hoverable
+                    iconSize="lg"
+                    title={t('personal.form.description')}
+                    icon={Task}
+                    open={sections.statement}
+                    onToggle={() =>
+                      setSections((current) => ({ ...current, statement: !current.statement }))
                     }
-                  />
-                </div>
-                <PersonalAttachments
-                  compact
-                  files={draft.statementFiles}
-                  onAdd={(files) =>
-                    void addFiles(draft.statementFiles, files, (statementFiles) =>
-                      setDraft((current) => ({ ...current, statementFiles })),
-                    )
-                  }
-                  onDropFiles={(files) =>
-                    void addFiles(draft.statementFiles, files, (statementFiles) =>
-                      setDraft((current) => ({ ...current, statementFiles })),
-                    )
-                  }
-                  onRemove={(id) =>
-                    setDraft((current) => ({
-                      ...current,
-                      statementFiles: current.statementFiles.filter((file) => file.id !== id),
-                    }))
-                  }
-                />
-                {statementError ? (
-                  <p className="text-text-danger text-xs leading-4">
-                    {t('personal.form.statementRequired')}
-                  </p>
-                ) : null}
-              </div>
-
-              <TaskAccordion
-                variant="plain"
-                showIcon={false}
-                keepMounted
-                title={t('task.answer')}
-                icon={Check}
-                open={sections.answer}
-                onToggle={() => setSections((current) => ({ ...current, answer: !current.answer }))}
-                trailing={
-                  <Select
-                    value={draft.answerKind}
-                    onValueChange={(value) => {
-                      if (isAnswerKind(value)) {
-                        setAnswerKind(value);
-                      }
-                    }}
+                    className={statementError ? 'border-border-error' : undefined}
                   >
-                    <SelectTrigger
-                      className="h-9 w-auto min-w-40 border-0 bg-transparent px-2 shadow-none"
-                      aria-label={t('personal.form.answerKind')}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {PERSONAL_ANSWER_KINDS.map((kind) => (
-                          <SelectItem key={kind} value={kind}>
-                            {t(`personal.answerKind.${kind}`)}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                }
-              >
-                <div className="flex flex-col gap-3">
-                  {draft.answerKind === 'text' ? (
-                    <Input
-                      variant="m"
-                      value={draft.shortAnswer}
-                      placeholder={t('personal.form.shortAnswerPlaceholder')}
-                      onChange={(event) =>
-                        setDraft((current) => ({ ...current, shortAnswer: event.target.value }))
-                      }
-                    />
-                  ) : null}
-                  {isChoiceAnswer(draft.answerKind) ? (
-                    <ChoiceEditor
-                      multiple={draft.answerKind === 'multi_choice'}
-                      choices={draft.choices}
-                      onChange={(choices) => setDraft((current) => ({ ...current, choices }))}
-                    />
-                  ) : null}
-                  {draft.answerKind !== 'text' && !isChoiceAnswer(draft.answerKind) ? (
-                    <PersonalRichEditor
-                      initialValue={draft.answer}
-                      placeholder={t('personal.form.answerPlaceholder')}
-                      onChange={(answer) => setDraft((current) => ({ ...current, answer }))}
-                      onAttachFiles={(files) =>
-                        void addFiles(draft.answerFiles, files, (answerFiles) =>
-                          setDraft((current) => ({ ...current, answerFiles })),
-                        )
-                      }
-                    />
-                  ) : null}
-                  <PersonalAttachments
-                    compact
-                    files={draft.answerFiles}
-                    onAdd={(files) =>
-                      void addFiles(draft.answerFiles, files, (answerFiles) =>
-                        setDraft((current) => ({ ...current, answerFiles })),
-                      )
-                    }
-                    onDropFiles={(files) =>
-                      void addFiles(draft.answerFiles, files, (answerFiles) =>
-                        setDraft((current) => ({ ...current, answerFiles })),
-                      )
-                    }
-                    onRemove={(id) =>
-                      setDraft((current) => ({
-                        ...current,
-                        answerFiles: current.answerFiles.filter((file) => file.id !== id),
-                      }))
-                    }
-                  />
+                    <div className="flex flex-col gap-2">
+                      <PersonalDocumentEditor
+                        initialValue={draft.statement}
+                        placeholder={t('personal.form.statementPlaceholder')}
+                        onChange={(statement) => setDraft((current) => ({ ...current, statement }))}
+                      />
+                      {draft.statementFiles.length > 0 ? (
+                        <PersonalAttachments
+                          compact
+                          files={draft.statementFiles}
+                          onRemove={(id) =>
+                            setDraft((current) => ({
+                              ...current,
+                              statementFiles: current.statementFiles.filter(
+                                (file) => file.id !== id,
+                              ),
+                            }))
+                          }
+                        />
+                      ) : null}
+                      {statementError ? (
+                        <p className="text-text-danger text-xs leading-4">
+                          {t('personal.form.statementRequired')}
+                        </p>
+                      ) : null}
+                    </div>
+                  </TaskAccordion>
                 </div>
-              </TaskAccordion>
 
-              <TaskAccordion
-                variant="plain"
-                showIcon={false}
-                keepMounted
-                title={t('task.solution')}
-                icon={BookOpened}
-                open={sections.solution}
-                onToggle={() =>
-                  setSections((current) => ({ ...current, solution: !current.solution }))
-                }
-              >
-                <PersonalRichEditor
-                  initialValue={draft.solution}
-                  placeholder={t('personal.form.solutionPlaceholder')}
-                  onChange={(solution) => setDraft((current) => ({ ...current, solution }))}
-                />
-              </TaskAccordion>
+                <TaskAccordion
+                  keepMounted
+                  hoverable
+                  iconSize="lg"
+                  title={t('task.answer')}
+                  icon={Check}
+                  open={sections.answer}
+                  onToggle={() =>
+                    setSections((current) => ({ ...current, answer: !current.answer }))
+                  }
+                  trailing={
+                    <Select
+                      value={draft.answerKind}
+                      onValueChange={(value) => {
+                        if (isAnswerKind(value)) {
+                          setAnswerKind(value);
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        className="h-8 w-auto max-w-[min(100%,14rem)] min-w-0 border-0 bg-transparent px-2 shadow-none"
+                        aria-label={t('personal.form.answerKind')}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {PERSONAL_ANSWER_KINDS.map((kind) => (
+                            <SelectItem key={kind} value={kind}>
+                              {t(`personal.answerKind.${kind}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  }
+                >
+                  <div className="flex flex-col gap-2">
+                    {draft.answerKind === 'text' ? (
+                      <Input
+                        variant="m"
+                        value={draft.shortAnswer}
+                        placeholder={t('personal.form.shortAnswerPlaceholder')}
+                        onChange={(event) =>
+                          setDraft((current) => ({ ...current, shortAnswer: event.target.value }))
+                        }
+                      />
+                    ) : null}
+                    {isChoiceAnswer(draft.answerKind) ? (
+                      <ChoiceEditor
+                        multiple={draft.answerKind === 'multi_choice'}
+                        choices={draft.choices}
+                        onChange={(choices) => setDraft((current) => ({ ...current, choices }))}
+                      />
+                    ) : null}
+                    {draft.answerKind !== 'text' && !isChoiceAnswer(draft.answerKind) ? (
+                      <PersonalDocumentEditor
+                        initialValue={draft.answer}
+                        placeholder={t('personal.form.answerPlaceholder')}
+                        onChange={(answer) => setDraft((current) => ({ ...current, answer }))}
+                      />
+                    ) : null}
+                    {draft.answerFiles.length > 0 ? (
+                      <PersonalAttachments
+                        compact
+                        files={draft.answerFiles}
+                        onRemove={(id) =>
+                          setDraft((current) => ({
+                            ...current,
+                            answerFiles: current.answerFiles.filter((file) => file.id !== id),
+                          }))
+                        }
+                      />
+                    ) : null}
+                  </div>
+                </TaskAccordion>
 
-              <TaskAccordion
-                variant="plain"
-                showIcon={false}
-                keepMounted
-                title={t('task.hints')}
-                icon={Hint}
-                open={sections.hints}
-                onToggle={() => setSections((current) => ({ ...current, hints: !current.hints }))}
-              >
-                <PersonalRichEditor
-                  initialValue={draft.hints}
-                  placeholder={t('personal.form.hintsPlaceholder')}
-                  onChange={(hints) => setDraft((current) => ({ ...current, hints }))}
-                />
-              </TaskAccordion>
+                <TaskAccordion
+                  keepMounted
+                  hoverable
+                  iconSize="lg"
+                  title={t('task.solution')}
+                  icon={BookOpened}
+                  open={sections.solution}
+                  onToggle={() =>
+                    setSections((current) => ({ ...current, solution: !current.solution }))
+                  }
+                >
+                  <PersonalDocumentEditor
+                    initialValue={draft.solution}
+                    placeholder={t('personal.form.solutionPlaceholder')}
+                    onChange={(solution) => setDraft((current) => ({ ...current, solution }))}
+                  />
+                </TaskAccordion>
+
+                <TaskAccordion
+                  keepMounted
+                  hoverable
+                  iconSize="lg"
+                  title={t('task.hints')}
+                  icon={Hint}
+                  open={sections.hints}
+                  onToggle={() => setSections((current) => ({ ...current, hints: !current.hints }))}
+                >
+                  <PersonalDocumentEditor
+                    initialValue={draft.hints}
+                    placeholder={t('personal.form.hintsPlaceholder')}
+                    onChange={(hints) => setDraft((current) => ({ ...current, hints }))}
+                  />
+                </TaskAccordion>
+              </div>
             </form>
           )}
+        </div>
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-4 sm:bottom-4 sm:px-5">
+        <div className="border-border-default bg-background-surface pointer-events-auto flex w-full max-w-[800px] flex-wrap items-center gap-2 rounded-2xl border px-2 py-2 shadow-[0px_8px_24px_rgba(16,16,16,0.08)] sm:flex-nowrap sm:gap-3">
+          <Button
+            variant="none"
+            type="button"
+            onClick={goBack}
+            className="order-1 size-10 shrink-0 p-2"
+            aria-label={t('personal.form.back')}
+          >
+            <ArrowLeft size="s" className="fill-icon-primary size-6" />
+          </Button>
+          <h1 className="text-text-primary order-2 min-w-0 flex-1 truncate text-sm font-semibold sm:order-2 sm:flex-none sm:text-base">
+            {source ? t('personal.form.editTitle') : t('personal.form.createTitle')}
+          </h1>
+          <Button
+            type="button"
+            variant="primary"
+            size="m"
+            className={cn(modalConfirmButtonClass, 'order-3 h-10 shrink-0 sm:order-6')}
+            onClick={() => void save()}
+            disabled={saving}
+          >
+            {saving
+              ? t('personal.form.saving')
+              : source
+                ? t('personal.form.saveAction')
+                : t('personal.form.createAction')}
+          </Button>
+          <div className="order-4 sm:order-3">
+            <PersonalEditorModeSwitch
+              mode={mode}
+              editLabel={t('personal.form.modeEdit')}
+              previewLabel={t('personal.form.modePreview')}
+              onChange={switchMode}
+            />
+          </div>
+          <div className="order-5 hidden min-w-0 flex-1 sm:order-4 sm:block" />
+          <Button
+            type="button"
+            variant="none"
+            size="m"
+            className="text-text-secondary hover:bg-background-subtle order-6 ml-auto h-10 shrink-0 sm:order-5 sm:ml-0"
+            onClick={() => setClearOpen(true)}
+          >
+            {t('personal.form.clearAction')}
+          </Button>
         </div>
       </div>
 
@@ -507,8 +471,20 @@ const PersonalTaskEditor = ({ source }: { source: PersonalTask | null }) => {
         confirmVariant="primary"
         onConfirm={() => {
           confirmingLeaveRef.current = true;
+          clearEditorDraft(source?.id);
           blocker.proceed?.();
         }}
+      />
+
+      <ConfirmDialog
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        title={t('personal.form.clearTitle')}
+        description={t('personal.form.clearDescription')}
+        confirmLabel={t('personal.form.clearConfirm')}
+        cancelLabel={t('personal.form.clearCancel')}
+        confirmVariant="error"
+        onConfirm={clearEditor}
       />
     </div>
   );

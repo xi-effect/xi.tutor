@@ -13,6 +13,7 @@ import { setDragHandleLocked } from '../../utils/setDragHandleLocked';
 import {
   getDragHandleElement,
   getFirstBlockAnchor,
+  getFirstLineHeight,
   positionDragHandle,
 } from '../../utils/positionDragHandle';
 
@@ -161,7 +162,7 @@ export const DragHandleWrapper = ({
 
   const computePositionConfig = useMemo(
     () => ({
-      placement: 'left-start' as const,
+      placement: 'left' as const,
       strategy: 'absolute' as const,
       middleware: [snapToEditorGutter(editor)],
     }),
@@ -176,6 +177,7 @@ export const DragHandleWrapper = ({
     if (!blockDom) return null;
 
     const nodeRect = blockDom.getBoundingClientRect();
+    const firstLineHeight = getFirstLineHeight(blockDom);
     const { left, right } = getEditorContentBox(editor.view.dom);
 
     return {
@@ -185,7 +187,7 @@ export const DragHandleWrapper = ({
           x: left,
           y: nodeRect.top,
           width: Math.max(0, right - left),
-          height: nodeRect.height,
+          height: firstLineHeight,
         }),
     };
   }, [editor]);

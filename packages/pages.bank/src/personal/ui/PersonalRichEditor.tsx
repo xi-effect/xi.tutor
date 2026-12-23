@@ -35,7 +35,7 @@ import {
 } from '@xipkg/icons';
 import { cn, useMediaQuery } from '@xipkg/utils';
 import { collectDroppedFiles } from 'common.services';
-import { useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PersonalDocument } from '../model/types';
 import './personalEditor.css';
@@ -132,7 +132,7 @@ export const PersonalRichEditor = ({
       immediatelyRender: true,
       editorProps: {
         attributes: {
-          class: cn(editable ? 'min-h-24 py-1' : 'min-h-0 px-0 py-0'),
+          class: cn(editable ? 'min-h-6 py-0.5' : 'min-h-0 px-0 py-0'),
         },
         handlePaste: (_view: unknown, event: ClipboardEvent) => {
           const files = filesFromClipboard(event.clipboardData);
@@ -161,12 +161,44 @@ export const PersonalRichEditor = ({
   );
 
   const editor = useEditor(options);
+  const hoveredRef = useRef(false);
+  const focusedRef = useRef(false);
+  const [menuTick, setMenuTick] = useState(0);
+  const refreshMenus = () => setMenuTick((tick) => tick + 1);
 
   return (
-    <div ref={rootRef} className={cn('personal-task-editor relative min-w-0', className)}>
+    <div
+      ref={rootRef}
+      className={cn('personal-task-editor relative min-w-0', editable && 'is-editable', className)}
+      onMouseEnter={() => {
+        hoveredRef.current = true;
+        refreshMenus();
+      }}
+      onMouseLeave={() => {
+        hoveredRef.current = false;
+        refreshMenus();
+      }}
+      onFocusCapture={() => {
+        focusedRef.current = true;
+        refreshMenus();
+      }}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          focusedRef.current = false;
+          refreshMenus();
+        }
+      }}
+    >
       <EditorContent editor={editor} />
       {editable && editor ? (
-        <PersonalEditorMenus editor={editor} menuId={menuId} rootRef={rootRef} />
+        <PersonalEditorMenus
+          editor={editor}
+          menuId={menuId}
+          rootRef={rootRef}
+          hoveredRef={hoveredRef}
+          focusedRef={focusedRef}
+          menuTick={menuTick}
+        />
       ) : null}
     </div>
   );
@@ -203,19 +235,32 @@ const PersonalEditorMenus = ({
   editor,
   menuId,
   rootRef,
+  hoveredRef,
+  focusedRef,
+  menuTick,
 }: {
   editor: Editor;
   menuId: string;
   rootRef: RefObject<HTMLDivElement | null>;
+  hoveredRef: RefObject<boolean>;
+  focusedRef: RefObject<boolean>;
+  menuTick: number;
 }) => {
   const { t } = useTranslation('mathBank');
   const isMobile = useMediaQuery('(max-width: 960px)');
   const [formulaOpen, setFormulaOpen] = useState(false);
   const [latex, setLatex] = useState('');
+
+  useEffect(() => {
+    if (editor.isDestroyed || !editor.view) {
+      return;
+    }
+    editor.view.dispatch(editor.state.tr);
+  }, [editor, menuTick]);
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
-      focused: current.view.hasFocus(),
+      focused: current.isFocused,
       bold: current.isActive('bold'),
       italic: current.isActive('italic'),
       underline: current.isActive('underline'),
@@ -364,7 +409,7 @@ const PersonalEditorMenus = ({
         appendTo={() => document.body}
         className={cn(menuSurface, 'flex-col items-stretch')}
         shouldShow={({ editor: current, state }) =>
-          current.view.hasFocus() && (formulaOpen || isValidTextSelection(state))
+          current.isFocused && (formulaOpen || isValidTextSelection(state))
         }
         options={{
           placement: 'top',
@@ -382,7 +427,12 @@ const PersonalEditorMenus = ({
         appendTo={() => document.body}
         className={menuSurface}
         shouldShow={({ editor: current, state }) => {
-          if (!current.view.hasFocus() || !state.selection.empty) {
+          const rootActive = Boolean(rootRef.current?.contains(document.activeElement));
+          if (
+            !current.isEditable ||
+            (!hoveredRef.current && !focusedRef.current && !rootActive && !current.isFocused) ||
+            !state.selection.empty
+          ) {
             return false;
           }
           const { $from } = state.selection;

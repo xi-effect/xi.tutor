@@ -47,7 +47,7 @@ export const PersonalAttachments = ({
 
   return (
     <div
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-2"
       onDragEnter={(event) => {
         if (readOnly || !onDropFiles) {
           return;

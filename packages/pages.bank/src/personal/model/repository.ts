@@ -98,6 +98,8 @@ export class PersonalBankRepository {
     const nextTask: PersonalTask = {
       ...structuredClone(task),
       title: task.title.trim(),
+      icon: task.icon?.trim() ? task.icon : null,
+      cover: task.cover ?? null,
       tagIds: uniqueTagIds(task.tagIds).filter((id) => this.data.tags.some((tag) => tag.id === id)),
       statement: task.statement ?? createEmptyDocument(),
       answer: task.answer ?? createEmptyDocument(),
@@ -214,7 +216,14 @@ export class PersonalBankRepository {
       if (!stored) {
         await this.storage.write(structuredClone(data));
       }
-      this.data = data;
+      this.data = {
+        ...data,
+        tasks: data.tasks.map((task) => ({
+          ...task,
+          icon: task.icon ?? null,
+          cover: task.cover ?? null,
+        })),
+      };
       this.status = 'ready';
     } catch {
       this.status = 'error';

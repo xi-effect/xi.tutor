@@ -6,7 +6,7 @@ import { filterGenericTags } from 'common.services';
 import { TagDot } from 'common.ui';
 import { cn } from '@xipkg/utils';
 import { useTranslation } from 'react-i18next';
-import { FilterChip } from '../../ui/FilterChip';
+import { FilterChip } from 'modules.bank';
 
 type PersonalTagsFilterProps = {
   tags: TagSchema[];

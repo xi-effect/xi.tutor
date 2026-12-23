@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { renderLatexHtml } from '../../utils/renderLatex';
+import { renderLatexHtml } from 'modules.bank';
 import { isDocumentEmpty } from '../model/document';
 import type { PersonalDocument } from '../model/types';
 
