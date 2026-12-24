@@ -93,6 +93,19 @@ describe('аудио на доске', () => {
     expect(shouldReportAudioError(error)).toBe(false);
   });
 
+  it('после отмены восстанавливает доступ по кэшированному 403 без повтора старого токена', async () => {
+    mocks.get.mockRejectedValueOnce(failure(403)).mockResolvedValueOnce(success);
+    mocks.refresh.mockResolvedValue('fresh');
+    const loader = createAudioLoader('file-remount', 'doc');
+    await expect(loader.load('old', () => true)).resolves.toBeNull();
+    await expect(loader.load('old', active)).resolves.toMatch(/^blob:/);
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+    expect(mocks.get.mock.calls.map(([, config]) => config.headers['x-content-token'])).toEqual([
+      'old',
+      'fresh',
+    ]);
+  });
+
   it('не отправляет старый токен повторно при отсутствии замены', async () => {
     mocks.get.mockRejectedValue(failure(403));
     mocks.refresh.mockResolvedValue('old');

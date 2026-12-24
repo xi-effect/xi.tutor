@@ -2,7 +2,7 @@ import { useEditor, type DrRichText } from '@ibodr/draw';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Editor } from '@tiptap/core';
-import { useEditorState } from '@tiptap/react';
+import { useBoardToolbarState } from '../../../hooks/useBoardToolbarState';
 import { Bold, Italic, Stroke, Ul, Underline } from '@xipkg/icons';
 import { cn } from '@xipkg/utils';
 import { useTranslation } from 'react-i18next';
@@ -204,10 +204,7 @@ function TimecodeRichTextEditor({
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const [empty, setEmpty] = useState(() => isEmptyTimecodeLabel(label));
 
-  const marks = useEditorState({
-    editor: textEditor,
-    selector: ({ editor }) => (editor ? readTimecodeMarks(editor) : null),
-  });
+  const marks = useBoardToolbarState(textEditor, readTimecodeMarks);
 
   // Экземпляр создаётся внутри эффекта: StrictMode делает mount → cleanup → mount,
   // и повторно монтировать уже destroy()-нутый редактор нельзя.

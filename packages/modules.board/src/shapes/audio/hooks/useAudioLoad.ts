@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import i18n from 'i18next';
 import { useYjsContext } from '../../../providers/YjsContext';
 import { reportBoardProblem } from '../../../utils/boardProblem';
-import { createAudioLoader, shouldReportAudioError } from './audioLoader';
+import { audioErrorStatus, createAudioLoader, shouldReportAudioError } from './audioLoader';
 import { useRetainedBlobUrl } from '../../../utils/useRetainedBlobUrl';
 import {
   audioWaveformCache,
@@ -85,10 +85,16 @@ export function useAudioLoad(shape: AudioShape, shouldLoad: boolean) {
         if (!cancelled) setWaveform(waveformData);
       } catch (err) {
         if (cancelled) return;
+        const httpStatus = audioErrorStatus(err);
         if (shouldReportAudioError(err))
-          reportBoardProblem('audio-load', err, { shapeId: shape.id });
+          reportBoardProblem('audio-load', err, {
+            shapeId: shape.id,
+            httpStatus: httpStatus ?? null,
+          });
         loadedKeyRef.current = null;
-        setError(i18n.t('audio.loadError', { ns: 'board' }));
+        setError(
+          i18n.t(httpStatus === 403 ? 'audio.accessDenied' : 'audio.loadError', { ns: 'board' }),
+        );
         setStatus('error');
       }
     })();

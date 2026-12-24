@@ -15,7 +15,9 @@ import { initBugsink } from './bugsink';
 import { reportCallProblem } from '../../../../packages/common.utils/src/callProblem';
 
 it('передаёт release, исходное исключение и контекст звонка без потери сетевых ошибок', () => {
-  vi.stubGlobal('window', { location: { hostname: 'app.test' } });
+  vi.stubGlobal('window', {
+    location: { hostname: 'app.test', pathname: '/classrooms/123/boards/456' },
+  });
   vi.stubEnv('VITE_APP_RELEASE', 'sovlium-web@test');
   try {
     initBugsink();
@@ -34,6 +36,26 @@ it('передаёт release, исходное исключение и конт�
       const event = { tags };
       expect(config.beforeSend(event, { originalException: error })).toBe(event);
     }
+    const rejection = {
+      exception: {
+        values: [
+          {
+            type: 'UnhandledRejection',
+            value: 'Non-Error promise rejection captured with value: undefined',
+          },
+        ],
+      },
+      breadcrumbs: [
+        { category: 'xhr', data: { status_code: 403, url: '/private' } },
+        { category: 'ui.input', message: 'private' },
+        { category: 'fetch', data: { status_code: 200 } },
+      ],
+    };
+    expect(config.beforeSend(rejection, {}).tags).toEqual({
+      rejection_surface: 'board',
+      last_ui_action: 'ui.input',
+      last_http_failure: '403',
+    });
     expect(config.beforeSend({}, { originalException: error })).toBeNull();
   } finally {
     vi.unstubAllEnvs();

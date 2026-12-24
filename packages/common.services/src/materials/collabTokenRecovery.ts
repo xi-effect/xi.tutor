@@ -17,10 +17,14 @@ export type CollabRecoveryOutcome = 'refreshed' | 'denied' | 'cancelled';
  * `permission-denied` — причина по умолчанию в Hocuspocus.
  * `Invalid content token` — причина нашего сервера для протухшего content_token.
  */
-const RECOVERABLE_COLLAB_AUTH_REASONS = new Set(['permission-denied', 'Invalid content token']);
+const RECOVERABLE_COLLAB_AUTH_REASONS = new Set([
+  'permission-denied',
+  'Invalid content token',
+  'Invalid storage token',
+]);
 
 export function isRecoverableCollabAuthReason(reason: string): boolean {
-  return RECOVERABLE_COLLAB_AUTH_REASONS.has(reason);
+  return RECOVERABLE_COLLAB_AUTH_REASONS.has(reason.trim());
 }
 
 export type CollabRecovery = {

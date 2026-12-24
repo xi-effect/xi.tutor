@@ -15,7 +15,8 @@ async function fulfillJson(route: Route, status: number, body: unknown) {
     status,
     contentType: 'application/json',
     headers: {
-      'Access-Control-Allow-Origin': 'http://localhost:5173',
+      'Access-Control-Allow-Origin': new URL(process.env.E2E_BASE_URL ?? 'http://localhost:5173')
+        .origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers': 'content-type,x-content-token',
       'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
@@ -28,7 +29,8 @@ async function fulfillCorsPreflight(route: Route) {
   await route.fulfill({
     status: 204,
     headers: {
-      'Access-Control-Allow-Origin': 'http://localhost:5173',
+      'Access-Control-Allow-Origin': new URL(process.env.E2E_BASE_URL ?? 'http://localhost:5173')
+        .origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers': 'content-type,x-content-token',
       'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
@@ -51,13 +53,7 @@ export async function mockBoardSession(page: Page) {
     mockUser({ onboarding_stage: 'completed', default_layout: 'tutor' }),
   );
 
-  await page.route(/wss?:\/\/hocus\./, (route) => route.abort());
-  await page.route('**/*hocus*', (route) => {
-    if (route.request().resourceType() === 'websocket') {
-      return route.abort();
-    }
-    return route.fallback();
-  });
+  await page.routeWebSocket(/^wss?:\/\/(?:hocus|api)\.sovlium\.ru\//, (socket) => socket.close());
 
   await page.route(`${BACKEND}/api/protected/**`, async (route) => {
     if (route.request().method() === 'OPTIONS') {

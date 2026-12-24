@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import * as pdfjsLib from 'pdfjs-dist';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&url';
 
 type CacheEntry = {
   doc: PDFDocumentProxy;
@@ -11,7 +12,8 @@ type PendingLoad = {
   refs: number;
 };
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
+pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+export { pdfjsLib };
 let sharedWorker: InstanceType<typeof pdfjsLib.PDFWorker> | undefined;
 function worker() {
   return (sharedWorker ??= new pdfjsLib.PDFWorker());

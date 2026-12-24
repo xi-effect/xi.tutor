@@ -151,8 +151,20 @@ const inFlightCache = new Map<string, Promise<string>>();
  * с этим токеном в течение TTL. Но другой токен (например, `meta.sourceToken`
  * из буфера обмена) всё ещё может попробовать.
  */
-const negativeCache = new Map<string, number>();
-export class CachedAssetError extends Error {}
+const negativeCache = new Map<string, { expires: number; status?: number }>();
+export class CachedAssetError extends Error {
+  readonly status?: number;
+  constructor(message: string, status?: number) {
+    super(message);
+    this.status = status;
+  }
+}
+function rememberFailure(key: string, error: unknown) {
+  negativeCache.set(key, {
+    expires: Date.now() + NEGATIVE_CACHE_TTL_MS,
+    status: getAxiosStatus(error),
+  });
+}
 const NEGATIVE_CACHE_TTL_MS = 30_000;
 
 function makeCacheKey(src: string, token: string): string {
@@ -234,8 +246,8 @@ export async function resolveAssetUrl(
 
   if (!options?.ignoreNegativeCache) {
     const negExpiry = negativeCache.get(primaryKey);
-    if (negExpiry !== undefined && Date.now() < negExpiry) {
-      throw new CachedAssetError('[resolveAssetUrl] asset in negative cache');
+    if (negExpiry !== undefined && Date.now() < negExpiry.expires) {
+      throw new CachedAssetError('[resolveAssetUrl] asset in negative cache', negExpiry.status);
     }
   } else {
     negativeCache.delete(primaryKey);
@@ -249,7 +261,7 @@ export async function resolveAssetUrl(
       negativeCache.delete(primaryKey);
       return blobUrl;
     } catch (primaryError) {
-      negativeCache.set(primaryKey, Date.now() + NEGATIVE_CACHE_TTL_MS);
+      rememberFailure(primaryKey, primaryError);
 
       const fallbackTokens = getRegisteredTokens()
         .filter((t) => t !== token)
@@ -258,12 +270,12 @@ export async function resolveAssetUrl(
       for (const altToken of fallbackTokens) {
         const altKey = makeCacheKey(src, altToken);
         const altNegExpiry = negativeCache.get(altKey);
-        if (altNegExpiry !== undefined && Date.now() < altNegExpiry) continue;
+        if (altNegExpiry !== undefined && Date.now() < altNegExpiry.expires) continue;
 
         try {
           return await fetchAndCacheBlobUrl(url, src, altToken);
-        } catch {
-          negativeCache.set(altKey, Date.now() + NEGATIVE_CACHE_TTL_MS);
+        } catch (error) {
+          rememberFailure(altKey, error);
           continue;
         }
       }

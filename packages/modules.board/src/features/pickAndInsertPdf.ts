@@ -3,7 +3,7 @@ import { Editor, DrShapeId } from '@ibodr/draw';
 import { toast } from 'sonner';
 import { uploadFileIdRequest } from 'common.services';
 import { fileTypeFromBuffer } from 'file-type';
-import * as pdfjsLib from 'pdfjs-dist';
+import { pdfjsLib } from '../shapes/pdf/pdfDocCache';
 import { getFileExtension, isPdfMime } from '../constants/mimeTypes';
 import { PDF_MAX_SIZE, PDF_MIN_SIZE, type PdfShape } from '../shapes/pdf';
 import { resolveShapeCoordinates } from '../utils';

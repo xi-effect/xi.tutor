@@ -53,7 +53,7 @@ export async function insertImage(
   const attempt = beginFileUploadAttempt('board', file);
 
   if (!assertBoardUploadAllowed(file, 'image', attempt)) {
-    throw new Error(i18n.t('toast.fileTooLarge', { ns: 'board' }));
+    return;
   }
 
   // До декодирования: файл с сотнями мегапикселей не должен дойти до createImageBitmap.
@@ -64,7 +64,7 @@ export async function insertImage(
       description: oversizedMessage,
       duration: 5000,
     });
-    throw new Error(oversizedMessage);
+    return;
   }
 
   let bitmap: ImageBitmap;

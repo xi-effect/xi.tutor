@@ -233,6 +233,8 @@ describe('fetchFreshContentToken', () => {
 describe('isRecoverableCollabAuthReason', () => {
   it('считает протухший content token поводом перезапросить токен', () => {
     expect(isRecoverableCollabAuthReason('Invalid content token')).toBe(true);
+    expect(isRecoverableCollabAuthReason('Invalid storage token')).toBe(true);
+    expect(isRecoverableCollabAuthReason('Invalid content')).toBe(false);
     expect(isRecoverableCollabAuthReason('permission-denied')).toBe(true);
     expect(isRecoverableCollabAuthReason('document-not-found')).toBe(false);
   });

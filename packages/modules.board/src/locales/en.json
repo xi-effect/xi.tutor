@@ -543,6 +543,7 @@
     "hideFromStudents": "Hide from students",
     "showToStudents": "Show to students",
     "delete": "Delete",
+    "accessDenied": "You do not have access to this audio file",
     "loadError": "Failed to load audio",
     "enableSound": "Turn sound on",
     "enableSoundHint": "Phones and tablets play sound only after a tap"
@@ -863,6 +864,7 @@
     }
   },
   "problem": {
+    "missingDocument": "This board is missing or unavailable. Check the link and your access permissions.",
     "connection": "Could not connect to the board.",
     "retry": "Try again",
     "board": "The board failed to open. Refresh the page.",

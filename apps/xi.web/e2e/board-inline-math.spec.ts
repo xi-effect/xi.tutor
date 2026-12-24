@@ -60,3 +60,25 @@ test.describe('Доска — формула внутри текста', () => {
       .toContain('\\frac');
   });
 });
+
+test('ввод и изменение выделения в ProseMirror не зацикливают панель форматирования', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (/maximum update depth|error #185/i.test(message.text())) errors.push(message.text());
+  });
+  await openBoard(page);
+  await page.locator('[data-board-tool="text"]').first().click();
+  await page.locator('.dr-canvas').click({ position: { x: 420, y: 260 } });
+  const input = page.locator('.ProseMirror').last();
+  await expect(input).toBeVisible();
+  const line = 'Тест ввода 123 ';
+  await input.pressSequentially(line.repeat(6));
+  await input.press('Shift+ArrowLeft');
+  await input.press('ArrowRight');
+  await input.pressSequentially('конец');
+  await expect(input).toContainText(line.repeat(6) + 'конец');
+  expect(errors).toEqual([]);
+});

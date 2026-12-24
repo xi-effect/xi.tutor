@@ -164,6 +164,41 @@ const beforeSend = (event: ErrorEvent, hint: EventHint): ErrorEvent | null => {
     return null;
   }
 
+  // Если библиотека отклонила Promise без причины, у события нет стека.
+  // Не добавляем в теги адреса, текст ввода и идентификаторы пользователя.
+  if (
+    event.exception?.values?.some(
+      (item) => item.type === 'UnhandledRejection' && item.value?.endsWith('with value: undefined'),
+    )
+  ) {
+    const path = window.location.pathname;
+    const crumbs = event.breadcrumbs ?? [];
+    const action = [...crumbs]
+      .reverse()
+      .find(
+        ({ category }) =>
+          category === 'ui.click' || category === 'ui.input' || category === 'navigation',
+      );
+    const failed = [...crumbs]
+      .reverse()
+      .find(
+        ({ category, data }) =>
+          (category === 'xhr' || category === 'fetch') &&
+          typeof data?.status_code === 'number' &&
+          data.status_code >= 400,
+      );
+    event.tags = {
+      ...event.tags,
+      rejection_surface: /\/boards?(?:\/|$)/.test(path)
+        ? 'board'
+        : path.includes('/call/')
+          ? 'call'
+          : 'other',
+      last_ui_action: action?.category ?? 'unknown',
+      last_http_failure: failed ? String(failed.data?.status_code) : 'none',
+    };
+  }
+
   // Отказ операции во время урока важен и при сетевой ошибке или 4xx.
   if (
     event.tags?.call_operation ||

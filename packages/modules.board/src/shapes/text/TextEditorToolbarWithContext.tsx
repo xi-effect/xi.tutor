@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useEditorState } from '@tiptap/react';
+import { useBoardToolbarState } from '../../hooks/useBoardToolbarState';
 import { DefaultRichTextToolbar, useEditor, useValue, TiptapEditor } from '@ibodr/draw';
 import { Ul } from '@xipkg/icons';
 import { textFormatterElements } from './textFormatterElements';
@@ -14,6 +14,25 @@ import { hasFormat } from './utils/textEditorUtils';
 import { FontFamilyMenu } from './FontFamilyMenu';
 import { applyHighlightToSelection, readEditorHighlightStyle } from './highlightStyle';
 
+function readToolbar(editor: TiptapEditor) {
+  return {
+    // Mark types
+    bold: hasFormat(editor, 'bold'),
+    italic: hasFormat(editor, 'italic'),
+    strike: hasFormat(editor, 'strike'),
+    underline: hasFormat(editor, 'underline'),
+    highlight: hasFormat(editor, 'highlight'),
+    highlightStyle: readEditorHighlightStyle(editor),
+    selectionKey: `${editor.state.selection.from}:${editor.state.selection.to}`,
+    link: hasFormat(editor, 'link'),
+    superscript: hasFormat(editor, 'superscript'),
+    subscript: hasFormat(editor, 'subscript'),
+
+    // Node types
+    bulletList: hasFormat(editor, 'bulletList'),
+  };
+}
+
 export const TextEditorToolbarWithContext = () => {
   const [link, setLink] = useState('');
   const [open, setOpen] = useState(false);
@@ -23,29 +42,7 @@ export const TextEditorToolbarWithContext = () => {
   ]);
   const { toggleFormatHandler } = useToggleFormat(textEditor);
 
-  const editorState = useEditorState({
-    editor: textEditor,
-    selector: (ctx) => {
-      return {
-        // Mark types
-        bold: hasFormat(ctx.editor, 'bold'),
-        italic: hasFormat(ctx.editor, 'italic'),
-        strike: hasFormat(ctx.editor, 'strike'),
-        underline: hasFormat(ctx.editor, 'underline'),
-        highlight: hasFormat(ctx.editor, 'highlight'),
-        highlightStyle: readEditorHighlightStyle(ctx.editor),
-        selectionKey: ctx.editor
-          ? `${ctx.editor.state.selection.from}:${ctx.editor.state.selection.to}`
-          : 'none',
-        link: hasFormat(ctx.editor, 'link'),
-        superscript: hasFormat(ctx.editor, 'superscript'),
-        subscript: hasFormat(ctx.editor, 'subscript'),
-
-        // Node types
-        bulletList: hasFormat(ctx.editor, 'bulletList'),
-      };
-    },
-  });
+  const editorState = useBoardToolbarState(textEditor, readToolbar);
   const {
     open: highlightMenuOpen,
     toggle: toggleHighlightMenu,

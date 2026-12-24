@@ -3,6 +3,10 @@ import { fetchFreshContentToken, isPublicAssetSrc } from 'common.services';
 import { CachedAssetError, getAxiosStatus, resolveAssetUrl } from '../../../utils/resolveAssetUrl';
 import { normalizeStoredFileSrc } from '../../../utils/storedFileSrc';
 
+export function audioErrorStatus(error: unknown) {
+  return error instanceof CachedAssetError ? error.status : getAxiosStatus(error);
+}
+
 // Лимит относится к файлу, а не к токену. Обновление React Query может
 // перезапустить effect с новым токеном до окончания первой попытки.
 export function createAudioLoader(src: string, ydocId: string) {
@@ -24,7 +28,9 @@ export function createAudioLoader(src: string, ydocId: string) {
         return await resolveAssetUrl(file, token, { ignoreNegativeCache });
       } catch (error) {
         if (cancelled()) return null;
-        if (refreshed || !ydocId || getAxiosStatus(error) !== 403 || !/^[\w-]+$/.test(file)) {
+        // В том числе когда первый запрос получил 403 перед размонтированием плеера.
+        const status = audioErrorStatus(error);
+        if (refreshed || !ydocId || status !== 403 || !/^[\w-]+$/.test(file)) {
           throw error;
         }
         refreshed = true;

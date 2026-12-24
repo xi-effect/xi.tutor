@@ -8,7 +8,8 @@ async function fulfillJson(route: Route, status: number, body: unknown) {
     status,
     contentType: 'application/json',
     headers: {
-      'Access-Control-Allow-Origin': 'http://localhost:5173',
+      'Access-Control-Allow-Origin': new URL(process.env.E2E_BASE_URL ?? 'http://localhost:5173')
+        .origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers': 'content-type, x-testing',
       'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
@@ -21,7 +22,8 @@ async function fulfillCorsPreflight(route: Route) {
   await route.fulfill({
     status: 204,
     headers: {
-      'Access-Control-Allow-Origin': 'http://localhost:5173',
+      'Access-Control-Allow-Origin': new URL(process.env.E2E_BASE_URL ?? 'http://localhost:5173')
+        .origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers': 'content-type, x-testing',
       'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
