@@ -1,3 +1,4 @@
+import { getShortcutSettings } from 'modules.shortcuts';
 import type { DrawShortcutController } from './drawShortcutContract';
 
 /**
@@ -35,6 +36,11 @@ export const OWNED_DRAW_SHORTCUTS = new Set([
 export function createDrawShortcutController(instanceId: string): DrawShortcutController {
   return {
     instanceId,
-    owns: (id) => OWNED_DRAW_SHORTCUTS.has(id),
+    owns: (id) => {
+      // Выключенный реестр не выполняет команды. Delete при этом остаётся
+      // у редактора: иначе клавиша на Mac (Backspace) и Del перестают стирать фигуры.
+      if (id === 'delete' && !getShortcutSettings().enabled) return false;
+      return OWNED_DRAW_SHORTCUTS.has(id);
+    },
   };
 }

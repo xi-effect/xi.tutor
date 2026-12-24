@@ -102,7 +102,7 @@ export const DrawCanvas = ({
   const boardInstanceId = useId();
   const shortcutController = useMemo(
     () => createDrawShortcutController(boardInstanceId),
-    [boardInstanceId],
+    [boardInstanceId, shortcutRevision],
   );
   const boardUiOverrides = useMemo(() => {
     void shortcutRevision;

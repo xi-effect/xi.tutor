@@ -50,6 +50,8 @@ function applyHost<T extends Record<string, KbdItem>>(items: T, kind: 'tool' | '
     if (!host || host.kind !== kind || host.library !== 'board') continue;
     const current = next[host.id];
     if (!current) continue;
+    // Пока реестр выключен, Delete обрабатывает сам редактор — ярлык не стираем.
+    if (!settings.enabled && host.id === 'delete') continue;
     const kbd = settings.enabled ? formatKbd(resolved.bindings) : '';
     next = { ...next, [host.id]: { ...current, kbd } };
   }
