@@ -37,6 +37,8 @@ export class XiGeoTool extends StateNode {
       y: currentPagePoint.y,
     };
 
+    this.editor.markHistoryStoppingPoint(`creating_xi_geo:${this.currentShapeId}`);
+
     const geo = this.editor.getStyleForNextShape(GeoShapeGeoStyle);
     const color = this.editor.getStyleForNextShape(DefaultColorStyle);
     const borderColor = this.editor.getStyleForNextShape(BorderColorStyle);

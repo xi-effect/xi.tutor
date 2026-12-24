@@ -23,6 +23,7 @@ export function insertEmbed(editor: Editor, embed: ResolvedEmbed) {
   const c = vb.center;
   const id = createShapeId();
 
+  editor.markHistoryStoppingPoint('insert-embed');
   editor.createShape({
     id,
     type: 'embed',

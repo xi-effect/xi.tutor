@@ -32,6 +32,8 @@ export class CoordinateAxesTool extends StateNode {
       y: this.editor.inputs.currentPagePoint.y,
     };
 
+    this.editor.markHistoryStoppingPoint(`creating_coordinate_axes:${this.currentShapeId}`);
+
     const color = this.editor.getStyleForNextShape(DefaultColorStyle);
     const size = this.editor.getStyleForNextShape(DefaultSizeStyle);
 

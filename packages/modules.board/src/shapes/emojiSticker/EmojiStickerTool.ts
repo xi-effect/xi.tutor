@@ -14,6 +14,7 @@ export class EmojiStickerTool extends StateNode {
     const src = this.editor.getStyleForNextShape(EmojiStickerStyle);
     const id = createShapeId();
 
+    this.editor.markHistoryStoppingPoint(`creating_emoji_sticker:${id}`);
     this.editor.createShape({
       id,
       type: 'emoji-sticker',
