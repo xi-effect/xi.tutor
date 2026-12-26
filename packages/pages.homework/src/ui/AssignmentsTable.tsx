@@ -15,10 +15,11 @@ import {
   assignmentMatches,
   buildAssignmentView,
   collectClassrooms,
+  type AssignmentScope,
   type AssignmentSubtitle,
   type AssignmentView,
 } from '../model';
-import type { AssignmentStatus, HomeworkItem } from '../types';
+import type { AssignmentStatus, HomeworkItem, HomeworkStudent } from '../types';
 import type { HomeworkActions } from './actions';
 import { AssignmentStudents } from './AssignmentStudents';
 import { ClampText, Hint } from './ClampText';
@@ -43,7 +44,15 @@ const isInteractiveTarget = (target: EventTarget | null) =>
   target instanceof Element &&
   Boolean(target.closest('button, a, input, textarea, select, [role="button"], [role="menuitem"]'));
 
-const AssignmentTitle = ({ view, actions }: { view: AssignmentView; actions: HomeworkActions }) => {
+const AssignmentTitle = ({
+  view,
+  actions,
+  viewer = 'tutor',
+}: {
+  view: AssignmentView;
+  actions: HomeworkActions;
+  viewer?: 'tutor' | 'student';
+}) => {
   const { t } = useTranslation('homework');
   const subtitle = useSubtitle(view.subtitle);
 
@@ -55,11 +64,12 @@ const AssignmentTitle = ({ view, actions }: { view: AssignmentView; actions: Hom
           className="text-text-primary min-w-0 border-0 bg-transparent p-0 text-left shadow-none hover:underline focus-visible:underline"
           onClick={(event) => {
             event.stopPropagation();
-            actions.edit(view.item.id);
+            if (viewer === 'student') actions.results(view.item.id);
+            else actions.edit(view.item.id);
           }}
         >
           <ClampText
-            text={view.item.title}
+            text={view.item.title.trim() || t('draftTitle')}
             className="text-text-primary text-m-base leading-5 font-medium"
           />
         </button>
@@ -137,16 +147,29 @@ export const AssignmentsTable = ({
   archived,
   actions,
   onCreate,
+  scope,
+  viewer = 'tutor',
+  hideClassroomFilter = false,
+  students,
+  emptyTitle,
+  emptyDescription,
 }: {
   items: HomeworkItem[];
   archived: boolean;
   actions: HomeworkActions;
   onCreate: () => void;
+  scope?: AssignmentScope;
+  viewer?: 'tutor' | 'student';
+  hideClassroomFilter?: boolean;
+  students?: HomeworkStudent[];
+  emptyTitle?: string;
+  emptyDescription?: string;
 }) => {
   const { t } = useTranslation('homework');
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState('');
   const [classroomIds, setClassroomIds] = useState<string[]>([]);
+  const [studentIds, setStudentIds] = useState<string[]>([]);
   const [statuses, setStatuses] = useState<AssignmentStatus[]>([]);
   const [sorting, setSorting] = useState<SortingState>([{ id: 'due', desc: false }]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -165,14 +188,27 @@ export const AssignmentsTable = ({
     [archived, items],
   );
   const views = useMemo(
-    () => sectionItems.map((item) => buildAssignmentView(item, now)),
-    [now, sectionItems],
+    () =>
+      sectionItems
+        .map((item) => buildAssignmentView(item, now, scope))
+        .filter((view) => view.assignedCount > 0 || (!scope && view.status === 'draft')),
+    [now, scope, sectionItems],
   );
   const classrooms = useMemo(() => collectClassrooms(sectionItems), [sectionItems]);
   const normalizedQuery = query.trim().toLocaleLowerCase('ru');
   const filtered = useMemo(
-    () => views.filter((view) => assignmentMatches(view, normalizedQuery, classroomIds, statuses)),
-    [classroomIds, normalizedQuery, statuses, views],
+    () =>
+      views.filter((view) =>
+        assignmentMatches(
+          view,
+          normalizedQuery,
+          classroomIds,
+          statuses,
+          t('draftTitle'),
+          studentIds,
+        ),
+      ),
+    [classroomIds, normalizedQuery, statuses, studentIds, t, views],
   );
 
   const columns = useMemo<ColumnDef<AssignmentView>[]>(
@@ -213,7 +249,9 @@ export const AssignmentsTable = ({
         id: 'title',
         accessorFn: (row) => row.item.title,
         header: ({ column }) => <SortableHeader column={column} label={t('columns.title')} />,
-        cell: ({ row }) => <AssignmentTitle actions={actions} view={row.original} />,
+        cell: ({ row }) => (
+          <AssignmentTitle actions={actions} view={row.original} viewer={viewer} />
+        ),
         sortingFn: (left, right) =>
           left.original.item.title.localeCompare(right.original.item.title, 'ru'),
         size: 320,
@@ -221,7 +259,18 @@ export const AssignmentsTable = ({
       {
         id: 'status',
         header: t('columns.status'),
-        cell: ({ row }) => <AssignmentStatusCell view={row.original} />,
+        cell: ({ row }) =>
+          viewer === 'student' && row.original.single ? (
+            <div className="flex min-w-0 flex-col items-start gap-1">
+              <WorkStatusBadge
+                status={row.original.single.status}
+                flags={row.original.single.flags}
+              />
+              <FlagList flags={row.original.single.flags} hidePrimary />
+            </div>
+          ) : (
+            <AssignmentStatusCell view={row.original} />
+          ),
         size: 196,
         enableSorting: false,
       },
@@ -249,7 +298,9 @@ export const AssignmentsTable = ({
         accessorFn: (row) => row.reviewCount,
         header: ({ column }) => <SortableHeader column={column} label={t('flow.results')} />,
         cell: ({ row }) =>
-          row.original.assignedCount ? (
+          viewer === 'student' ? (
+            <ResultsAction count={0} onOpen={() => actions.results(row.original.item.id)} />
+          ) : row.original.assignedCount ? (
             <ResultsAction
               count={row.original.reviewCount}
               onOpen={() => actions.results(row.original.item.id)}
@@ -263,17 +314,18 @@ export const AssignmentsTable = ({
       {
         id: 'actions',
         header: () => <span className="sr-only">{t('columns.actions')}</span>,
-        cell: ({ row }) => (
-          <div className="flex justify-end">
-            <HomeworkActionsMenu item={row.original.item} actions={actions} />
-          </div>
-        ),
+        cell: ({ row }) =>
+          viewer === 'student' ? null : (
+            <div className="flex justify-end">
+              <HomeworkActionsMenu item={row.original.item} actions={actions} />
+            </div>
+          ),
         size: 56,
         enableSorting: false,
       },
     ],
-    [actions, expanded, t, toggle],
-  );
+    [actions, expanded, t, toggle, viewer],
+  ).filter((column) => viewer !== 'student' || (column.id !== 'expand' && column.id !== 'actions'));
 
   const table = useReactTable({
     data: filtered,
@@ -288,16 +340,19 @@ export const AssignmentsTable = ({
   const resetFilters = () => {
     setQuery('');
     setClassroomIds([]);
+    setStudentIds([]);
     setStatuses([]);
   };
 
-  if (sectionItems.length === 0) {
+  if (views.length === 0) {
     return (
       <HomeworkSectionEmpty
-        title={t(archived ? 'empty.archiveTitle' : 'empty.allTitle')}
-        description={t(archived ? 'empty.archiveDescription' : 'empty.allDescription')}
-        actionLabel={archived ? undefined : t('create')}
-        onAction={archived ? undefined : onCreate}
+        title={emptyTitle ?? t(archived ? 'empty.archiveTitle' : 'empty.allTitle')}
+        description={
+          emptyDescription ?? t(archived ? 'empty.archiveDescription' : 'empty.allDescription')
+        }
+        actionLabel={archived || viewer === 'student' ? undefined : t('create')}
+        onAction={archived || viewer === 'student' ? undefined : onCreate}
       />
     );
   }
@@ -308,11 +363,14 @@ export const AssignmentsTable = ({
         query={query}
         onQueryChange={setQuery}
         placeholder={t('filters.searchAssignments')}
-        classrooms={classrooms}
+        classrooms={hideClassroomFilter ? undefined : classrooms}
         classroomIds={classroomIds}
-        onClassroomsChange={setClassroomIds}
-        statuses={statuses}
-        onStatusesChange={setStatuses}
+        onClassroomsChange={hideClassroomFilter ? undefined : setClassroomIds}
+        statuses={viewer === 'student' ? undefined : statuses}
+        onStatusesChange={viewer === 'student' ? undefined : setStatuses}
+        students={students}
+        studentIds={studentIds}
+        onStudentsChange={students ? setStudentIds : undefined}
       />
 
       {filtered.length === 0 ? (
@@ -322,7 +380,11 @@ export const AssignmentsTable = ({
           table={table}
           flexColumnId="title"
           onRowClick={(row, event) => {
-            if (!row.original.canExpand || isInteractiveTarget(event.target)) return;
+            if (isInteractiveTarget(event.target)) return;
+            if (viewer === 'student' || !row.original.canExpand) {
+              actions.results(row.original.item.id);
+              return;
+            }
             toggle(row.original.item.id);
           }}
           renderBelow={(row) =>
@@ -353,12 +415,16 @@ export const AssignmentsTable = ({
               <div
                 className={cn(homeworkMobileCardClass, view.canExpand && 'cursor-pointer')}
                 onClick={(event: MouseEvent<HTMLDivElement>) => {
-                  if (!view.canExpand || isInteractiveTarget(event.target)) return;
+                  if (isInteractiveTarget(event.target)) return;
+                  if (viewer === 'student' || !view.canExpand) {
+                    actions.results(view.item.id);
+                    return;
+                  }
                   toggle(view.item.id);
                 }}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <AssignmentTitle actions={actions} view={view} />
+                  <AssignmentTitle actions={actions} view={view} viewer={viewer} />
                   <div className="flex shrink-0 items-center">
                     {view.canExpand ? (
                       <Button
@@ -381,10 +447,16 @@ export const AssignmentsTable = ({
                         />
                       </Button>
                     ) : null}
-                    <HomeworkActionsMenu item={view.item} actions={actions} />
+                    {viewer === 'student' ? null : (
+                      <HomeworkActionsMenu item={view.item} actions={actions} />
+                    )}
                   </div>
                 </div>
-                <AssignmentStatusCell view={view} />
+                {viewer === 'student' && view.single ? (
+                  <WorkStatusBadge status={view.single.status} flags={view.single.flags} />
+                ) : (
+                  <AssignmentStatusCell view={view} />
+                )}
                 <DueLabel due={view.due} />
                 <div className="text-text-secondary flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                   <span className="inline-flex items-center gap-1">
@@ -393,7 +465,7 @@ export const AssignmentsTable = ({
                   <span className="inline-flex items-center gap-1">
                     {view.assignedCount > 0 ? (
                       <ResultsAction
-                        count={view.reviewCount}
+                        count={viewer === 'student' ? 0 : view.reviewCount}
                         onOpen={() => actions.results(view.item.id)}
                       />
                     ) : null}

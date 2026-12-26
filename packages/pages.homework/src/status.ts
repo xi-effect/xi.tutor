@@ -18,6 +18,7 @@ export const studentStatusBadgeClass: Record<StudentWorkStatus, string> = {
   in_progress: brand,
   pending_review: progress,
   reviewed: success,
+  needs_revision: danger,
 };
 
 export const attentionBadgeClass = danger;

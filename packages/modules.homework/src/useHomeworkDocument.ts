@@ -8,7 +8,7 @@ import { MoveBlockKeyboard } from 'modules.editor/blocks';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Answer, Material, initialDocument } from './document';
+import { Answer, Material, Option, initialDocument } from './document';
 import { tables } from './tables';
 import type { HomeworkContent } from './types';
 export function useHomeworkDocument(
@@ -36,16 +36,14 @@ export function useHomeworkDocument(
     Material,
     ...tables,
     Answer.configure({ warn: (key) => toast.error(t(key)) }),
+    Option,
   ]);
   const [value] = useState(() => initialDocument(content, extensions));
   return useEditor({
     extensions,
     editable,
     content: value,
-    autofocus:
-      editable && !content.document && !content.descriptionHtml && !content.questions.length
-        ? 'start'
-        : false,
+    autofocus: false,
     editorProps: { attributes: { class: 'homework-rich' } },
     shouldRerenderOnTransaction: false,
     onUpdate: onChange,

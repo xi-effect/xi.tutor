@@ -1,11 +1,29 @@
 import { Input } from '@xipkg/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@xipkg/select';
 import { Textarea } from '@xipkg/textarea';
 import { Toggle } from '@xipkg/toggle';
 import { useTranslation } from 'react-i18next';
-import { HOMEWORK_DESCRIPTION_MAX, type HomeworkContent } from '../types';
+import {
+  HOMEWORK_ATTEMPTS_MAX,
+  HOMEWORK_ATTEMPTS_MIN,
+  HOMEWORK_DESCRIPTION_MAX,
+  HOMEWORK_TIME_LIMIT_MAX_HOURS,
+  HOMEWORK_TIME_LIMIT_MAX_MINUTES,
+  type HomeworkContent,
+} from '../types';
+import './promptEditor.css';
+
+const REVEAL_OPTIONS = ['completion', 'review', 'never'] as const;
 
 type SettingsPatch = Partial<
-  Pick<HomeworkContent, 'estimatedMinutes' | 'allowRetake' | 'reveal' | 'timeLimit'>
+  Pick<HomeworkContent, 'estimatedMinutes' | 'allowRetake' | 'maxAttempts' | 'reveal' | 'timeLimit'>
 >;
 
 type AssignmentSettingsProps = {
@@ -85,31 +103,44 @@ export const AssignmentSettings = ({
               const minutes = duration % 60;
               const label = t(unit === 60 ? 'hours' : 'mins');
               return (
-                <label key={unit} className="flex items-center gap-2">
-                  <select
-                    className="hw-field"
-                    aria-label={label}
-                    value={unit === 60 ? hours : minutes}
-                    onChange={(event) => {
-                      const value = Number(event.target.value);
+                <div key={unit} className="flex items-center gap-2">
+                  <Select
+                    disabled={locked}
+                    value={String(unit === 60 ? hours : minutes)}
+                    onValueChange={(raw) => {
+                      const value = Number(raw);
                       const next = unit === 60 ? value * 60 + minutes : hours * 60 + value;
-                      onContent({ timeLimit: Math.min(1440, Math.max(1, next)) });
+                      onContent({
+                        timeLimit: Math.min(HOMEWORK_TIME_LIMIT_MAX_MINUTES, Math.max(1, next)),
+                      });
                     }}
                   >
-                    {Array.from({ length: unit === 60 ? 25 : 60 }, (_, i) => (
-                      <option
-                        key={i}
-                        value={i}
-                        disabled={
-                          unit === 1 && ((hours === 24 && i > 0) || (hours === 0 && i === 0))
-                        }
-                      >
-                        {i}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger size="s" className="w-[4.5rem]" aria-label={label}>
+                      <SelectValue>{unit === 60 ? hours : minutes}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {Array.from(
+                          { length: unit === 60 ? HOMEWORK_TIME_LIMIT_MAX_HOURS + 1 : 60 },
+                          (_, i) => (
+                            <SelectItem
+                              key={i}
+                              value={String(i)}
+                              disabled={
+                                unit === 1 &&
+                                ((hours === HOMEWORK_TIME_LIMIT_MAX_HOURS && i > 0) ||
+                                  (hours === 0 && i === 0))
+                              }
+                            >
+                              {String(i)}
+                            </SelectItem>
+                          ),
+                        )}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                   {label}
-                </label>
+                </div>
               );
             })}
           </div>
@@ -127,21 +158,61 @@ export const AssignmentSettings = ({
           />
         </label>
         <p className="text-text-secondary mt-1 text-xs">{t('retakeHint')}</p>
+        {content.allowRetake ? (
+          <label className="mt-3 flex flex-col gap-1.5">
+            <span className="text-text-secondary text-xs">{t('maxAttempts')}</span>
+            <Input
+              type="number"
+              min={HOMEWORK_ATTEMPTS_MIN}
+              max={HOMEWORK_ATTEMPTS_MAX}
+              disabled={locked}
+              value={content.maxAttempts ?? ''}
+              placeholder={t('maxAttemptsUnlimited')}
+              onChange={(event) => {
+                const raw = event.target.value;
+                if (!raw) {
+                  onContent({ maxAttempts: null });
+                  return;
+                }
+                const parsed = Number(raw);
+                if (!Number.isFinite(parsed)) return;
+                onContent({
+                  maxAttempts: Math.min(
+                    HOMEWORK_ATTEMPTS_MAX,
+                    Math.max(HOMEWORK_ATTEMPTS_MIN, Math.round(parsed)),
+                  ),
+                });
+              }}
+            />
+            <span className="text-text-secondary text-xs">{t('maxAttemptsHint')}</span>
+          </label>
+        ) : null}
       </div>
-      <label className="border-border-default flex flex-col gap-2 border-t pt-4">
-        {t('showCorrectAnswers')}
-        <select
-          className="hw-field w-full"
+      <div className="border-border-default flex flex-col gap-2 border-t pt-4">
+        <span>{t('showCorrectAnswers')}</span>
+        <Select
+          disabled={locked}
           value={content.reveal}
-          onChange={(e) => onContent({ reveal: e.target.value as HomeworkContent['reveal'] })}
+          onValueChange={(value) => {
+            if (value === 'completion' || value === 'review' || value === 'never') {
+              onContent({ reveal: value });
+            }
+          }}
         >
-          {['completion', 'review', 'never'].map((v) => (
-            <option key={v} value={v}>
-              {t(v)}
-            </option>
-          ))}
-        </select>
-      </label>
+          <SelectTrigger className="w-full" aria-label={t('showCorrectAnswers')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {REVEAL_OPTIONS.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(value)}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
     </fieldset>
   );
 };

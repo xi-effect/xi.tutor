@@ -1,12 +1,18 @@
 import { memo, useCallback, useMemo, type SyntheticEvent } from 'react';
 import { Editor } from '@tiptap/core';
 import { Button } from '@xipkg/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@xipkg/dropdown';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@xipkg/dropdown';
 import { ChevronBottom, Code, File, Image } from '@xipkg/icons';
 import { Activity } from 'modules.board/activities';
 import { cn } from '@xipkg/utils';
 import { useTranslation } from 'react-i18next';
 import { useActiveBlockKey, useBlockMenuActions, useYjsContext } from '../../hooks';
+import { useEditorFeatures } from '../../context/EditorFeaturesContext';
 import { getTopLevelBlock } from '../../utils/getCurrentBlock';
 import { pickAndInsertComputerFiles } from '../../utils/pickAndInsertComputerFiles';
 import { insertActivityBlock } from '../../utils/insertActivityBlock';
@@ -108,6 +114,7 @@ const InsertActionButton = memo(function InsertActionButton({
  */
 export const NotesEditorToolbar = ({ editor, bottom }: NotesEditorToolbarPropsT) => {
   const { t } = useTranslation('editor');
+  const { exercise: canUseExercise, extraInsert } = useEditorFeatures();
   const { storageItem } = useYjsContext();
 
   const getActiveBlock = useCallback(
@@ -167,23 +174,44 @@ export const NotesEditorToolbar = ({ editor, bottom }: NotesEditorToolbarPropsT)
           isActive={activeBlockKey === 'code'}
           onClick={handleCodeClick}
         />
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="none"
-              aria-label={t('blockMenu.exercise')}
-              data-activity-trigger=""
-              className={toolbarButtonClass}
-            >
-              <ExerciseIcon className={iconClass} />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start" className="w-56">
-            <ActivityKindMenuItems
-              onSelect={(kind) => insertActivityBlock(editor, kind, getActiveBlock())}
-            />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {extraInsert?.items.length ? (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="none" aria-label={extraInsert.label} className={toolbarButtonClass}>
+                <span className="text-xs font-medium">{extraInsert.label}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="start" className="w-56">
+              {extraInsert.items.map((item) => (
+                <DropdownMenuItem
+                  key={item.id}
+                  onSelect={() => item.onSelect(editor, getActiveBlock())}
+                >
+                  {item.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+        {canUseExercise ? (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="none"
+                aria-label={t('blockMenu.exercise')}
+                data-activity-trigger=""
+                className={toolbarButtonClass}
+              >
+                <ExerciseIcon className={iconClass} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="start" className="w-56">
+              <ActivityKindMenuItems
+                onSelect={(kind) => insertActivityBlock(editor, kind, getActiveBlock())}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
         <ToolbarIconButton label={t('blockMenu.image')} Icon={Image} onClick={handleImageClick} />
         <ToolbarIconButton label={t('blockMenu.file')} Icon={File} onClick={handleFileClick} />
 

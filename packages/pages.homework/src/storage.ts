@@ -10,7 +10,7 @@ import type {
   HomeworkTarget,
 } from './types';
 
-export const STORAGE_KEY = 'sovlium.homework.prototype.v2';
+export const STORAGE_KEY = 'sovlium.homework.prototype.v4';
 
 export class HomeworkLibraryReadError extends Error {
   constructor() {
@@ -125,7 +125,7 @@ export const readHomeworkLibrary = (strict = true): HomeworkItem[] => {
     if (!parsed || typeof parsed !== 'object') throw new Error('Invalid homework storage');
 
     const library = parsed as { version?: unknown; items?: unknown };
-    if (library.version !== 2 || !Array.isArray(library.items))
+    if (library.version !== 4 || !Array.isArray(library.items))
       throw new Error('Invalid homework storage');
     if (!library.items.every(isHomeworkItem)) throw new Error('Invalid homework item');
 
@@ -146,7 +146,7 @@ export const writeHomeworkLibrary = (items: HomeworkItem[], strict = true) => {
   if (typeof window === 'undefined') return;
 
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, items }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 4, items }));
   } catch (error) {
     if (strict) throw error;
     // Библиотека остаётся в памяти вкладки, если хранилище недоступно.

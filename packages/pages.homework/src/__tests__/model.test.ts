@@ -39,6 +39,7 @@ const item: HomeworkItem = {
     timeLimit: null,
     reveal: 'review',
     allowRetake: true,
+    maxAttempts: null,
   },
   classrooms: [{ id: 'c', kind: 'group', name: 'Класс', memberIds: ['s', 'b'] }],
   students: [
@@ -85,6 +86,28 @@ describe('Homework overview', () => {
       Date.parse(end) + 1000,
     );
     expect(view.due).toEqual({ dueAt: null, hasMultiple: true, highlight: false });
+  });
+  it('marks a returned attempt as needing revision', () => {
+    expect(
+      buildAssignmentView({
+        ...item,
+        attempts: [
+          {
+            ...attempt,
+            returnedAt: end,
+            editingLocked: false,
+          },
+        ],
+      }).single?.status,
+    ).toBe('needs_revision');
+    expect(
+      buildReviewQueue([
+        {
+          ...item,
+          attempts: [{ ...attempt, returnedAt: end, editingLocked: false }],
+        },
+      ]),
+    ).toHaveLength(0);
   });
   it('opens inclusively and closes exclusively', () => {
     const room = { ...target, closesAt: end };

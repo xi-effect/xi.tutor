@@ -34,6 +34,9 @@ const lev = person('s-lev', 'Лев Баранов');
 const dasha = person('s-dasha', 'Дарья Котова');
 const mark = person('s-mark', 'Марк Андреев');
 const polina = person('s-polina', 'Полина Сергеева');
+const ivan = person('s-ivan', 'Иван Петров');
+const alexey = person('s-alexey', 'Алексей Сидоров');
+const dmitry = person('s-dmitry', 'Дмитрий Козлов');
 
 const LARGE_NAMES = [
   'Александр Петров',
@@ -80,12 +83,16 @@ export const directoryClassrooms: HomeworkClassroom[] = [
   cabinet('c-physics', 'Физика · 10 класс', 'group', physicsMembers),
   cabinet('c-ege', 'Подготовка к ЕГЭ', 'group', egeMembers),
   cabinet('c-algebra', 'Алгебра · 9 класс', 'group', largeStudents),
+  cabinet('c-quad', 'Квадратные уравнения · группа', 'group', [maria, ivan, anna, alexey, dmitry]),
 ];
 
 export const directoryStudents = [
   anna,
   mikhail,
   maria,
+  ivan,
+  alexey,
+  dmitry,
   ...mathMembers,
   ...physicsMembers,
   ...egeMembers,
@@ -111,6 +118,22 @@ const makeContent = (
     options: [],
     correctAnswer: index < manualCount ? '' : String(index + 1),
   })),
+});
+
+const q = (
+  id: string,
+  type: HomeworkQuestion['type'],
+  prompt: string,
+  extra: Partial<HomeworkQuestion> = {},
+): HomeworkQuestion => ({
+  id,
+  type,
+  promptHtml: `<p>${prompt}</p>`,
+  required: extra.required ?? true,
+  options: extra.options ?? [],
+  correctAnswer: extra.correctAnswer ?? '',
+  alternatives: extra.alternatives,
+  maxScore: extra.maxScore,
 });
 
 const target = (
@@ -197,16 +220,18 @@ const assignment = (fields: {
     targets: fields.targets,
     attempts: (fields.attempts ?? []).map((attempt) => ({
       ...attempt,
-      values: Object.fromEntries(
-        fields.content.questions
-          .slice(0, attempt.answersFilled)
-          .map((q, i) => [
-            q.id,
-            q.type === 'long_text'
-              ? 'Подставил значения в формулу, упростил выражение и проверил результат обратной подстановкой.'
-              : String(i + 1),
-          ]),
-      ),
+      values:
+        attempt.values ??
+        Object.fromEntries(
+          fields.content.questions
+            .slice(0, attempt.answersFilled)
+            .map((q, i) => [
+              q.id,
+              q.type === 'long_text'
+                ? 'Подставил значения в формулу, упростил выражение и проверил результат обратной подстановкой.'
+                : String(i + 1),
+            ]),
+        ),
     })),
     createdAt: fields.createdAt ?? daysFromNow(-21),
     updatedAt: fields.updatedAt ?? daysFromNow(-1),
@@ -280,10 +305,262 @@ export const createMockHomework = (): HomeworkItem[] => [
   assignment({
     id: 'hw-maria',
     title: 'Планиметрия: площади',
-    content: makeContent('maria', 12, 4),
+    description: 'Решите задачи и кратко оформите ход решения',
+    content: {
+      ...emptyHomeworkContent(),
+      questions: [
+        q('maria-q1', 'short_text', 'Площадь прямоугольника 6 × 4.', { correctAnswer: '24' }),
+        q('maria-q2', 'short_text', 'Площадь треугольника с основанием 10 и высотой 6.', {
+          correctAnswer: '30',
+        }),
+        q(
+          'maria-q3',
+          'short_text',
+          'Как называется отрезок из вершины к середине противоположной стороны?',
+        ),
+        q('maria-q4', 'long_text', 'Выведите формулу площади треугольника.'),
+        q('maria-q5', 'short_text', 'Чему равна площадь квадрата со стороной 9?', {
+          correctAnswer: '81',
+          required: false,
+        }),
+        q(
+          'maria-q6',
+          'long_text',
+          'Найдите площадь параллелограмма со сторонами 8 и 5 и высотой 4.',
+        ),
+      ],
+    },
     targets: [target('maria-target', 'c-maria', [maria], daysFromNow(2))],
-    attempts: [submitted('maria-attempt', maria, 'c-maria', 12, daysFromNow(-3), 4)],
+    attempts: [
+      submitted('maria-attempt', maria, 'c-maria', 5, daysFromNow(-3), 3, {
+        values: {
+          'maria-q1': '24',
+          'maria-q2': '60',
+          'maria-q3': 'медиана',
+          'maria-q4':
+            'Площадь треугольника равна произведению основания на высоту. Дальше подставил числа и получил ответ.',
+          'maria-q6': 'S = a · h = 8 · 4 = 32',
+        },
+        commentThreads: [
+          {
+            id: 'maria-c1',
+            questionId: 'maria-q4',
+            quote: 'произведению основания на высоту',
+            start: 27,
+            end: 59,
+            messages: [
+              {
+                id: 'maria-c1-m1',
+                text: 'Не забудь, что результат нужно разделить на два.',
+                authorName: 'Репетитор',
+                createdAt: daysFromNow(-2),
+              },
+            ],
+          },
+        ],
+      }),
+    ],
     updatedAt: daysFromNow(-3),
+  }),
+  assignment({
+    id: 'hw-syntax',
+    title: 'Синтаксис и пунктуация',
+    description: 'Разберите предложения и объясните постановку знаков',
+    content: {
+      ...emptyHomeworkContent(),
+      scoring: true,
+      questions: [
+        q('syntax-q1', 'long_text', 'Объясните, почему в предложении нужна запятая.', {
+          maxScore: 5,
+        }),
+        q(
+          'syntax-q2',
+          'short_text',
+          'Как называется второстепенный член, отвечающий на вопрос какой?',
+          {
+            correctAnswer: 'определение',
+            alternatives: ['определение,', 'Определение'],
+            maxScore: 2,
+          },
+        ),
+        q('syntax-q3', 'long_text', 'Перепишите текст и расставьте знаки препинания.', {
+          maxScore: 5,
+        }),
+      ],
+    },
+    targets: [target('syntax-maria', 'c-maria', [maria], daysFromNow(3))],
+    attempts: [
+      submitted('syntax-attempt', maria, 'c-maria', 3, daysFromNow(-1), 2, {
+        values: {
+          'syntax-q1':
+            'Запятая нужна, потому что это сложное предложение.\n\nПервая часть самостоятельная, вторая тоже. Поэтому между ними ставится запятая.',
+          'syntax-q2': 'определение',
+          'syntax-q3':
+            'Когда наступила осень листья пожелтели и птицы улетели на юг.\nМы собрали гербарий и подписали каждый лист.',
+        },
+        grades: { 'syntax-q1': 'partial' },
+        scores: { 'syntax-q1': 3 },
+        commentThreads: [
+          {
+            id: 'syntax-c1',
+            questionId: 'syntax-q1',
+            quote: 'сложное предложение',
+            start: 30,
+            end: 49,
+            messages: [
+              {
+                id: 'syntax-c1-m1',
+                text: 'Уточни, союзное это предложение или бессоюзное.',
+                authorName: 'Репетитор',
+                createdAt: daysFromNow(-1),
+              },
+            ],
+          },
+          {
+            id: 'syntax-c2',
+            questionId: 'syntax-q1',
+            quote: 'вторая тоже',
+            start: 82,
+            end: 93,
+            messages: [
+              {
+                id: 'syntax-c2-m1',
+                text: 'Здесь лучше сказать, что вторая часть тоже грамматически самостоятельная.',
+                authorName: 'Репетитор',
+                createdAt: daysFromNow(-1),
+              },
+            ],
+          },
+        ],
+      }),
+    ],
+  }),
+  assignment({
+    id: 'hw-english',
+    title: 'Present Perfect',
+    content: {
+      ...emptyHomeworkContent(),
+      questions: [
+        q('eng-q1', 'single_choice', 'Choose the correct form.', {
+          options: [
+            { id: 'eng-q1-a', text: 'I have seen this film.', isCorrect: true },
+            { id: 'eng-q1-b', text: 'I seen this film.', isCorrect: false },
+          ],
+        }),
+        q('eng-q2', 'multiple_choice', 'Select all Present Perfect markers.', {
+          options: [
+            { id: 'eng-q2-a', text: 'already', isCorrect: true },
+            { id: 'eng-q2-b', text: 'yesterday', isCorrect: false },
+            { id: 'eng-q2-c', text: 'yet', isCorrect: true },
+          ],
+        }),
+        q('eng-q3', 'dropdown', 'She ___ finished her homework.', {
+          options: [
+            { id: 'eng-q3-a', text: 'has', isCorrect: true },
+            { id: 'eng-q3-b', text: 'have', isCorrect: false },
+          ],
+        }),
+        q('eng-q4', 'short_text', 'Write the past participle of go.', {
+          correctAnswer: 'gone',
+          alternatives: ['Gone'],
+        }),
+        q('eng-q5', 'short_text', 'Make a Present Perfect sentence with already.', {
+          correctAnswer: 'I have already finished.',
+        }),
+      ],
+    },
+    targets: [target('eng-mikhail', 'c-mikhail', [mikhail], daysFromNow(4))],
+    attempts: [
+      submitted('eng-attempt', mikhail, 'c-mikhail', 5, daysFromNow(-2), 1, {
+        values: {
+          'eng-q1': 'eng-q1-a',
+          'eng-q2': ['eng-q2-a', 'eng-q2-c'],
+          'eng-q3': 'eng-q3-a',
+          'eng-q4': 'went',
+          'eng-q5': 'I already finished my work.',
+        },
+        grades: { 'eng-q4': 'correct' },
+        decisions: { 'eng-q4': true },
+      }),
+    ],
+  }),
+  assignment({
+    id: 'hw-practice',
+    title: 'Практическая работа',
+    content: {
+      ...emptyHomeworkContent(),
+      questions: [
+        q('prac-q1', 'file', 'Прикрепите фото чертежа.'),
+        q('prac-q2', 'file', 'Прикрепите PDF с решением.'),
+        q('prac-q3', 'file', 'Прикрепите все черновики.'),
+        q('prac-q4', 'file', 'Прикрепите итоговый файл.', { required: false }),
+      ],
+    },
+    targets: [target('prac-anna', 'c-anna', [anna], daysFromNow(2))],
+    attempts: [
+      submitted('prac-attempt', anna, 'c-anna', 3, daysFromNow(-1), 4, {
+        values: {
+          'prac-q1': ['triangle.png'],
+          'prac-q2': ['solution.pdf'],
+          'prac-q3': ['draft-1.png', 'draft-2.png', 'notes.pdf'],
+        },
+        commentThreads: [
+          {
+            id: 'prac-c1',
+            questionId: 'prac-q2',
+            messages: [
+              {
+                id: 'prac-c1-m1',
+                text: 'В PDF не видно второго шага решения.',
+                authorName: 'Репетитор',
+                createdAt: daysFromNow(-1),
+              },
+            ],
+          },
+        ],
+      }),
+    ],
+  }),
+  assignment({
+    id: 'hw-quad',
+    title: 'Квадратные уравнения',
+    description: 'Решите уравнения и запишите корни',
+    content: {
+      ...emptyHomeworkContent(),
+      questions: [
+        q('quad-q1', 'short_text', 'Решите x² − 5x + 6 = 0.', { correctAnswer: '2; 3' }),
+        q('quad-q2', 'long_text', 'Найдите дискриминант и корни уравнения x² − 4x + 1 = 0.'),
+      ],
+    },
+    targets: [target('quad-group', 'c-quad', [maria, ivan, anna, alexey, dmitry], daysFromNow(3))],
+    attempts: [
+      submitted('quad-maria', maria, 'c-quad', 2, daysFromNow(-1), 1, {
+        values: { 'quad-q1': '2; 3', 'quad-q2': 'D = 12, корни 2 ± √3' },
+      }),
+      submitted('quad-ivan', ivan, 'c-quad', 2, daysFromNow(-2), 0, {
+        values: { 'quad-q1': '2; 3', 'quad-q2': 'D=12' },
+        reviewedAt: daysFromNow(-1),
+        grades: { 'quad-q2': 'correct' },
+      }),
+      submitted('quad-anna', anna, 'c-quad', 2, daysFromNow(-2), 1, {
+        values: { 'quad-q1': '1; 6', 'quad-q2': 'Не получилось найти корни' },
+        returnedAt: daysFromNow(-1),
+        editingLocked: false,
+        comment: 'Проверь знаки в теореме Виета.',
+      }),
+      started('quad-alexey', alexey, 'c-quad', 1, hoursFromNow(-5), {
+        values: { 'quad-q1': '2' },
+      }),
+      submitted('quad-dmitry-1', dmitry, 'c-quad', 2, daysFromNow(-4), 1, {
+        values: { 'quad-q1': '3; 2', 'quad-q2': 'Первая попытка' },
+        returnedAt: daysFromNow(-3),
+        supersededAt: daysFromNow(-2),
+        editingLocked: true,
+      }),
+      submitted('quad-dmitry-2', dmitry, 'c-quad', 2, daysFromNow(-1), 1, {
+        values: { 'quad-q1': '2; 3', 'quad-q2': 'D = 12, x = 2 ± √3' },
+      }),
+    ],
   }),
   assignment({
     id: 'hw-proof',

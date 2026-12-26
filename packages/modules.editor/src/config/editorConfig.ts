@@ -56,6 +56,10 @@ function collaborationSelectionRender(user: { name?: string; color?: string }): 
   };
 }
 
+export type GetExtensionsOptions = {
+  placeholder?: string;
+};
+
 export const getExtensions = (
   provider: HocuspocusProvider | undefined,
   ydoc: Y.Doc | undefined,
@@ -63,6 +67,7 @@ export const getExtensions = (
     name: i18n.t('status.participant', { ns: 'editor' }),
     color: '#6b7280',
   },
+  options?: GetExtensionsOptions,
 ) => {
   const base = [
     StarterKit.configure({
@@ -76,9 +81,9 @@ export const getExtensions = (
         linkOnPaste: true,
         defaultProtocol: 'https',
       },
-      // Отключаем undoRedo — Collaboration приносит свою реализацию,
+      // Отключаем undoRedo при совместном Y.Doc — Collaboration приносит свою реализацию,
       // конфликт двух history-плагинов вызывает infinite update loop
-      undoRedo: false,
+      undoRedo: ydoc ? false : undefined,
 
       // Отключаем некоторые расширения, которые будем настраивать отдельно
       horizontalRule: false,
@@ -125,7 +130,7 @@ export const getExtensions = (
       ],
     }),
     Placeholder.configure({
-      placeholder: i18n.t('status.placeholder', { ns: 'editor' }),
+      placeholder: options?.placeholder ?? i18n.t('status.placeholder', { ns: 'editor' }),
       emptyEditorClass: 'is-editor-empty',
       showOnlyWhenEditable: true,
     }),
@@ -139,8 +144,8 @@ export const getExtensions = (
     CommentNodeAnchor,
   ];
 
-  if (!provider || !ydoc) {
-    console.warn('Y.js provider или document не инициализированы, работаем в автономном режиме', {
+  if (!ydoc) {
+    console.warn('Y.js document не инициализирован, работаем в автономном режиме', {
       hasProvider: !!provider,
       hasYdoc: !!ydoc,
     });
@@ -148,13 +153,21 @@ export const getExtensions = (
   }
 
   try {
-    return [
+    const collaborative = [
       ...base,
       Collaboration.configure({
         document: ydoc,
         // Используем поле 'default' для хранения содержимого
         // field: 'default',
       }),
+    ];
+
+    if (!provider) {
+      return collaborative;
+    }
+
+    return [
+      ...collaborative,
       // Временно отключаем CollaborationCursor из-за проблем с provider.doc
       CollaborationCaret.configure({
         provider,

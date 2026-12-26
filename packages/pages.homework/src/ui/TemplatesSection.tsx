@@ -27,7 +27,9 @@ export const TemplatesSection = ({
   );
   const normalizedQuery = query.trim().toLocaleLowerCase('ru');
   const visible = templates.filter((item) => {
-    const matchesQuery = item.title.toLocaleLowerCase('ru').includes(normalizedQuery);
+    const matchesQuery = (item.title.trim() || t('draftTitle'))
+      .toLocaleLowerCase('ru')
+      .includes(normalizedQuery);
     const matchesTags =
       tagIds.length === 0 || tagIds.every((tagId) => (item.tagIds ?? []).includes(tagId));
     return matchesQuery && matchesTags;

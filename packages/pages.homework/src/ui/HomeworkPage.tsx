@@ -10,6 +10,7 @@ import { ConfirmDialog, NotFoundPage, useAppTimeZone } from 'common.ui';
 import { useCurrentUser } from 'common.services';
 import { useHomeworkLibrary } from '../hooks/useHomeworkLibrary';
 import { buildReviewQueue } from '../model';
+import { resolveHomeworkStudentId, studentAssignments } from '../scope';
 import { isHomeworkTab, type HomeworkItem, type HomeworkTab } from '../types';
 import type { HomeworkActions } from './actions';
 import { AssignmentsTable } from './AssignmentsTable';
@@ -37,21 +38,44 @@ export const HomeworkPage = () => {
   const navigate = useNavigate();
   const { data: user } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
+  const isStudent = user?.default_layout === 'student';
   const isMobile = useMediaQuery('(max-width: 960px)');
   useAppTimeZone();
   const [activeTab, setActiveTab] = useState<HomeworkTab>(() => getTabFromUrl());
   const [pendingDelete, setPendingDelete] = useState<HomeworkItem | null>(null);
   const library = useHomeworkLibrary();
   const reviewCount = useMemo(() => buildReviewQueue(library.items).length, [library.items]);
+  const studentId = user ? resolveHomeworkStudentId(library.items, user) : '';
+  const studentItems = useMemo(
+    () => (isStudent ? studentAssignments(library.items, studentId) : []),
+    [isStudent, library.items, studentId],
+  );
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('tab') === 'active') {
       replaceTab('all');
     }
+    const params = new URLSearchParams(window.location.search);
+    const assignment = params.get('assignment')?.replace(/^"|"$/g, '');
+    const attempt = params.get('attempt')?.replace(/^"|"$/g, '') || undefined;
+    if (assignment && user) {
+      if (isTutor) {
+        navigate({
+          to: '/homework/$homeworkId',
+          params: { homeworkId: assignment },
+          search: {
+            mode: 'review',
+            ...(attempt ? { attempt } : {}),
+          },
+        });
+      } else {
+        setDialog({ type: 'results', id: assignment, attempt });
+      }
+    }
     const syncFromUrl = () => setActiveTab(getTabFromUrl());
     window.addEventListener('popstate', syncFromUrl);
     return () => window.removeEventListener('popstate', syncFromUrl);
-  }, []);
+  }, [isTutor, navigate, user]);
 
   const openEditor = (id: string) => {
     navigate({
@@ -74,7 +98,7 @@ export const HomeworkPage = () => {
       toast.error(t('flow.saveError'));
     }
   };
-  const create = () => run(() => openEditor(library.createAssignment(t('draftTitle'), '')));
+  const create = () => run(() => openEditor(library.createAssignment('', '')));
   const actions: HomeworkActions = {
     edit: openEditor,
     duplicate: (id) =>
@@ -99,7 +123,15 @@ export const HomeworkPage = () => {
       }),
     setTags: (id, tagIds) => library.setTags(id, tagIds),
     assign: (id) => setDialog({ type: 'assign', id }),
-    results: (id, attempt) => setDialog({ type: 'results', id, attempt }),
+    results: (id, attempt) =>
+      navigate({
+        to: '/homework/$homeworkId',
+        params: { homeworkId: id },
+        search: {
+          mode: 'review',
+          ...(attempt ? { attempt } : {}),
+        },
+      }),
     createTemplate: () =>
       run(() =>
         openEditor(library.createAssignment(t('flow.newTemplate'), '', undefined, 'template')),
@@ -108,8 +140,52 @@ export const HomeworkPage = () => {
       run(() => openEditor(library.createAssignment(item.title, item.description, item))),
   };
 
-  if (!isTutor) {
+  if (!isTutor && !isStudent) {
     return <NotFoundPage withLogo={false} />;
+  }
+
+  if (isStudent) {
+    return (
+      <TooltipProvider delayDuration={300}>
+        <div
+          className={cn(
+            'bg-background-page flex flex-col gap-6 p-5',
+            isMobile ? 'h-full min-h-0 overflow-hidden pb-0' : 'h-screen',
+          )}
+        >
+          <h1 className="text-text-primary m-0 text-2xl font-semibold">{t('title')}</h1>
+          <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', isMobile && 'pb-4')}>
+            {library.isLoading ? (
+              <HomeworkLoadingState isMobile={isMobile} />
+            ) : library.isError ? (
+              <HomeworkErrorState onRetry={library.reload} />
+            ) : (
+              <AssignmentsTable
+                items={studentItems}
+                archived={false}
+                actions={actions}
+                onCreate={() => undefined}
+                scope={{ studentIds: [studentId] }}
+                viewer="student"
+                hideClassroomFilter
+                emptyTitle={t('empty.studentTitle')}
+                emptyDescription={t('empty.studentDescription')}
+              />
+            )}
+          </div>
+        </div>
+        {selected && dialog?.type === 'results' && (
+          <Results
+            item={selected}
+            initial={dialog.attempt}
+            change={library.change}
+            close={close}
+            studentMode
+            studentId={studentId}
+          />
+        )}
+      </TooltipProvider>
+    );
   }
 
   const deleteIsTemplate = pendingDelete?.kind === 'template';

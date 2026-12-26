@@ -3,7 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@xipkg/button';
 import { Textarea } from '@xipkg/textarea';
 import { toast } from 'sonner';
-import { AnswerDocument, checkAnswer, type HomeworkQuestion } from 'modules.homework';
+import {
+  AnswerDocument,
+  canStartHomeworkAttempt,
+  checkAnswer,
+  type HomeworkQuestion,
+} from 'modules.homework';
 import { buildAssignmentView, getTargetPhase } from '../model';
 import type { HomeworkAttempt, HomeworkItem } from '../types';
 import { filled, finish, type Change } from '../workflow';
@@ -12,14 +17,21 @@ import { Sheet } from './Sheet';
 import { StudentAvatar } from './StudentAvatar';
 import { StatusLabel } from './labels';
 
-type Props = { item: HomeworkItem; change: Change; close: () => void; initial?: string };
+type Props = {
+  item: HomeworkItem;
+  change: Change;
+  close: () => void;
+  initial?: string;
+  studentMode?: boolean;
+  studentId?: string;
+};
 type Attempt = HomeworkAttempt;
 function display(q: HomeworkQuestion, value: string | string[] | undefined) {
   return (Array.isArray(value) ? value : [value])
     .map((v) => q.options.find((o) => o.id === v)?.text ?? v)
     .join(', ');
 }
-export function Results({ item, change, close, initial }: Props) {
+export function Results({ item, change, close, initial, studentMode, studentId }: Props) {
   const { t } = useTranslation('homework');
   const [id, select] = useState(initial);
   const current = item.attempts.find((a) => a.id === id);
@@ -30,15 +42,17 @@ export function Results({ item, change, close, initial }: Props) {
         const target = fresh.targets.find(
           (x) => x.classroomId === attempt.classroomId && x.studentIds.includes(attempt.studentId),
         );
+        const history = fresh.attempts.filter(
+          (a) => a.studentId === attempt.studentId && a.classroomId === attempt.classroomId,
+        );
         if (
           !target ||
           getTargetPhase(target, Date.now()) !== 'open' ||
           fresh.archived ||
-          fresh.attempts.some(
-            (a) =>
-              a.studentId === attempt.studentId &&
-              a.classroomId === attempt.classroomId &&
-              (!fresh.content.allowRetake || (!a.submittedAt && !a.timerFinished)),
+          !canStartHomeworkAttempt(
+            fresh.content,
+            history.length,
+            history.every((a) => a.submittedAt || a.timerFinished),
           )
         )
           throw new Error();
@@ -49,6 +63,52 @@ export function Results({ item, change, close, initial }: Props) {
       toast.error(t('flow.saveError'));
     }
   };
+  useEffect(() => {
+    if (current || !studentMode || !studentId) return;
+    const history = item.attempts
+      .filter((attempt) => attempt.studentId === studentId)
+      .sort((left, right) => left.startedAt.localeCompare(right.startedAt));
+    const latest = history.at(-1);
+    const target = item.targets.find((entry) => entry.studentIds.includes(studentId));
+    const canStart =
+      Boolean(target) &&
+      !item.archived &&
+      getTargetPhase(target!, Date.now()) === 'open' &&
+      canStartHomeworkAttempt(
+        item.content,
+        history.length,
+        history.every((attempt) => attempt.submittedAt || attempt.timerFinished),
+      );
+
+    if (latest && !latest.submittedAt && !latest.timerFinished) {
+      select(latest.id);
+      return;
+    }
+    if (latest?.returnedAt && !latest.reviewedAt && !latest.editingLocked && !latest.supersededAt) {
+      select(latest.id);
+      return;
+    }
+    if (canStart && target) {
+      open({
+        id: crypto.randomUUID(),
+        studentId,
+        classroomId: target.classroomId,
+        startedAt: new Date().toISOString(),
+        submittedAt: null,
+        reviewedAt: null,
+        answersFilled: 0,
+        manualReviewCount: 0,
+        editingLocked: false,
+        timerFinished: false,
+        values: {},
+      });
+      return;
+    }
+    if (latest) select(latest.id);
+    // open is recreated each render; student bootstrap should run once per assignment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, item.id, studentId, studentMode]);
+
   if (current)
     return (
       <Work
@@ -56,12 +116,13 @@ export function Results({ item, change, close, initial }: Props) {
         item={item}
         change={change}
         close={close}
-        back={() => select(undefined)}
+        back={() => (studentMode ? close() : select(undefined))}
         attempt={current}
+        studentMode={studentMode}
       />
     );
   return (
-    <Sheet title={t('flow.results')} subtitle={item.title} close={close}>
+    <Sheet title={t('flow.results')} subtitle={item.title.trim() || t('draftTitle')} close={close}>
       <div className="bg-background-page mb-4 flex flex-wrap gap-6 rounded-xl px-4 py-3">
         {[
           [t('columns.submitted'), view.submittedCount + ' / ' + view.assignedCount],
@@ -91,9 +152,11 @@ export function Results({ item, change, close, initial }: Props) {
               !item.archived &&
               target &&
               getTargetPhase(target, Date.now()) === 'open' &&
-              (!history.length ||
-                (item.content.allowRetake &&
-                  history.every((a) => a.submittedAt || a.timerFinished)));
+              canStartHomeworkAttempt(
+                item.content,
+                history.length,
+                history.every((a) => a.submittedAt || a.timerFinished),
+              );
             return (
               <div
                 key={row.studentId}
@@ -166,12 +229,13 @@ function Work({
   change,
   close,
   back,
-}: Props & { attempt: Attempt; back: () => void }) {
+  studentMode,
+}: Props & { attempt: Attempt; back: () => void; studentMode?: boolean }) {
   const { t } = useTranslation('homework');
   const questions = item.content.questions;
   const [values] = useState(() => ({ ...attempt.values }));
   const [decisions, decide] = useState(attempt.decisions ?? {});
-  const [studentView, setStudentView] = useState(false);
+  const [studentView, setStudentView] = useState(Boolean(studentMode));
   const [comment, setComment] = useState(attempt.comment ?? '');
   const [count, setCount] = useState(attempt.answersFilled);
   const [failed, setFailed] = useState(false);
@@ -185,9 +249,21 @@ function Work({
       : Infinity,
     target?.closesAt ? Date.parse(target.closesAt) : Infinity,
   );
-  const done = !!attempt.submittedAt || attempt.timerFinished;
+  const revising = Boolean(
+    studentMode &&
+    attempt.returnedAt &&
+    !attempt.reviewedAt &&
+    !attempt.editingLocked &&
+    !attempt.supersededAt,
+  );
+  const done = (!!attempt.submittedAt || attempt.timerFinished) && !revising;
   const expired = now >= deadline;
-  const review = done && !!attempt.values && !attempt.reviewedAt && attempt.manualReviewCount > 0;
+  const review =
+    !studentMode &&
+    done &&
+    !!attempt.values &&
+    !attempt.reviewedAt &&
+    attempt.manualReviewCount > 0;
   const student = item.students.find((s) => s.id === attempt.studentId);
   const timer = useRef<number | undefined>(undefined);
   const save = useCallback(
@@ -196,7 +272,8 @@ function Work({
       try {
         change(item.id, (fresh) => ({
           attempts: fresh.attempts.map((a) => {
-            if (a.id !== attempt.id || a.submittedAt || a.timerFinished) return a;
+            if (a.id !== attempt.id) return a;
+            if (!revising && (a.submittedAt || a.timerFinished)) return a;
             const next = {
               ...a,
               values: { ...values },
@@ -212,7 +289,7 @@ function Work({
         return false;
       }
     },
-    [change, item.id, attempt.id, values],
+    [change, item.id, attempt.id, values, revising],
   );
   const auto = useRef(false);
   useEffect(() => {
@@ -265,6 +342,48 @@ function Work({
       toast.error(t('flow.required', { index: index + 1 }));
       const fields = document.querySelectorAll('[data-node-view-wrapper]');
       fields[index]?.scrollIntoView?.({ block: 'center' });
+      return;
+    }
+    if (revising) {
+      try {
+        const now = new Date().toISOString();
+        change(item.id, (fresh) => {
+          const current = fresh.attempts.find((entry) => entry.id === attempt.id);
+          if (!current) throw new Error();
+          const next = finish(fresh, {
+            ...current,
+            id: crypto.randomUUID(),
+            startedAt: now,
+            submittedAt: null,
+            reviewedAt: null,
+            returnedAt: null,
+            supersededAt: null,
+            editingLocked: false,
+            values: { ...values },
+            answersFilled: Object.values(values).filter(filled).length,
+            grades: undefined,
+            decisions: undefined,
+            questionComments: undefined,
+            commentThreads: undefined,
+            comment: current.comment,
+          });
+          return {
+            attempts: [
+              ...fresh.attempts.map((entry) =>
+                entry.id === current.id
+                  ? { ...entry, values: { ...values }, editingLocked: true, supersededAt: now }
+                  : entry,
+              ),
+              next,
+            ],
+          };
+        });
+        dirty.current = false;
+        toast.success(t('flow.sent'));
+        back();
+      } catch {
+        setFailed(true);
+      }
       return;
     }
     if (save(true, expired)) {
@@ -344,6 +463,11 @@ function Work({
               {t('flow.key')} · {key}
             </div>
           )}
+        {attempt.questionComments?.[q.id] ? (
+          <p className="text-text-primary m-0 whitespace-pre-wrap">
+            {attempt.questionComments[q.id]}
+          </p>
+        ) : null}
       </div>
     );
   };
@@ -351,7 +475,7 @@ function Work({
     <Sheet
       wide
       title={title}
-      subtitle={student?.name + ' · ' + item.title}
+      subtitle={student?.name + ' · ' + (item.title.trim() || t('draftTitle'))}
       close={() => leave(close)}
       footer={
         <>
@@ -371,7 +495,7 @@ function Work({
                   Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')}
               </span>
               <Button onClick={send}>
-                {t(questions.length ? 'flow.submit' : 'flow.complete')}
+                {t(revising ? 'flow.resubmit' : questions.length ? 'flow.submit' : 'flow.complete')}
               </Button>
             </>
           )}
@@ -384,7 +508,13 @@ function Work({
       }
     >
       {!done && <p className="text-text-secondary mb-4 text-xs">{t('flow.local')}</p>}
-      {done && !review && (
+      {revising ? (
+        <div className="bg-status-info-background mb-4 rounded-lg p-3">
+          <p className="m-0 font-medium">{t('flow.returned')}</p>
+          {comment ? <p className="mt-2 mb-0 whitespace-pre-wrap">{comment}</p> : null}
+        </div>
+      ) : null}
+      {done && !review && !studentMode && (
         <label className="text-text-secondary mb-4 flex items-center gap-2">
           <input
             type="checkbox"

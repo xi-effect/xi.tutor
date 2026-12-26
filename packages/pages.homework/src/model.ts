@@ -90,6 +90,19 @@ const parseTime = (value: string | null | undefined) => {
 const isSubmittedStatus = (status: StudentWorkStatus) =>
   status === 'pending_review' || status === 'reviewed';
 
+const hasVisibleSubmission = (status: StudentWorkStatus) =>
+  isSubmittedStatus(status) || status === 'needs_revision';
+
+export const isReturnedAttempt = (attempt: HomeworkAttempt) =>
+  Boolean(attempt.returnedAt) && !attempt.reviewedAt && !attempt.supersededAt;
+
+export const isReviewableAttempt = (attempt: HomeworkAttempt) =>
+  Boolean(attempt.submittedAt || attempt.timerFinished) &&
+  !attempt.reviewedAt &&
+  !attempt.supersededAt &&
+  !isReturnedAttempt(attempt) &&
+  attempt.manualReviewCount > 0;
+
 export const getTargetPhase = (target: HomeworkTarget, now: number) => {
   const opensAt = parseTime(target.opensAt);
   if (opensAt != null && opensAt > now) return 'scheduled' as const;
@@ -127,8 +140,9 @@ const latestAttempt = (attempts: HomeworkAttempt[]) =>
     return attemptTime >= latestTime ? attempt : latest;
   }, null);
 
-const studentWorkStatus = (attempt: HomeworkAttempt | null): StudentWorkStatus => {
+export const studentWorkStatus = (attempt: HomeworkAttempt | null): StudentWorkStatus => {
   if (!attempt) return 'not_started';
+  if (isReturnedAttempt(attempt) && !attempt.editingLocked) return 'needs_revision';
   if (!attempt.submittedAt && !attempt.timerFinished) return 'in_progress';
   if (attempt.reviewedAt || attempt.manualReviewCount <= 0) return 'reviewed';
   return 'pending_review';
@@ -169,15 +183,28 @@ const pickDue = (dates: string[], now: number) => {
   return parsed.sort((left, right) => right.time - left.time)[0]?.iso ?? null;
 };
 
-export const countReviewWorks = (item: HomeworkItem) =>
+export type AssignmentScope = {
+  classroomIds?: string[];
+  studentIds?: string[];
+};
+
+const inScope = (scope: AssignmentScope | undefined, classroomId: string, studentId: string) => {
+  if (scope?.classroomIds?.length && !scope.classroomIds.includes(classroomId)) return false;
+  if (scope?.studentIds?.length && !scope.studentIds.includes(studentId)) return false;
+  return true;
+};
+
+export const countReviewWorks = (item: HomeworkItem, scope?: AssignmentScope) =>
   item.attempts.filter(
     (attempt) =>
-      (attempt.submittedAt || attempt.timerFinished) &&
-      !attempt.reviewedAt &&
-      attempt.manualReviewCount > 0,
+      inScope(scope, attempt.classroomId, attempt.studentId) && isReviewableAttempt(attempt),
   ).length;
 
-export const buildAssignmentView = (item: HomeworkItem, now = Date.now()): AssignmentView => {
+export const buildAssignmentView = (
+  item: HomeworkItem,
+  now = Date.now(),
+  scope?: AssignmentScope,
+): AssignmentView => {
   const answerCount = item.content.questions.length;
   const students: StudentRowModel[] = [];
   const submitted = new Set<StudentRowModel>();
@@ -187,6 +214,7 @@ export const buildAssignmentView = (item: HomeworkItem, now = Date.now()): Assig
     if (!classroom) return;
 
     target.studentIds.forEach((studentId) => {
+      if (!inScope(scope, classroom.id, studentId)) return;
       const student = item.students.find((entry) => entry.id === studentId);
       if (!student) return;
       if (
@@ -212,7 +240,7 @@ export const buildAssignmentView = (item: HomeworkItem, now = Date.now()): Assig
         dueAt: target.dueAt,
         dueDiffers: false,
         submittedAt:
-          attempt?.submittedAt && isSubmittedStatus(studentWorkStatus(attempt))
+          attempt?.submittedAt && hasVisibleSubmission(studentWorkStatus(attempt))
             ? attempt.submittedAt
             : null,
       };
@@ -293,8 +321,10 @@ export const buildAssignmentView = (item: HomeworkItem, now = Date.now()): Assig
     due,
     submittedCount: submitted.size,
     assignedCount: rows.length,
-    reviewCount: countReviewWorks(item),
-    hasAttempts: item.attempts.length > 0,
+    reviewCount: countReviewWorks(item, scope),
+    hasAttempts: item.attempts.some((attempt) =>
+      inScope(scope, attempt.classroomId, attempt.studentId),
+    ),
     canExpand: rows.length > 1,
     single: rows.length === 1 ? rows[0] : null,
     groups,
@@ -308,12 +338,7 @@ export const buildReviewQueue = (items: HomeworkItem[]): ReviewQueueItem[] => {
     if (item.kind !== 'assignment') return;
 
     item.attempts.forEach((attempt) => {
-      if (
-        (!attempt.submittedAt && !attempt.timerFinished) ||
-        attempt.reviewedAt ||
-        attempt.manualReviewCount <= 0
-      )
-        return;
+      if (!isReviewableAttempt(attempt)) return;
 
       const student = item.students.find((entry) => entry.id === attempt.studentId);
       const classroom = item.classrooms.find((entry) => entry.id === attempt.classroomId);
@@ -391,9 +416,21 @@ export const assignmentMatches = (
   query: string,
   classroomIds: string[],
   statuses: AssignmentStatus[],
+  fallbackTitle = '',
+  studentIds: string[] = [],
 ) => {
-  if (query && !view.item.title.toLocaleLowerCase('ru').includes(query)) return false;
+  const title = view.item.title.trim() || fallbackTitle;
+  const studentHit = view.groups.some((group) =>
+    group.students.some((student) => student.studentName.toLocaleLowerCase('ru').includes(query)),
+  );
+  if (query && !title.toLocaleLowerCase('ru').includes(query) && !studentHit) return false;
   if (statuses.length > 0 && !statuses.includes(view.status)) return false;
+  if (studentIds.length > 0) {
+    const ids = new Set(
+      view.groups.flatMap((group) => group.students.map((student) => student.studentId)),
+    );
+    if (!studentIds.some((id) => ids.has(id))) return false;
+  }
   if (classroomIds.length === 0) return true;
 
   const ids = new Set(view.groups.map((group) => group.classroom.id));

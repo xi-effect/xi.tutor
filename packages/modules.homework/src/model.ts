@@ -1,9 +1,23 @@
+import type { JSONContent } from '@tiptap/core';
 import {
+  cloneDocument,
+  createEmptyDocument,
+  documentToPlainText,
+  htmlToDocument,
+  isDocumentEmpty,
+  isJsonDocument,
+} from './model/document';
+import {
+  HOMEWORK_ATTEMPTS_MAX,
+  HOMEWORK_ATTEMPTS_MIN,
   HOMEWORK_DESCRIPTION_MAX,
+  HOMEWORK_TIME_LIMIT_MAX_MINUTES,
   HOMEWORK_TITLE_MAX,
   isChoiceQuestionType,
+  isHomeworkCoverKind,
   isHomeworkQuestionType,
   type HomeworkContent,
+  type HomeworkCover,
   type HomeworkDraft,
   type HomeworkOption,
   type HomeworkQuestion,
@@ -21,16 +35,21 @@ export const createOption = (text = ''): HomeworkOption => ({
 export const emptyHomeworkContent = (): HomeworkContent => ({
   estimatedMinutes: null,
   allowRetake: false,
+  maxAttempts: null,
   reveal: 'review',
   timeLimit: null,
   descriptionHtml: '',
+  instruction: createEmptyDocument(),
   questions: [],
+  icon: null,
+  cover: null,
 });
 
 export const createQuestion = (type: HomeworkQuestionType): HomeworkQuestion => ({
   id: createId(),
   type,
   promptHtml: '',
+  prompt: createEmptyDocument(),
   required: false,
   options: isChoiceQuestionType(type) ? [createOption(), createOption()] : [],
   correctAnswer: '',
@@ -39,32 +58,85 @@ export const createQuestion = (type: HomeworkQuestionType): HomeworkQuestion => 
 export const duplicateQuestion = (question: HomeworkQuestion): HomeworkQuestion => ({
   ...question,
   id: createId(),
+  prompt: cloneDocument(question.prompt),
   options: question.options.map((option) => ({ ...option, id: createId() })),
 });
+
+export const optionNode = (option: HomeworkOption): JSONContent => ({
+  type: 'homeworkOption',
+  attrs: { id: option.id, text: option.text, isCorrect: option.isCorrect },
+});
+
+export const answerDocumentNode = (question: HomeworkQuestion): JSONContent => ({
+  type: 'homeworkAnswer',
+  attrs: { question },
+  ...(isChoiceQuestionType(question.type) ? { content: question.options.map(optionNode) } : {}),
+});
+
+export function questionFromAnswerNode(node: JSONContent | undefined): HomeworkQuestion | null {
+  const question = normalizeQuestion(node?.attrs?.question);
+  if (!question) return null;
+  const childOptions = (node?.content ?? []).flatMap((child) => {
+    if (child.type !== 'homeworkOption') return [];
+    const option = normalizeOption(child.attrs);
+    return option ? [option] : [];
+  });
+  if (!childOptions.length) return question;
+  return {
+    ...question,
+    options:
+      question.type === 'multiple_choice' ? childOptions : keepSingleCorrectOption(childOptions),
+  };
+}
 
 export function mapAnswers(
   document: HomeworkContent['document'],
   transform: (q: HomeworkQuestion) => HomeworkQuestion,
 ): HomeworkContent['document'] {
   if (!document) return undefined;
-  if (document.type === 'homeworkAnswer')
-    return { ...document, attrs: { question: transform(document.attrs?.question) } };
+  if (document.type === 'homeworkAnswer') {
+    const current = questionFromAnswerNode(document);
+    const question = current ? transform(current) : transform(document.attrs?.question);
+    const normalized = normalizeQuestion(question);
+    return normalized ? answerDocumentNode(normalized) : { ...document, attrs: { question } };
+  }
   return document.content
     ? { ...document, content: document.content.map((child) => mapAnswers(child, transform)!) }
     : document;
 }
 
+export const rebuildHomeworkDocument = (content: HomeworkContent): JSONContent => {
+  const instruction = content.instruction?.content ?? [];
+  return {
+    type: 'doc',
+    content: [
+      ...(instruction.length ? instruction : [{ type: 'paragraph' }]),
+      ...content.questions.map((question) => answerDocumentNode(question)),
+    ],
+  };
+};
+
 export const cloneHomeworkContent = (content: HomeworkContent): HomeworkContent => {
-  const questions: HomeworkQuestion[] = [];
-  const document = mapAnswers(content.document, (question) => {
+  const normalized = normalizeHomeworkContent(content);
+  const copies = new Map<string, HomeworkQuestion>();
+  const questions = normalized.questions.map((question) => {
     const copy = duplicateQuestion(question);
-    questions.push(copy);
+    copies.set(question.id, copy);
     return copy;
   });
+  const next = {
+    ...normalized,
+    instruction: cloneDocument(normalized.instruction),
+    cover: normalized.cover ? { ...normalized.cover } : null,
+    questions,
+  };
   return {
-    ...content,
-    document,
-    questions: document ? questions : content.questions.map(duplicateQuestion),
+    ...next,
+    document: normalized.document
+      ? mapAnswers(structuredClone(normalized.document), (question) => {
+          return copies.get(question.id) ?? duplicateQuestion(question);
+        })
+      : rebuildHomeworkDocument(next),
   };
 };
 
@@ -169,8 +241,68 @@ export const normalizeQuestion = (value: unknown): HomeworkQuestion | null => {
       ? question.alternatives.filter((v): v is string => typeof v === 'string')
       : [],
     correctAnswer: typeof question.correctAnswer === 'string' ? question.correctAnswer : '',
+    maxScore:
+      typeof question.maxScore === 'number' && question.maxScore > 0
+        ? question.maxScore
+        : undefined,
+    prompt: isJsonDocument(question.prompt)
+      ? question.prompt
+      : htmlToDocument(typeof question.promptHtml === 'string' ? question.promptHtml : ''),
   };
 };
+
+const collectAnswerNodes = (node: JSONContent | undefined, into: HomeworkQuestion[]) => {
+  if (!node) return;
+  if (node.type === 'homeworkAnswer') {
+    const question = questionFromAnswerNode(node);
+    if (question) into.push(question);
+    return;
+  }
+  node.content?.forEach((child) => collectAnswerNodes(child, into));
+};
+
+const stripAnswerNodes = (node: JSONContent): JSONContent | null => {
+  if (node.type === 'homeworkAnswer') return null;
+  if (!node.content) return node;
+  const content = node.content.flatMap((child) => {
+    const next = stripAnswerNodes(child);
+    return next ? [next] : [];
+  });
+  return { ...node, content };
+};
+
+const extractInstruction = (document: JSONContent | undefined): JSONContent => {
+  if (!document) return createEmptyDocument();
+  const stripped = stripAnswerNodes(document);
+  if (!stripped || stripped.type !== 'doc') return createEmptyDocument();
+  return stripped.content?.length ? stripped : createEmptyDocument();
+};
+
+const normalizeCover = (value: unknown): HomeworkCover | null => {
+  if (!value || typeof value !== 'object') return null;
+  const cover = value as Record<string, unknown>;
+  if (!isHomeworkCoverKind(cover.kind)) return null;
+  const position =
+    typeof cover.position === 'number' && Number.isFinite(cover.position)
+      ? Math.min(100, Math.max(0, cover.position))
+      : 50;
+  return {
+    kind: cover.kind,
+    id: typeof cover.id === 'string' ? cover.id : undefined,
+    url: typeof cover.url === 'string' ? cover.url : undefined,
+    position,
+  };
+};
+
+export const questionPromptText = (question: HomeworkQuestion) =>
+  documentToPlainText(question.prompt) || promptPlainText(question.promptHtml);
+
+export const hasHomeworkBody = (content: HomeworkContent) =>
+  !isDocumentEmpty(content.instruction) ||
+  content.questions.some(
+    (question) =>
+      questionPromptText(question) || question.type === 'file' || question.options.length,
+  );
 
 export const normalizeHomeworkContent = (value: unknown): HomeworkContent => {
   if (!value || typeof value !== 'object') return emptyHomeworkContent();
@@ -189,10 +321,27 @@ export const normalizeHomeworkContent = (value: unknown): HomeworkContent => {
     (content.document as HomeworkContent['document'])?.type === 'doc'
       ? (content.document as HomeworkContent['document'])
       : undefined;
+  const documentQuestions: HomeworkQuestion[] = [];
+  collectAnswerNodes(document, documentQuestions);
+  const storedInstruction = isJsonDocument(content.instruction) ? content.instruction : null;
+  const instruction =
+    storedInstruction && !isDocumentEmpty(storedInstruction)
+      ? storedInstruction
+      : document
+        ? extractInstruction(document)
+        : (storedInstruction ??
+          htmlToDocument(
+            typeof content.descriptionHtml === 'string' ? content.descriptionHtml : '',
+          ));
   return {
     document,
+    instruction,
+    icon: typeof content.icon === 'string' && content.icon ? content.icon : null,
+    cover: normalizeCover(content.cover),
     timeLimit:
-      typeof time === 'number' && Number.isInteger(time) && time >= 1 && time <= 1440 ? time : null,
+      typeof time === 'number' && Number.isInteger(time) && time >= 1
+        ? Math.min(HOMEWORK_TIME_LIMIT_MAX_MINUTES, time)
+        : null,
     reveal:
       reveal === 'completion' || reveal === 'never' || reveal === 'review'
         ? reveal
@@ -202,13 +351,31 @@ export const normalizeHomeworkContent = (value: unknown): HomeworkContent => {
             ? 'never'
             : 'review',
     descriptionHtml: typeof content.descriptionHtml === 'string' ? content.descriptionHtml : '',
-    questions,
+    questions: documentQuestions.length ? documentQuestions : questions,
+    scoring: content.scoring === true,
     estimatedMinutes:
       typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0
         ? Math.min(600, Math.round(minutes))
         : null,
     allowRetake: content.allowRetake === true,
+    maxAttempts:
+      typeof content.maxAttempts === 'number' &&
+      Number.isInteger(content.maxAttempts) &&
+      content.maxAttempts >= HOMEWORK_ATTEMPTS_MIN &&
+      content.maxAttempts <= HOMEWORK_ATTEMPTS_MAX
+        ? content.maxAttempts
+        : null,
   };
+};
+
+export const canStartHomeworkAttempt = (
+  content: Pick<HomeworkContent, 'allowRetake' | 'maxAttempts'>,
+  previousAttempts: number,
+  previousFinished: boolean,
+) => {
+  if (previousAttempts <= 0) return true;
+  if (!previousFinished || !content.allowRetake) return false;
+  return content.maxAttempts == null || previousAttempts < content.maxAttempts;
 };
 
 export const normalizeHomeworkDraft = (draft: HomeworkDraft): HomeworkDraft => ({

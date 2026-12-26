@@ -23,7 +23,12 @@ export function blockContent(kind: PromptBlockKind): JSONContent {
 // Adding after a selected atom must never replace it or erase a text selection.
 export function insertBlock(editor: Editor, content: JSONContent) {
   if (!editor.isEditable) return;
-  const selection = editor.state.selection;
-  const pos = selection instanceof NodeSelection ? selection.to : selection.from;
-  editor.chain().focus().insertContentAt(pos, content).run();
+  const { selection, doc } = editor.state;
+  const pos =
+    selection instanceof NodeSelection
+      ? selection.to
+      : selection.$from.depth > 0
+        ? selection.$from.after(1)
+        : selection.to;
+  editor.chain().focus().insertContentAt(Math.min(pos, doc.content.size), content).run();
 }

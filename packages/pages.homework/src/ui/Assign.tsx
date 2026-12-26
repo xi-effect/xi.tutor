@@ -255,15 +255,35 @@ export function Assign({
   change,
   close,
   edit,
+  initialClassroomId,
+  presetClassroom,
 }: {
   item: HomeworkItem;
   change: Change;
   close: () => void;
   edit: () => void;
+  initialClassroomId?: string;
+  presetClassroom?: HomeworkClassroom;
 }) {
   const { t } = useTranslation('homework');
   const discarded = useRef(new Map<string, HomeworkTarget>());
-  const [targets, setTargets] = useState(item.targets);
+  const [targets, setTargets] = useState(() => {
+    if (item.targets.length > 0 || !initialClassroomId) return item.targets;
+    const room =
+      presetClassroom ??
+      [...item.classrooms, ...directoryClassrooms].find((entry) => entry.id === initialClassroomId);
+    if (!room) return item.targets;
+    return [
+      {
+        id: crypto.randomUUID(),
+        classroomId: room.id,
+        studentIds: room.memberIds,
+        opensAt: null,
+        dueAt: null,
+        closesAt: null,
+      },
+    ];
+  });
   const [search, setSearch] = useState('');
   const [dates, setDates] = useState(false);
   const [opened, setOpened] = useState<Record<string, boolean>>({});
@@ -277,7 +297,11 @@ export function Assign({
   const total = item.content.questions.length;
   const rooms = [
     ...new Map(
-      [...item.classrooms, ...directoryClassrooms].map((room) => [room.id, room]),
+      [
+        ...item.classrooms,
+        ...directoryClassrooms,
+        ...(presetClassroom ? [presetClassroom] : []),
+      ].map((room) => [room.id, room]),
     ).values(),
   ];
   const names = new Map([...item.students, ...directoryStudents].map((s) => [s.id, s.name]));
@@ -356,7 +380,7 @@ export function Assign({
     <Sheet
       close={close}
       title={t(item.targets.length ? 'flow.manage' : 'menu.assign')}
-      subtitle={item.title}
+      subtitle={item.title.trim() || t('draftTitle')}
       footer={
         error ? (
           <Button

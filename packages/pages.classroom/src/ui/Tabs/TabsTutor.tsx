@@ -24,7 +24,7 @@ const NEXT_LESSON_TABS = new Set(['boards', 'notes', 'files', 'schedule', 'payme
 
 /** Нематериальные вкладки со своей внутренней прокруткой: по дизайну их контент может
  *  уходить под плавающую кнопку (ClassroomMobileActionButton) — резерв места не нужен. */
-const SELF_SCROLLING_TABS = new Set(['payments', 'schedule']);
+const SELF_SCROLLING_TABS = new Set(['payments', 'schedule', 'homework']);
 
 interface TutorDesktopToolbarProps {
   currentTab: string;
@@ -71,6 +71,7 @@ export const TabsTutor = () => {
       { id: 'notes', label: t('materials.notes') },
       { id: 'files', label: t('materials.files') },
       { id: 'schedule', label: t('tabs.schedule') },
+      { id: 'homework', label: t('tabs.homework') },
       { id: 'payments', label: t('tabs.payments') },
       { id: 'info', label: t('tabs.info') },
     ],

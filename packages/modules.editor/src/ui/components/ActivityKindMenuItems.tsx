@@ -7,7 +7,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 const menuItemClass =
-  'text-text-primary hover:bg-background-page focus:text-text-primary fill-icon-primary [&_svg]:fill-icon-primary h-7 gap-2 rounded p-1 text-sm';
+  'text-text-primary hover:bg-background-page focus:text-text-primary fill-icon-primary [&_svg]:fill-icon-primary h-6 gap-1.5 rounded px-1 py-0.5 text-xs';
 
 export function ActivityKindMenuItems({ onSelect }: { onSelect: (kind: ActivityKind) => void }) {
   const { t } = useTranslation('board');
@@ -16,7 +16,7 @@ export function ActivityKindMenuItems({ onSelect }: { onSelect: (kind: ActivityK
     const Icon = ACTIVITY_KIND_ICONS[kind];
     return (
       <DropdownMenuItem key={kind} className={menuItemClass} onSelect={() => onSelect(kind)}>
-        <Icon className="size-6" />
+        <Icon className="size-4" />
         <span>{t(`activity.kinds.${kind}`)}</span>
       </DropdownMenuItem>
     );

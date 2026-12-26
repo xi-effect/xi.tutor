@@ -55,7 +55,7 @@ export const MobileMenuDrawerContent = ({ onClose }: { onClose: () => void }) =>
           { id: 'homework-menu-item', titleKey: 'homework', url: '/homework', icon: TaskFile },
           { id: 'bank-menu-item', titleKey: 'mathBank', url: '/bank', icon: Task },
         ]
-      : []),
+      : [{ id: 'homework-menu-item', titleKey: 'homework', url: '/homework', icon: TaskFile }]),
     { id: 'payments-menu-item', titleKey: 'payments', url: '/payments', icon: Payments },
   ];
 

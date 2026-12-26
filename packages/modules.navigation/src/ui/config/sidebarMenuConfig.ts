@@ -82,6 +82,13 @@ export const getTopMenuConfig = (isTutor: boolean): TopMenuItem[] => {
         icon: Task,
       },
     );
+  } else {
+    topMenu.push({
+      id: 'homework-menu-item',
+      titleKey: 'homework',
+      url: '/homework',
+      icon: TaskFile,
+    });
   }
 
   topMenu.push({

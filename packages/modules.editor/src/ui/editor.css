@@ -273,24 +273,16 @@
   box-sizing: border-box;
   display: flex !important;
   width: var(--drag-handle-size) !important;
+  min-width: var(--drag-handle-size) !important;
   height: var(--drag-handle-size) !important;
+  min-height: var(--drag-handle-size) !important;
   margin: 0;
   padding: 0 !important;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 0;
-  border-radius: 0.25rem;
-  background: transparent;
-  color: var(--xi-icon-secondary);
+  border-radius: 0.5rem;
   line-height: 0;
-  appearance: none;
-}
-
-.xi-editor .drag-handle-btn:hover,
-.xi-editor .drag-handle-btn[data-state='open'] {
-  background: var(--xi-background-subtle);
-  color: var(--xi-icon-primary);
 }
 
 .xi-editor .drag-handle svg,
@@ -300,6 +292,20 @@
   height: var(--drag-handle-icon) !important;
   flex-shrink: 0;
   fill: currentColor;
+}
+
+.xi-editor .drag-handle-grip .drag-handle-btn {
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--xi-icon-secondary);
+  appearance: none;
+}
+
+.xi-editor .drag-handle-grip .drag-handle-btn:hover,
+.xi-editor .drag-handle-grip .drag-handle-btn[aria-expanded='true'] {
+  background: var(--xi-background-subtle);
+  color: var(--xi-icon-primary);
 }
 
 /* Как в Tiptap Notion-like: ручка плавно едет по top между блоками */

@@ -53,6 +53,7 @@
     "modules.calendar": "workspace:*",
     "modules.calls": "workspace:*",
     "modules.editor": "workspace:*",
+    "pages.homework": "workspace:*",
     "pages.materials": "workspace:*",
     "pages.payments": "workspace:*",
     "sonner": "^2.0.7",

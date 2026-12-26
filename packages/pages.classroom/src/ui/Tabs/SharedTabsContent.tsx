@@ -2,6 +2,7 @@ import { Tabs } from '@xipkg/tabs';
 import { Materials } from '../Materials';
 import { Calendar } from '../Calendar';
 import { Payments } from '../Payments';
+import { ClassroomHomework } from '../Homework/ClassroomHomework';
 import { isClassroomMaterialTab } from './useTabNavigation';
 
 interface SharedTabsContentProps {
@@ -41,6 +42,13 @@ export const SharedTabsContent = ({
       value="payments"
     >
       <Payments onOpenInvoiceModal={onOpenInvoiceModal} />
+    </Tabs.Content>
+
+    <Tabs.Content
+      className="flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
+      value="homework"
+    >
+      <ClassroomHomework />
     </Tabs.Content>
 
     {extraContent}

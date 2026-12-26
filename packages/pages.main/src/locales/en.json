@@ -42,6 +42,15 @@
     "note": "Note",
     "board": "Board"
   },
+  "homework": {
+    "title": "Homework",
+    "all": "All homework",
+    "reviewCount": "To review · {{count}}",
+    "tutorEmptyTitle": "All homework is reviewed",
+    "tutorEmptyDescription": "Submitted work will appear here",
+    "studentEmptyTitle": "No homework yet",
+    "studentEmptyDescription": "When a teacher assigns homework, it will appear here"
+  },
   "classrooms": {
     "title": "Classrooms",
     "addStudent": "Student",

@@ -1,5 +1,6 @@
 import {
   checkAnswer,
+  hasHomeworkBody,
   promptPlainText,
   type HomeworkDraft,
   type HomeworkQuestion,
@@ -10,6 +11,7 @@ import { directoryClassrooms, directoryStudents } from './mocks';
 export function validation(draft: HomeworkDraft) {
   const { document, questions, descriptionHtml } = draft.content;
   if (
+    !hasHomeworkBody(draft.content) &&
     !questions.length &&
     !draft.description.trim() &&
     !promptPlainText(descriptionHtml) &&
@@ -53,6 +55,8 @@ export function finish(
     submittedAt: now,
     manualReviewCount: manual,
     reviewedAt: manual ? null : now,
+    returnedAt: null,
+    supersededAt: null,
     timerFinished: timed,
     editingLocked: true,
   };

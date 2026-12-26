@@ -6,7 +6,26 @@ export type HomeworkKind = 'assignment' | 'template';
 
 export type AssignmentStatus = 'draft' | 'scheduled' | 'open' | 'closed';
 
-export type StudentWorkStatus = 'not_started' | 'in_progress' | 'pending_review' | 'reviewed';
+export type StudentWorkStatus =
+  'not_started' | 'in_progress' | 'pending_review' | 'reviewed' | 'needs_revision';
+
+export type HomeworkVerdict = 'correct' | 'partial' | 'incorrect';
+
+export type HomeworkCommentMessage = {
+  id: string;
+  text: string;
+  authorName: string;
+  createdAt: string;
+};
+
+export type HomeworkCommentThread = {
+  id: string;
+  questionId: string;
+  quote?: string;
+  start?: number;
+  end?: number;
+  messages: HomeworkCommentMessage[];
+};
 
 export type StudentWorkFlags = {
   overdue: boolean;
@@ -45,12 +64,18 @@ export type HomeworkAttempt = {
   classroomId: string;
   values?: Record<string, string | string[]>;
   decisions?: Record<string, boolean>;
+  grades?: Record<string, HomeworkVerdict>;
+  scores?: Record<string, number>;
+  questionComments?: Record<string, string>;
+  commentThreads?: HomeworkCommentThread[];
   comment?: string;
   startedAt: string;
   submittedAt: string | null;
   answersFilled: number;
   manualReviewCount: number;
   reviewedAt: string | null;
+  returnedAt?: string | null;
+  supersededAt?: string | null;
   timerFinished: boolean;
   editingLocked: boolean;
 };
@@ -76,5 +101,5 @@ export const HOMEWORK_TABS: HomeworkTab[] = ['all', 'review', 'templates', 'arch
 export const isHomeworkTab = (value: string): value is HomeworkTab =>
   value === 'all' || value === 'review' || value === 'templates' || value === 'archive';
 
-export const MAX_HOMEWORK_TITLE_LENGTH = 100;
+export const MAX_HOMEWORK_TITLE_LENGTH = 200;
 export const MAX_HOMEWORK_DESCRIPTION_LENGTH = 300;

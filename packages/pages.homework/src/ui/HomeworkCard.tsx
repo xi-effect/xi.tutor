@@ -70,7 +70,11 @@ export const HomeworkCard = ({ item, actions, className }: HomeworkCardProps) =>
         className="text-text-primary mt-4 min-w-0 border-0 bg-transparent p-0 text-left shadow-none hover:underline"
         onClick={() => actions.edit(item.id)}
       >
-        <ClampText text={item.title} lines={2} className="text-base leading-5 font-medium" />
+        <ClampText
+          text={item.title.trim() || t('draftTitle')}
+          lines={2}
+          className="text-base leading-5 font-medium"
+        />
       </button>
 
       <div className="mt-2 flex items-center gap-3">

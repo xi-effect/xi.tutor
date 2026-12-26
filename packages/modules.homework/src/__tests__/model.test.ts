@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canStartHomeworkAttempt,
   checkAnswer,
   cloneHomeworkContent,
   createQuestion,
@@ -34,17 +35,60 @@ describe('homework documents', () => {
     };
     const copy = cloneHomeworkContent({ ...emptyHomeworkContent(), document: doc, questions: [q] });
     expect(copy.document?.content?.[0]).toEqual(text);
-    expect(copy.document?.content?.[1].content?.[0].attrs?.question).toEqual(copy.questions[0]);
     expect(copy.questions[0].id).not.toBe(q.id);
     expect(copy.questions[0].options[0].id).not.toBe(q.options[0].id);
-    expect(normalizeHomeworkContent(JSON.parse(JSON.stringify(copy))).document).toEqual(
-      copy.document,
+    expect(copy.document?.content?.[1]).toMatchObject({
+      type: 'blockquote',
+      content: [{ type: 'homeworkAnswer' }],
+    });
+    expect(normalizeHomeworkContent(JSON.parse(JSON.stringify(copy))).questions[0].id).toBe(
+      copy.questions[0].id,
+    );
+    expect(copy.document?.content?.[1]).toMatchObject({
+      content: [{ content: [{ type: 'homeworkOption' }, { type: 'homeworkOption' }] }],
+    });
+  });
+  it('reads option order from nested answer blocks', () => {
+    const q = createQuestion('single_choice');
+    const [first, second] = q.options;
+    const document = {
+      type: 'doc',
+      content: [
+        {
+          type: 'homeworkAnswer',
+          attrs: { question: q },
+          content: [
+            { type: 'homeworkOption', attrs: { ...second, text: 'B' } },
+            { type: 'homeworkOption', attrs: { ...first, text: 'A' } },
+          ],
+        },
+      ],
+    };
+    expect(normalizeHomeworkContent({ document, questions: [q] }).questions[0].options).toEqual([
+      { ...second, text: 'B' },
+      { ...first, text: 'A' },
+    ]);
+  });
+  it.each([1, 720, 0, -1, 721, 1440, 1.5])('validates %s minutes', (timeLimit) => {
+    expect(normalizeHomeworkContent({ timeLimit }).timeLimit).toBe(
+      timeLimit === 1 || timeLimit === 720
+        ? timeLimit
+        : timeLimit === 721 || timeLimit === 1440
+          ? 720
+          : null,
     );
   });
-  it.each([1, 1440, 0, -1, 1441, 1.5])('validates %s minutes', (timeLimit) => {
-    expect(normalizeHomeworkContent({ timeLimit }).timeLimit).toBe(
-      [1, 1440].includes(timeLimit) ? timeLimit : null,
+  it.each([2, 20, 1, 21, 2.5, null])('validates %s attempts', (maxAttempts) => {
+    expect(normalizeHomeworkContent({ maxAttempts }).maxAttempts).toBe(
+      maxAttempts === 2 || maxAttempts === 20 ? maxAttempts : null,
     );
+  });
+  it('allows another attempt only within the retake limit', () => {
+    expect(canStartHomeworkAttempt({ allowRetake: false, maxAttempts: 3 }, 1, true)).toBe(false);
+    expect(canStartHomeworkAttempt({ allowRetake: true, maxAttempts: null }, 4, true)).toBe(true);
+    expect(canStartHomeworkAttempt({ allowRetake: true, maxAttempts: 2 }, 1, true)).toBe(true);
+    expect(canStartHomeworkAttempt({ allowRetake: true, maxAttempts: 2 }, 2, true)).toBe(false);
+    expect(canStartHomeworkAttempt({ allowRetake: true, maxAttempts: 3 }, 1, false)).toBe(false);
   });
   it('defaults to manual grading and accepts exact trimmed alternatives', () => {
     const q = createQuestion('short_text');

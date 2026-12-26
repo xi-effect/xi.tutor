@@ -142,7 +142,8 @@ export function QuestionPromptEditor({ editor, editable }: { editor: Editor; edi
   const [formula, setFormula] = useState<string | null>(null);
   const editAt = useRef<number | null>(null);
   useEffect(() => {
-    const root = editor.view.dom;
+    if (editor.isDestroyed) return;
+    let root: HTMLElement | undefined;
     const click = (event: globalThis.MouseEvent) => {
       if (!editor.isEditable || !(event.target instanceof Element)) return;
       const el = event.target.closest('.tiptap-mathematics-render');
@@ -154,8 +155,21 @@ export function QuestionPromptEditor({ editor, editable }: { editor: Editor; edi
         setFormula(node.attrs.latex);
       }
     };
-    root.addEventListener('click', click);
-    return () => root.removeEventListener('click', click);
+    const attach = () => {
+      if (editor.isDestroyed || root) return;
+      try {
+        root = editor.view.dom;
+      } catch {
+        return;
+      }
+      root.addEventListener('click', click);
+    };
+    attach();
+    editor.on('create', attach);
+    return () => {
+      editor.off('create', attach);
+      root?.removeEventListener('click', click);
+    };
   }, [editor]);
   const inTable = useEditorState({ editor, selector: ({ editor: e }) => isInTable(e.state) });
   const limitReached = open && answers(editor.state.doc).length >= MAX_ANSWERS;

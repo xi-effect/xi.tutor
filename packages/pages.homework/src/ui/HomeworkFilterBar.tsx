@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Popover, PopoverContent, PopoverTrigger } from '@xipkg/popover';
 import { Check, ChevronSmallBottom, Search } from '@xipkg/icons';
 import { cn } from '@xipkg/utils';
-import type { AssignmentStatus, HomeworkClassroom } from '../types';
+import type { AssignmentStatus, HomeworkClassroom, HomeworkStudent } from '../types';
 
 const SEARCH_MAX = 200;
 
@@ -168,6 +168,9 @@ type HomeworkFilterBarProps = {
   onClassroomsChange?: (ids: string[]) => void;
   statuses?: AssignmentStatus[];
   onStatusesChange?: (statuses: AssignmentStatus[]) => void;
+  students?: HomeworkStudent[];
+  studentIds?: string[];
+  onStudentsChange?: (ids: string[]) => void;
   afterSearch?: ReactNode;
   extraActive?: boolean;
   onExtraReset?: () => void;
@@ -183,6 +186,9 @@ export const HomeworkFilterBar = ({
   onClassroomsChange,
   statuses,
   onStatusesChange,
+  students,
+  studentIds = [],
+  onStudentsChange,
   trailing,
   extraActive = false,
   onExtraReset,
@@ -190,12 +196,17 @@ export const HomeworkFilterBar = ({
 }: HomeworkFilterBarProps) => {
   const { t } = useTranslation('homework');
   const filtersActive = Boolean(
-    query.trim() || classroomIds.length > 0 || (statuses && statuses.length > 0) || extraActive,
+    query.trim() ||
+    classroomIds.length > 0 ||
+    studentIds.length > 0 ||
+    (statuses && statuses.length > 0) ||
+    extraActive,
   );
 
   const reset = () => {
     onQueryChange('');
     onClassroomsChange?.([]);
+    onStudentsChange?.([]);
     onStatusesChange?.([]);
     onExtraReset?.();
   };
@@ -225,6 +236,19 @@ export const HomeworkFilterBar = ({
           options={classrooms.map((classroom) => ({ id: classroom.id, label: classroom.name }))}
           value={classroomIds}
           onChange={onClassroomsChange}
+        />
+      ) : null}
+
+      {students && onStudentsChange ? (
+        <MultiFilter
+          label={
+            studentIds.length > 0
+              ? t('filters.studentCount', { count: studentIds.length })
+              : t('filters.student')
+          }
+          options={students.map((student) => ({ id: student.id, label: student.name }))}
+          value={studentIds}
+          onChange={onStudentsChange}
         />
       ) : null}
 

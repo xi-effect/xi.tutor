@@ -58,7 +58,9 @@ export const HomeworkDetailsModal = ({
       >
         <div className={modalBodyClass}>
           <div className={modalHeaderRowClass}>
-            <ModalTitle className={modalTitleClass}>{item.title}</ModalTitle>
+            <ModalTitle className={modalTitleClass}>
+              {item.title.trim() || t('draftTitle')}
+            </ModalTitle>
             <ModalCloseIcon onClick={handleClose} />
           </div>
 

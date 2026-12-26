@@ -23,7 +23,8 @@
     "not_started": "Not started",
     "in_progress": "In progress",
     "pending_review": "To review",
-    "reviewed": "Reviewed"
+    "reviewed": "Reviewed",
+    "needs_revision": "Needs revision"
   },
   "flags": {
     "overdue": "Overdue",
@@ -80,6 +81,8 @@
     "searchTemplates": "Search by title",
     "classroom": "Classroom",
     "classroomCount": "Classrooms · {{count}}",
+    "student": "Student",
+    "studentCount": "Students · {{count}}",
     "status": "Status",
     "statusCount": "Statuses · {{count}}",
     "reset": "Reset",
@@ -135,7 +138,12 @@
     "archiveTitle": "Archive is empty",
     "archiveDescription": "Archived assignments will be kept here",
     "searchTitle": "Nothing found",
-    "searchDescription": "Try a different query or reset the filters"
+    "searchDescription": "Try a different query or reset the filters",
+    "studentTitle": "No homework yet",
+    "studentDescription": "When a teacher assigns homework, it will appear here",
+    "classroomTitle": "No homework yet",
+    "classroomTutor": "Create an assignment for this classroom",
+    "classroomStudent": "When a teacher assigns homework, it will appear here"
   },
   "states": {
     "loading": "Loading homework",
@@ -249,6 +257,36 @@
     "checked": "Reviewed",
     "toCheck": "Review · {{count}}",
     "open": "Open",
-    "asStudent": "Show result as student"
+    "asStudent": "Show result as student",
+    "returned": "This homework was returned for revision",
+    "resubmit": "Submit for review"
+  },
+  "review": {
+    "works": "Student submissions",
+    "all": "All",
+    "content": "Contents",
+    "student": "Student",
+    "status": "Status",
+    "submitted": "Submitted",
+    "result": "Result",
+    "open": "Open",
+    "unavailable": "Review is unavailable until the student submits the work",
+    "empty": "No student submissions yet",
+    "search": "Find a student",
+    "returnTitle": "Return this work for revision?",
+    "returnDescription": "The student will be able to correct the answers and submit the homework again",
+    "returnConfirm": "Return for revision",
+    "returnComment": "Comment for the return",
+    "finished": "Review finished",
+    "returnedToast": "Work returned for revision",
+    "next": "Review next submission",
+    "pending": "Grade every manually checked question",
+    "pickWork": "Choose a student submission first",
+    "progress": "Reviewed {{checked}} of {{total}}"
+  },
+  "widget": {
+    "submitted": "Submitted {{date}}",
+    "due": "Due {{date}}",
+    "progress": "{{done}} of {{total}} questions"
   }
 }

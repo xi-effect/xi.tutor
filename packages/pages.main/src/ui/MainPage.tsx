@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Materials, Payments, Classrooms, FirstLessonGuideBanner } from './components';
+import { Materials, Payments, Classrooms, FirstLessonGuideBanner, Homework } from './components';
 import { FirstSteps } from './components/FirstSteps/FirstSteps';
 import { MobileTutorActionButton } from 'features.invites';
 import { OnboardingPopup } from 'common.ui';
@@ -215,6 +215,7 @@ export const MainPage = () => {
             {!isMobile && isTutor && <FirstLessonGuideBanner />}
             <Classrooms />
             <Payments />
+            <Homework />
             {isTutor && <Materials />}
           </div>
         </div>

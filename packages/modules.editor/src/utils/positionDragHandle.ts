@@ -5,6 +5,18 @@ export function getDragHandleElement(editor: Editor): HTMLElement | null {
   return editor.view.dom.parentElement?.querySelector('.drag-handle') ?? null;
 }
 
+/** Высота первой строки блока: ручка центрируется по ней, а не по всему блоку. */
+export function getFirstLineHeight(blockDom: HTMLElement): number {
+  const blockHeight = blockDom.getBoundingClientRect().height;
+  const lineHeight = Number.parseFloat(getComputedStyle(blockDom).lineHeight);
+
+  if (Number.isFinite(lineHeight) && lineHeight > 0) {
+    return Math.min(blockHeight, lineHeight);
+  }
+
+  return Math.min(blockHeight, 28);
+}
+
 export function getFirstBlockAnchor(editor: Editor): { pos: number; id: string | null } | null {
   const { doc } = editor.state;
   if (doc.childCount === 0) return null;

@@ -8,6 +8,8 @@ const searchSchema = z
     tab: z.enum(['all', 'review', 'templates', 'archive', 'active']).optional(),
     role: z.enum(['tutor', 'student']).optional(),
     read_notification_id: z.string().optional(),
+    assignment: z.coerce.string().optional(),
+    attempt: z.coerce.string().optional(),
   })
   .passthrough();
 
