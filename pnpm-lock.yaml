@@ -11554,11 +11554,6 @@ packages:
     peerDependencies:
       react: ^19
 
-  '@xipkg/emojipicker@1.6.0':
-    resolution: {integrity: sha512-WsN7y73iO/zas8RbX1jdGi4EOpmbsOFKQ7Q4f+J0g/aoRoVpdFg3hQE99dSf/Kg4/feaZop7iTITNJYjmYsIPQ==}
-    peerDependencies:
-      react: ^19
-
   '@xipkg/eslint@4.6.0':
     resolution: {integrity: sha512-Uk9vsFiVAEPb16Ndx8RtgzHH1Xuc5bAXTEGEHvh85o8Q5O5ennu7kDlzy34aBO56bmXMYoxotET/5wKeYxl/4Q==}
 
@@ -19719,25 +19714,6 @@ snapshots:
       lucide-react: 0.485.0(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
-      - '@types/react'
-      - '@types/react-dom'
-      - react-dom
-
-  '@xipkg/emojipicker@1.6.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@xipkg/button': 4.3.0(@types/react@19.3.0)(react@19.3.1)
-      '@xipkg/dropdown': 3.1.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@xipkg/icons': 3.2.1(react@19.3.1)
-      '@xipkg/input': 2.3.0(react@19.3.1)
-      '@xipkg/switcher-animate': 1.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@xipkg/tabs': 2.2.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@xipkg/tooltip': 2.2.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@xipkg/utils': 1.8.0(react@19.3.1)
-      class-variance-authority: 0.7.1
-      emoji-mart: 5.6.0
-      react: 19.3.1
-    transitivePeerDependencies:
-      - '@emotion/is-prop-valid'
       - '@types/react'
       - '@types/react-dom'
       - react-dom
