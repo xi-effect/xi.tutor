@@ -70,13 +70,13 @@ export async function insertImage(
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
-  } catch (err) {
+  } catch {
     attempt.reject('upload_error');
     toast.error(i18n.t('toast.imageOpenError', { ns: 'board' }), {
       description: i18n.t('toast.imageReadFailed', { ns: 'board' }),
       duration: 8000,
     });
-    throw err;
+    return;
   }
 
   const { width: w, height: h } = bitmap;

@@ -4,7 +4,7 @@ import { Button } from '@xipkg/button';
 import { ArrowUpRight, Close } from '@xipkg/icons';
 
 /** Согласовано с блоком «Контроль оплат» (PAYMENTS_HELP_URL) */
-const FIRST_LESSON_GUIDE_URL = 'https://support.sovlium.ru/tutor/getting-started/first-steps';
+const FIRST_LESSON_GUIDE_URL = 'https://support.sovlium.ru/tutor/getting-started';
 
 /** Флаг в localStorage: при значении `'true'` плашка не показывается */
 export const FIRST_LESSON_GUIDE_BANNER_STORAGE_KEY = 'sovlium.main.firstLessonGuideBannerDismissed';

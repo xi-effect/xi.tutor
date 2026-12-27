@@ -74,6 +74,37 @@ describe('авторизация общей доски', () => {
     expect(socket.disconnect).not.toHaveBeenCalled();
     expect(mocks.recover).not.toHaveBeenCalled();
   });
+  it('не отключает уже авторизованную доску при поздней ошибке отправки токена', async () => {
+    const { entry, provider, reject, socket, handlers, main } = setup();
+    entry.storageToken = 'fresh';
+    provider.sendToken.mockRejectedValueOnce(new Error('closed'));
+    reject();
+    handlers.get('authenticated')!({ reason: '' });
+    await Promise.resolve();
+    expect(socket.disconnect).not.toHaveBeenCalled();
+    expect(main).not.toHaveBeenCalled();
+  });
+
+  it('использует обновлённый токен доски, если запрос восстановления не дал токена', async () => {
+    vi.useFakeTimers();
+    const { entry, reject, socket, main } = setup();
+    mocks.recover.mockImplementationOnce(async () => {
+      socket.disconnect();
+      return 'denied';
+    });
+    reject();
+    entry.storageToken = 'fresh';
+    await entry.tokenRecovery?.promise;
+    await vi.runAllTimersAsync();
+    expect(socket.connect).toHaveBeenCalledOnce();
+    expect(main).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+    entry.attemptedToken = 'fresh';
+    reject();
+    expect(main).toHaveBeenCalledOnce();
+    expect(mocks.recover).toHaveBeenCalledOnce();
+  });
+
   it('не зацикливает refresh при повторном отказе и снимает блокировку после успеха', async () => {
     mocks.recover.mockResolvedValue('refreshed');
     const { entry, reject, socket, handlers } = setup();

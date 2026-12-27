@@ -1,10 +1,11 @@
-import { Editor, DrAssetId } from '@ibodr/draw';
+import type { Editor, DrAssetId } from '@ibodr/draw';
 import { toast } from 'sonner';
 import { nanoid } from 'nanoid';
-import { myAssetStore } from '../../../features/imageStore';
+import { getOversizedImageMessage, myAssetStore } from '../../../features/imageStore';
 import i18n from 'i18next';
 import { assertBoardUploadAllowed } from '../../../utils/planUploadLimit';
-import { runWithoutHistory } from '../../../utils/runWithoutHistory';
+import { collectReferencedAssetIds } from '../../../utils/boardAssetHygiene';
+import type { FlipCardShape } from '../FlipCardShape';
 import { getMaxImageBytes } from 'common.subscription';
 import { beginFileUploadAttempt, rejectFileUploadFromError } from 'common.utils';
 
@@ -12,7 +13,7 @@ export async function insertFlipCardImage(
   editor: Editor,
   file: File,
   token: string,
-  onAssetIdReady: (assetId: DrAssetId) => void,
+  shape: FlipCardShape,
 ) {
   if (!file.size) {
     toast.error(i18n.t('toast.fileEmpty', { ns: 'board' }));
@@ -26,64 +27,35 @@ export async function insertFlipCardImage(
     return;
   }
 
+  const oversized = await getOversizedImageMessage(file);
+  if (oversized) {
+    attempt.reject('unknown');
+    toast.error(i18n.t('toast.imageUploadFailed', { ns: 'board' }), { description: oversized });
+    return;
+  }
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
-  } catch (err) {
+  } catch {
     attempt.reject('upload_error');
     toast.error(i18n.t('toast.imageOpenError', { ns: 'board' }));
-    throw err;
+    return;
   }
   const { width: w, height: h } = bitmap;
   bitmap.close();
 
-  const tempAssetId = `asset:${nanoid()}` as DrAssetId;
-
-  editor.createTemporaryAssetPreview(tempAssetId, file);
-  editor.createAssets([
-    {
-      id: tempAssetId,
-      type: 'image',
-      typeName: 'asset',
-      props: {
-        src: '',
-        w,
-        h,
-        mimeType: file.type,
-        name: file.name,
-        isAnimated: false,
-      },
-      meta: {},
-    },
-  ]);
-
-  onAssetIdReady(tempAssetId);
-
+  const side = shape.props.isFlipped ? 'backImageAssetId' : 'frontImageAssetId';
+  const previous = shape.props[side];
+  const asset = {
+    id: `asset:${nanoid()}` as DrAssetId,
+    type: 'image' as const,
+    typeName: 'asset' as const,
+    props: { src: '', w, h, mimeType: file.type, name: file.name, isAnimated: false },
+    meta: {},
+  };
   try {
-    const uploadAsset = {
-      id: tempAssetId,
-      type: 'image' as const,
-      typeName: 'asset' as const,
-      props: { src: '', w, h, mimeType: file.type, name: file.name, isAnimated: false },
-      meta: {},
-    };
-
-    const { src } = await myAssetStore(token).upload(uploadAsset, file);
-
-    if (!editor.getAsset(tempAssetId)) return;
-
-    runWithoutHistory(editor, () => {
-      editor.updateAssets([
-        {
-          id: tempAssetId,
-          type: 'image',
-          typeName: 'asset',
-          props: { src, w, h, mimeType: file.type, name: file.name, isAnimated: false },
-          meta: {},
-        },
-      ]);
-    });
-    attempt.succeed();
+    const { src } = await myAssetStore(token).upload(asset, file);
+    asset.props.src = src;
   } catch (err) {
     console.error('Flip card image upload failed:', err);
     rejectFileUploadFromError(attempt, err, {
@@ -91,8 +63,24 @@ export async function insertFlipCardImage(
       maxBytes: getMaxImageBytes(),
     });
     toast.error(i18n.t('toast.imageUploadError', { ns: 'board' }));
-    runWithoutHistory(editor, () => {
-      editor.deleteAssets([tempAssetId]);
-    });
+    return;
   }
+  attempt.succeed();
+
+  // Не затираем правки другого участника, сделанные во время загрузки.
+  if (editor.isDisposed) return;
+  const current = editor.getShape<FlipCardShape>(shape.id);
+  if (current?.type !== 'flip-card' || current.props[side] !== previous) return;
+
+  editor.run(() => {
+    editor.createAssets([asset]);
+    editor.updateShape<FlipCardShape>({
+      id: shape.id,
+      type: 'flip-card',
+      props: { [side]: asset.id },
+    });
+    if (previous && !collectReferencedAssetIds(editor.store.allRecords()).has(previous)) {
+      editor.store.remove([previous]);
+    }
+  });
 }

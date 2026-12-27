@@ -74,7 +74,20 @@ export function bindBoardAuth(entry: BoardAuthEntry, ydocId: string) {
     if (!entry.refs || entry.retryTimer !== undefined) return;
     const rejectedToken = entry.attemptedToken;
     if (rejectedToken !== entry.storageToken) {
-      if (!entry.tokenRecovery) void provider.sendToken().catch(() => fail('Token resend failed'));
+      if (entry.tokenRecovery) return;
+      const current = generation;
+      const token = entry.storageToken;
+      void provider.sendToken().catch(() => {
+        if (
+          current !== generation ||
+          !entry.refs ||
+          entry.tokenRecovery ||
+          entry.retryTimer !== undefined ||
+          token !== entry.storageToken
+        )
+          return;
+        fail('Token resend failed');
+      });
       return;
     }
     if (entry.tokenRecovery?.token === rejectedToken) return;
@@ -108,6 +121,17 @@ export function bindBoardAuth(entry: BoardAuthEntry, ydocId: string) {
     void recovery.promise.then(
       (outcome) => {
         if (entry.tokenRecovery !== recovery || outcome === 'refreshed') return;
+        // Пока GET выполнялся, другой потребитель этого же Y.Doc мог получить
+        // новый токен. Сохраняем ограничение в одну попытку до authenticated.
+        if (
+          outcome === 'denied' &&
+          entry.refs &&
+          entry.storageToken &&
+          entry.storageToken !== rejectedToken
+        ) {
+          reconnect(0);
+          return;
+        }
         entry.tokenRecovery = null;
         if (outcome === 'cancelled') return;
         fail(reason);

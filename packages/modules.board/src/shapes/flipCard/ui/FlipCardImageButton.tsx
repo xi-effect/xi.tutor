@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { track, useEditor, type DrAssetId } from '@ibodr/draw';
+import { track, useEditor } from '@ibodr/draw';
 import { Button } from '@xipkg/button';
 import { Image as ImageIcon } from '@xipkg/icons';
 import { useTranslation } from 'react-i18next';
@@ -37,27 +37,9 @@ export const FlipCardImageButton = track(function FlipCardImageButton() {
       e.target.value = '';
       if (!file || !shape) return;
 
-      const shapeId = shape.id;
-      const propKey = shape.props.isFlipped ? 'backImageAssetId' : 'frontImageAssetId';
-
       setIsUploading(true);
       try {
-        await insertFlipCardImage(editor, file, token, (assetId: DrAssetId) => {
-          const current = editor.getShape<FlipCardShape>(shapeId);
-          if (!current) return;
-
-          const prevAssetId = current.props[propKey];
-
-          editor.updateShape<FlipCardShape>({
-            id: shapeId,
-            type: 'flip-card',
-            props: { [propKey]: assetId },
-          });
-
-          if (prevAssetId && prevAssetId !== assetId) {
-            editor.deleteAssets([prevAssetId]);
-          }
-        });
+        await insertFlipCardImage(editor, file, token, shape);
       } finally {
         setIsUploading(false);
       }
