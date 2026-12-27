@@ -1,6 +1,6 @@
 import { blobToDataUrl } from './blobToDataUrl';
 import { getRegisteredTokens } from './tokenRegistry';
-import { resolveAssetAsDataUrl } from './resolveAssetUrl';
+import { resolveAssetAsDataUrl, retainBlobUrl } from './resolveAssetUrl';
 
 /** Плотность PNG-экспорта (bitmap pixels на CSS-пиксель SVG). */
 export const PNG_EXPORT_PIXEL_RATIO = 3;
@@ -46,9 +46,14 @@ export async function resolveSrcForSvgExport(
   if (src.startsWith('data:')) return src;
 
   if (src.startsWith('blob:') || src.startsWith('http://') || src.startsWith('https://')) {
-    const fromFetch = await blobOrUrlToDataUrl(src);
-    if (fromFetch) return fromFetch;
-    return urlToDataUrlViaImage(src);
+    const release = retainBlobUrl(src);
+    try {
+      const fromFetch = await blobOrUrlToDataUrl(src);
+      if (fromFetch) return fromFetch;
+      return await urlToDataUrlViaImage(src);
+    } finally {
+      release();
+    }
   }
 
   if (token) {

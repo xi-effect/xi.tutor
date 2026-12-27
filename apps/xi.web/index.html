@@ -92,6 +92,7 @@
         };
         var host = location.hostname;
         var campaignIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+        var campaignUserIdPattern = /^[1-9]\d{0,15}$/;
         var campaignTtlMs = 30 * 24 * 60 * 60 * 1000;
         var readCampaignId = function () {
           try {
@@ -111,12 +112,35 @@
             return '';
           }
         };
+        var readCampaignUserId = function () {
+          try {
+            var fromUrl = new URLSearchParams(location.search).get('user_id');
+            if (fromUrl && campaignUserIdPattern.test(fromUrl)) {
+              localStorage.setItem('sovlium_campaign_user_id', fromUrl);
+              localStorage.setItem('sovlium_campaign_user_at', String(Date.now()));
+              return Number(fromUrl);
+            }
+            var stored = localStorage.getItem('sovlium_campaign_user_id');
+            var at = Number(localStorage.getItem('sovlium_campaign_user_at') || 0);
+            if (!stored || !campaignUserIdPattern.test(stored) || Date.now() - at > campaignTtlMs) {
+              return 0;
+            }
+            return Number(stored);
+          } catch (e) {
+            return 0;
+          }
+        };
         window.sovliumUmamiBeforeSend = function (_type, payload) {
           if (!allowed[host]) return false;
           if (!payload || typeof payload !== 'object') return payload;
           var campaignId = readCampaignId();
-          if (campaignId) {
-            payload.data = Object.assign({}, payload.data || {}, { campaign_id: campaignId });
+          var campaignUserId = readCampaignUserId();
+          if (campaignId || campaignUserId) {
+            var data = Object.assign({}, payload.data || {});
+            if (campaignId) data.campaign_id = campaignId;
+            // Не затираем user_id уже авторизованной сессии.
+            if (campaignUserId && data.user_id == null) data.user_id = campaignUserId;
+            payload.data = data;
           }
           return payload;
         };

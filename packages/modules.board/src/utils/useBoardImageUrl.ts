@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { resolveDisplayImageUrl, type ImagePixelsHint } from './displayImage';
+import {
+  BoardImageTooLargeError,
+  resolveDisplayImageUrl,
+  type ImagePixelsHint,
+} from './displayImage';
 import { retainBlobUrl } from './resolveAssetUrl';
 import { useRetainedBlobUrl } from './useRetainedBlobUrl';
 import { scheduleImageResolution } from './imageResolutionRequest';
@@ -13,14 +17,19 @@ export function useBoardImageUrl(options: {
   moving: boolean;
   enabled: boolean;
   direct?: boolean;
+  guardOriginal?: boolean;
 }) {
-  const { src, token, maxEdge, moving, enabled, direct = false } = options;
+  const { src, token, maxEdge, moving, enabled, direct = false, guardOriginal = false } = options;
   const w = options.hint?.w,
     h = options.hint?.h;
   const key = JSON.stringify([src, token]);
-  const [result, setResult] = useState<{ key: string; url: string | null } | null>(null);
+  const [result, setResult] = useState<{
+    key: string;
+    url: string | null;
+    blocked?: boolean;
+  } | null>(null);
   const completedRequest = useRef<string | null>(null);
-  const requestKey = JSON.stringify([key, maxEdge, w, h, direct]);
+  const requestKey = JSON.stringify([key, maxEdge, w, h, direct, guardOriginal]);
   const completed = useRef<string | null>(null);
   const held = useRef<(() => void) | null>(null);
   const url = result?.key === key ? result.url : null;
@@ -51,6 +60,7 @@ export function useBoardImageUrl(options: {
               maxEdge,
               w && h ? { w, h } : undefined,
               signal,
+              { guardOriginal },
             );
         signal.throwIfAborted();
         releasePending = retainBlobUrl(next);
@@ -74,11 +84,15 @@ export function useBoardImageUrl(options: {
         releasePending = null;
         setResult({ key, url: next });
       },
-      error: () => {
+      error: (error) => {
         releasePending?.();
         releasePending = null;
         // Keep a successfully displayed resolution on transient upgrade failures.
-        if (completed.current !== key) setResult({ key, url: null });
+        if (completed.current !== key) {
+          const blocked = error instanceof BoardImageTooLargeError;
+          if (blocked) completedRequest.current = requestKey;
+          setResult({ key, url: null, blocked });
+        }
       },
     });
     return () => {
@@ -86,7 +100,7 @@ export function useBoardImageUrl(options: {
       releasePending?.();
       releasePending = null;
     };
-  }, [src, token, key, requestKey, maxEdge, w, h, moving, enabled, direct]);
+  }, [src, token, key, requestKey, maxEdge, w, h, moving, enabled, direct, guardOriginal]);
   useEffect(
     () => () => {
       held.current?.();
@@ -94,5 +108,5 @@ export function useBoardImageUrl(options: {
     },
     [],
   );
-  return url;
+  return { url, blocked: result?.key === key && result.blocked === true };
 }

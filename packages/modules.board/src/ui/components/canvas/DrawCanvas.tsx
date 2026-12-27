@@ -26,6 +26,7 @@ import {
   useBoardDeepLinkFocus,
   useBoardBackgroundSync,
 } from '../../../hooks';
+import { BoardProblem } from '../../../utils/boardProblem';
 import { useYjsContext } from '../../../providers/YjsProvider';
 import { buildBoardSnapshot, downloadBoardArchive } from '../../../utils/downloadBoardArchive';
 import { hiddenComponents } from '../../../utils/customConfig';
@@ -101,7 +102,7 @@ export const DrawCanvas = ({
   const boardInstanceId = useId();
   const shortcutController = useMemo(
     () => createDrawShortcutController(boardInstanceId),
-    [boardInstanceId],
+    [boardInstanceId, shortcutRevision],
   );
   const boardUiOverrides = useMemo(() => {
     void shortcutRevision;
@@ -112,7 +113,16 @@ export const DrawCanvas = ({
   const { selectedElementId, selectElement, showDebugInfo } = useDrawStore();
   const { theme } = useTheme();
   const [shapeCount, setShapeCount] = useState(0);
-  const { store, status, isReadonly, getUserCamera, setUserCamera, provider } = useYjsContext();
+  const {
+    store,
+    status,
+    error: boardError,
+    retryAuth,
+    isReadonly,
+    getUserCamera,
+    setUserCamera,
+    provider,
+  } = useYjsContext();
   const { followingPresenceId, broadcasterPresenceId } = useFollowUserStore();
   const allowPresentationZoom =
     broadcasterPresenceId != null && followingPresenceId === broadcasterPresenceId;
@@ -451,9 +461,21 @@ export const DrawCanvas = ({
 
   if (status === 'loading') return <LoadingScreen />;
   if (status === 'error') {
+    const missing =
+      boardError instanceof BoardProblem &&
+      boardError.area === 'yjs-auth' &&
+      boardError.details?.reason === 'YDoc not found';
     return (
-      <div className="text-text-secondary flex h-full w-full items-center justify-center p-6 text-center text-sm">
-        {i18n.t('problem.board', { ns: 'board' })}
+      <div className="text-text-secondary flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
+        {i18n.t(
+          missing ? 'problem.missingDocument' : retryAuth ? 'problem.connection' : 'problem.board',
+          { ns: 'board' },
+        )}
+        {retryAuth && (
+          <button type="button" className="text-text-primary underline" onClick={retryAuth}>
+            {i18n.t('problem.retry', { ns: 'board' })}
+          </button>
+        )}
       </div>
     );
   }

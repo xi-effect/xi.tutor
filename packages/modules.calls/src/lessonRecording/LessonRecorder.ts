@@ -17,6 +17,7 @@ export type LessonRecorderStart = {
   extraStream?: MediaStream | null;
   /** Создан в обработчике клика, чтобы AudioContext успел выйти из suspended. */
   mixer?: ConferenceAudioMixer;
+  onAutoStop?: () => void;
 };
 
 /**
@@ -31,9 +32,11 @@ export class LessonRecorder {
   private readonly format: RecordingFormat;
   private readonly mimeType: string;
   private readonly mediaRecorder: MediaRecorder;
+  private readonly onAutoStop?: () => void;
   private writeQueue: Promise<void> = Promise.resolve();
   private stopping: Promise<RecordingResult> | null = null;
   private sinkFailed = false;
+  private recorderFailed = false;
   readonly startedAt: number;
 
   private constructor(options: {
@@ -45,6 +48,7 @@ export class LessonRecorder {
     mimeType: string;
     mediaRecorder: MediaRecorder;
     startedAt: number;
+    onAutoStop?: () => void;
   }) {
     this.mixer = options.mixer;
     this.videoStream = options.videoStream;
@@ -53,6 +57,7 @@ export class LessonRecorder {
     this.format = options.format;
     this.mimeType = options.mimeType;
     this.mediaRecorder = options.mediaRecorder;
+    this.onAutoStop = options.onAutoStop;
     this.startedAt = options.startedAt;
   }
 
@@ -80,6 +85,7 @@ export class LessonRecorder {
         mimeType: input.mimeType,
         mediaRecorder,
         startedAt: Date.now(),
+        onAutoStop: input.onAutoStop,
       });
       recorder.attach();
       mediaRecorder.start(CHUNK_MS);
@@ -108,25 +114,36 @@ export class LessonRecorder {
     this.mediaRecorder.ondataavailable = (event) => {
       if (event.data.size === 0 || this.sinkFailed) return;
       this.writeQueue = this.writeQueue
-        .then(() => this.sink.write(event.data))
+        .then(() => {
+          if (!this.sinkFailed) return this.sink.write(event.data);
+        })
         .catch(() => {
           this.sinkFailed = true;
-          if (!this.stopping) void this.stop();
+          this.requestAutoStop();
         });
     };
 
     const [video] = this.videoStream.getVideoTracks();
     video?.addEventListener('ended', () => {
-      if (!this.stopping) void this.stop();
+      this.requestAutoStop();
     });
 
     this.mediaRecorder.onerror = () => {
-      if (!this.stopping) void this.stop();
+      this.recorderFailed = true;
+      this.requestAutoStop();
     };
   }
 
+  private requestAutoStop(): void {
+    if (this.stopping) return;
+    this.onAutoStop?.();
+    // A recorder with no host (or a host which just unmounted) still releases capture.
+    if (!this.stopping) void this.stop().catch(() => undefined);
+  }
+
   private async finish(): Promise<RecordingResult> {
-    const durationSeconds = Math.max(0, Math.round((Date.now() - this.startedAt) / 1000));
+    const durationMs = Math.max(0, Date.now() - this.startedAt);
+    const durationSeconds = Math.round(durationMs / 1000);
     await stopMediaRecorder(this.mediaRecorder);
     try {
       await this.writeQueue;
@@ -135,14 +152,17 @@ export class LessonRecorder {
     }
 
     try {
-      if (this.sinkFailed) {
+      const interrupted = this.sinkFailed || this.recorderFailed;
+      if (interrupted && !this.sink.finalizePartial) {
         await this.sink.abort();
         throw new Error('sink_error');
       }
-      const saved = await this.sink.finalize(durationSeconds * 1000);
+      const saved =
+        interrupted && this.sink.finalizePartial
+          ? await this.sink.finalizePartial(durationMs)
+          : await this.sink.finalize(durationMs);
       return {
-        sizeBytes: saved.sizeBytes,
-        filename: saved.filename,
+        ...saved,
         format: this.format,
         mimeType: this.mimeType,
         durationSeconds,

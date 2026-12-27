@@ -1,0 +1,38 @@
+name: Electron recording on Windows
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/electron-recording-windows.yml'
+      - 'apps/xi.electron/**'
+      - 'packages/common.webm-seek/**'
+      - 'pnpm-lock.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: electron-recording-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replace-webm:
+    name: Replace WebM without losing the source
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          # Node version shipped by the Electron binary pinned in xi.electron.
+          node-version: '22.22.0'
+          cache: pnpm
+      - name: Install test dependencies
+        run: pnpm --filter "xi.electron..." install --frozen-lockfile --ignore-scripts
+      - name: Verify the recording replacement without FFmpeg
+        working-directory: apps/xi.electron
+        run: node --experimental-strip-types --test src/main/lesson-recording-webm-replacement.test.ts

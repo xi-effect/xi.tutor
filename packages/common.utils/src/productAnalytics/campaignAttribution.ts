@@ -4,13 +4,16 @@ import { PRODUCT_ANALYTICS_EVENTS } from './events';
 /** Ключи совпадают с ранним чтением в `apps/xi.web/index.html` (до старта приложения). */
 export const CAMPAIGN_ID_STORAGE_KEY = 'sovlium_campaign_id';
 export const CAMPAIGN_AT_STORAGE_KEY = 'sovlium_campaign_at';
+export const CAMPAIGN_USER_ID_STORAGE_KEY = 'sovlium_campaign_user_id';
+export const CAMPAIGN_USER_AT_STORAGE_KEY = 'sovlium_campaign_user_at';
 
 const VISIT_PREFIX = 'sovlium_campaign_visit:';
 const TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const CAMPAIGN_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const CAMPAIGN_USER_ID_PATTERN = /^[1-9]\d{0,15}$/;
 
 let umamiUserIdentified = false;
-let queuedAnonymousCampaignId: string | null = null;
+let queuedAnonymousAttributionKey: string | null = null;
 
 /** identify пользователя уже ушёл или вот-вот уйдёт — не затираем его данные кампанией. */
 export function markUmamiUserIdentified(): void {
@@ -19,7 +22,7 @@ export function markUmamiUserIdentified(): void {
 
 export function resetCampaignAttributionForTests(): void {
   umamiUserIdentified = false;
-  queuedAnonymousCampaignId = null;
+  queuedAnonymousAttributionKey = null;
 }
 
 /** Короткий opaque id рассылки. Почта и свободный текст отбрасываются. */
@@ -35,23 +38,59 @@ export function normalizeCampaignId(raw: string | null | undefined): string | un
   return value;
 }
 
+/** Целый положительный `user_id` из ссылки рассылки. */
+export function normalizeCampaignUserId(
+  raw: string | number | null | undefined,
+): number | undefined {
+  if (raw == null || raw === '') return undefined;
+  const value = String(raw).trim();
+  if (!CAMPAIGN_USER_ID_PATTERN.test(value)) return undefined;
+  const id = Number(value);
+  if (!Number.isSafeInteger(id) || id <= 0) return undefined;
+  return id;
+}
+
+function searchParams(search: string): URLSearchParams {
+  return new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+}
+
+function redirectQuery(params: URLSearchParams): string | undefined {
+  const redirect = params.get('redirect');
+  if (!redirect) return undefined;
+  const queryIndex = redirect.indexOf('?');
+  if (queryIndex === -1) return undefined;
+  return redirect.slice(queryIndex);
+}
+
 function campaignIdFromQuery(query: string): string | undefined {
-  const normalized = query.startsWith('?') ? query.slice(1) : query;
-  return normalizeCampaignId(new URLSearchParams(normalized).get('campaign_id'));
+  return normalizeCampaignId(searchParams(query).get('campaign_id'));
+}
+
+function campaignUserIdFromQuery(query: string): number | undefined {
+  return normalizeCampaignUserId(searchParams(query).get('user_id'));
 }
 
 /** `campaign_id` из query или из вложенного `redirect` после редиректа на вход. */
 export function campaignIdFromSearch(search: string): string | undefined {
   try {
-    const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+    const params = searchParams(search);
     const direct = normalizeCampaignId(params.get('campaign_id'));
     if (direct) return direct;
+    const nested = redirectQuery(params);
+    return nested ? campaignIdFromQuery(nested) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
-    const redirect = params.get('redirect');
-    if (!redirect) return undefined;
-    const queryIndex = redirect.indexOf('?');
-    if (queryIndex === -1) return undefined;
-    return campaignIdFromQuery(redirect.slice(queryIndex));
+/** `user_id` из query или из вложенного `redirect` после редиректа на вход. */
+export function campaignUserIdFromSearch(search: string): number | undefined {
+  try {
+    const params = searchParams(search);
+    const direct = normalizeCampaignUserId(params.get('user_id'));
+    if (direct) return direct;
+    const nested = redirectQuery(params);
+    return nested ? campaignUserIdFromQuery(nested) : undefined;
   } catch {
     return undefined;
   }
@@ -83,14 +122,50 @@ function persistCampaignId(id: string): void {
   }
 }
 
+function readStoredCampaignUserId(): number | undefined {
+  if (typeof window === 'undefined') return undefined;
+
+  try {
+    const id = normalizeCampaignUserId(window.localStorage.getItem(CAMPAIGN_USER_ID_STORAGE_KEY));
+    const at = Number(window.localStorage.getItem(CAMPAIGN_USER_AT_STORAGE_KEY));
+    if (!id || !Number.isFinite(at) || Date.now() - at > TTL_MS) {
+      window.localStorage.removeItem(CAMPAIGN_USER_ID_STORAGE_KEY);
+      window.localStorage.removeItem(CAMPAIGN_USER_AT_STORAGE_KEY);
+      return undefined;
+    }
+    return id;
+  } catch {
+    return undefined;
+  }
+}
+
+function persistCampaignUserId(id: number): void {
+  try {
+    window.localStorage.setItem(CAMPAIGN_USER_ID_STORAGE_KEY, String(id));
+    window.localStorage.setItem(CAMPAIGN_USER_AT_STORAGE_KEY, String(Date.now()));
+  } catch {
+    // localStorage может быть недоступен — атрибуция останется только на этом хите.
+  }
+}
+
 /** Кампания, с которой пользователь пришёл за последние 30 дней. */
 export function getCampaignId(): string | undefined {
   return readStoredCampaignId();
 }
 
-export function getCampaignEventProps(): { campaign_id: string } | undefined {
+/** Получатель рассылки из `user_id` за последние 30 дней. */
+export function getCampaignUserId(): number | undefined {
+  return readStoredCampaignUserId();
+}
+
+export function getCampaignEventProps(): { campaign_id?: string; user_id?: number } | undefined {
   const campaignId = getCampaignId();
-  return campaignId ? { campaign_id: campaignId } : undefined;
+  const userId = getCampaignUserId();
+  if (!campaignId && userId == null) return undefined;
+  return {
+    ...(campaignId ? { campaign_id: campaignId } : {}),
+    ...(userId != null ? { user_id: userId } : {}),
+  };
 }
 
 function rememberVisit(id: string): boolean {
@@ -130,7 +205,8 @@ function waitForUmami(maxAttempts = 50, interval = 100): Promise<void> {
 }
 
 async function sendCampaignAttribution(
-  campaignId: string,
+  campaignId: string | undefined,
+  campaignUserId: number | undefined,
   shouldTrackVisit: boolean,
   shouldIdentify: boolean,
 ): Promise<void> {
@@ -143,12 +219,13 @@ async function sendCampaignAttribution(
   const umami = window.umami;
   if (!umami) return;
 
-  if (shouldTrackVisit && typeof umami.track === 'function') {
+  if (shouldTrackVisit && campaignId && typeof umami.track === 'function') {
     const activationFlowId = getActivationFlowId();
     try {
       umami.track(PRODUCT_ANALYTICS_EVENTS.CAMPAIGN_VISIT, {
         event_version: 1,
         campaign_id: campaignId,
+        ...(campaignUserId != null ? { user_id: campaignUserId } : {}),
         ...(activationFlowId ? { activation_flow_id: activationFlowId } : {}),
       });
     } catch {
@@ -158,7 +235,10 @@ async function sendCampaignAttribution(
 
   if (shouldIdentify && !umamiUserIdentified && typeof umami.identify === 'function') {
     try {
-      umami.identify({ campaign_id: campaignId });
+      umami.identify({
+        ...(campaignId ? { campaign_id: campaignId } : {}),
+        ...(campaignUserId != null ? { user_id: campaignUserId } : {}),
+      });
     } catch {
       // ignore
     }
@@ -166,21 +246,27 @@ async function sendCampaignAttribution(
 }
 
 /**
- * Запоминает `campaign_id` из адреса и помечает сессию Umami.
+ * Запоминает `campaign_id` и `user_id` из адреса и помечает сессию Umami.
  * Событие визита отправляется один раз на вкладку и кампанию.
- * Сохранённый id ещё 30 дней добавляется к identify и продуктовым событиям.
+ * Сохранённые значения ещё 30 дней добавляются к identify и продуктовым событиям.
  */
 export function captureCampaignAttribution(search?: string): void {
   if (typeof window === 'undefined') return;
 
-  const fromUrl = campaignIdFromSearch(search ?? window.location.search);
+  const currentSearch = search ?? window.location.search;
+  const fromUrl = campaignIdFromSearch(currentSearch);
   if (fromUrl) persistCampaignId(fromUrl);
 
-  const campaignId = fromUrl ?? readStoredCampaignId();
-  if (!campaignId) return;
+  const fromUrlUserId = campaignUserIdFromSearch(currentSearch);
+  if (fromUrlUserId) persistCampaignUserId(fromUrlUserId);
 
-  const shouldTrackVisit = Boolean(fromUrl) && rememberVisit(campaignId);
-  const shouldIdentify = !umamiUserIdentified && queuedAnonymousCampaignId !== campaignId;
-  if (shouldIdentify) queuedAnonymousCampaignId = campaignId;
-  void sendCampaignAttribution(campaignId, shouldTrackVisit, shouldIdentify);
+  const campaignId = fromUrl ?? readStoredCampaignId();
+  const campaignUserId = fromUrlUserId ?? readStoredCampaignUserId();
+  if (!campaignId && campaignUserId == null) return;
+
+  const shouldTrackVisit = Boolean(fromUrl && campaignId && rememberVisit(campaignId));
+  const attributionKey = `${campaignId ?? ''}:${campaignUserId ?? ''}`;
+  const shouldIdentify = !umamiUserIdentified && queuedAnonymousAttributionKey !== attributionKey;
+  if (shouldIdentify) queuedAnonymousAttributionKey = attributionKey;
+  void sendCampaignAttribution(campaignId, campaignUserId, shouldTrackVisit, shouldIdentify);
 }

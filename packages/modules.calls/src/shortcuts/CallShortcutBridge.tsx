@@ -254,8 +254,19 @@ export function CallShortcutBridge() {
           enqueue(micChain, async () => {
             if (host?.isClaimed()) {
               const handlers = host.getHandlers();
-              if (handlers?.isAvailable('microphone.pushToTalk'))
-                await handlers.toggleMicrophone(true);
+              if (handlers?.isAvailable('microphone.pushToTalk')) {
+                const result = await handlers.toggleMicrophone(true);
+                if (
+                  result &&
+                  typeof result === 'object' &&
+                  'ok' in result &&
+                  result.ok === false &&
+                  talkEpoch.current === epoch
+                ) {
+                  talkEpoch.current = null;
+                  expectedMic.current = null;
+                }
+              }
               return;
             }
             await microphoneToggle.toggle(true);

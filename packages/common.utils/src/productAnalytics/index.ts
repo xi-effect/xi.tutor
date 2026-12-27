@@ -99,11 +99,16 @@ export { trackOnce, resetTrackOnceKeys } from './once';
 export {
   CAMPAIGN_AT_STORAGE_KEY,
   CAMPAIGN_ID_STORAGE_KEY,
+  CAMPAIGN_USER_AT_STORAGE_KEY,
+  CAMPAIGN_USER_ID_STORAGE_KEY,
   campaignIdFromSearch,
+  campaignUserIdFromSearch,
   captureCampaignAttribution,
   getCampaignEventProps,
   getCampaignId,
+  getCampaignUserId,
   normalizeCampaignId,
+  normalizeCampaignUserId,
 } from './campaignAttribution';
 export {
   getFileCategoryFromFile,

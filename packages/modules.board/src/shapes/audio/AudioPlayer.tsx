@@ -55,7 +55,7 @@ export const AudioPlayer = ({ shape }: AudioPlayerProps) => {
   const isSyncActive = useIsSyncPlaybackActive(shape);
   const shouldLoad = isInViewport || isSyncActive;
 
-  const { blobUrl, waveform, status, error } = useAudioLoad(shape, shouldLoad);
+  const { blobUrl, waveform, status, error, retry } = useAudioLoad(shape, shouldLoad);
   const playback = useAudioPlayback(shape, blobUrl);
   const { addTimecode, removeTimecode, updateTimecodeLabel, toggleTimecodeVisibility } =
     useAudioTimecodes(shape, isTutor);
@@ -81,7 +81,7 @@ export const AudioPlayer = ({ shape }: AudioPlayerProps) => {
         className="bg-background-surface border-border-default overflow-hidden rounded-xl border shadow-md"
         style={{ width: shape.props.w, height: AUDIO_SHAPE_HEIGHT }}
       >
-        <AudioPlayerError message={error} />
+        <AudioPlayerError message={error} retry={retry} />
       </div>
     );
   }

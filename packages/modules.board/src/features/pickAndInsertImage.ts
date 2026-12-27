@@ -53,7 +53,7 @@ export async function insertImage(
   const attempt = beginFileUploadAttempt('board', file);
 
   if (!assertBoardUploadAllowed(file, 'image', attempt)) {
-    throw new Error(i18n.t('toast.fileTooLarge', { ns: 'board' }));
+    return;
   }
 
   // До декодирования: файл с сотнями мегапикселей не должен дойти до createImageBitmap.
@@ -64,19 +64,19 @@ export async function insertImage(
       description: oversizedMessage,
       duration: 5000,
     });
-    throw new Error(oversizedMessage);
+    return;
   }
 
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
-  } catch (err) {
+  } catch {
     attempt.reject('upload_error');
     toast.error(i18n.t('toast.imageOpenError', { ns: 'board' }), {
       description: i18n.t('toast.imageReadFailed', { ns: 'board' }),
       duration: 8000,
     });
-    throw err;
+    return;
   }
 
   const { width: w, height: h } = bitmap;

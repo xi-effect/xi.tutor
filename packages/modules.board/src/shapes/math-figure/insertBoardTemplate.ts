@@ -106,6 +106,7 @@ export function prepareMathFigureTool(editor: Editor, kind: MathFigureKind) {
 }
 
 export function insertBoardTemplate(editor: Editor, templateId: BoardTemplateId) {
+  editor.markHistoryStoppingPoint('insert-board-template');
   editor.run(() => {
     switch (templateId) {
       case 'axes':

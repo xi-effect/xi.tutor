@@ -41,6 +41,7 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
           TURBO_UI: stream
+          VITE_APP_RELEASE: sovlium-web@${{ github.sha }}
         run: pnpm run build --filter=${{ inputs.app_name }}
 
       - name: Upload build as an artifact

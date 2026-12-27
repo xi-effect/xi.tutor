@@ -22,7 +22,10 @@ class SocketClient {
           this.socket?.on(event, handler);
         });
       });
-    } else if (!this.socket.connected) {
+    }
+
+    // Socket.IO owns the reconnect loop. Do not start a parallel attempt.
+    if (!this.socket.active) {
       this.socket.connect();
     }
 
@@ -33,8 +36,16 @@ class SocketClient {
    * Отключение от сервера Socket.IO
    */
   disconnect(): void {
-    if (this.socket?.connected) {
-      this.socket.disconnect();
+    const socket = this.socket;
+    this.socket = null;
+    if (!socket) return;
+    const engine = socket.io.engine;
+    socket.disconnect();
+
+    // Engine.IO can defer closing a transport until the first handshake packet.
+    // On logout do not leave that connection open while waiting for the server.
+    if (engine?.readyState === 'closing') {
+      engine.transport.close();
     }
   }
 
@@ -77,17 +88,8 @@ class SocketClient {
    * Отправка события
    */
   emit<T = any>(event: string, data?: T): void {
-    if (this.socket) {
+    if (this.socket?.connected) {
       this.socket.emit(event, data);
-    } else {
-      console.warn('Socket is not connected. Connecting and trying again...');
-      this.connect();
-      // Ждем подключения и отправляем событие
-      setTimeout(() => {
-        if (this.socket) {
-          this.socket.emit(event, data);
-        }
-      }, 100);
     }
   }
 

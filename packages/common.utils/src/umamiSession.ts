@@ -87,6 +87,8 @@ export const trackUmamiSession = async (
     const role = getProductAnalyticsRole(user.default_layout);
     setActivationAnalyticsUser(user.id);
     window.umami.identify(String(user.id), {
+      // Атрибуция рассылки раньше user_id сессии: после входа остаётся id аккаунта.
+      ...getCampaignEventProps(),
       user_id: user.id,
       // null layout на signup — это ещё не роль. Не штампуем 'unknown',
       // иначе регистрация без выбора роли выглядит как потерянная роль.
@@ -94,7 +96,6 @@ export const trackUmamiSession = async (
       onboarding_stage: user.onboarding_stage,
       source,
       client_surface: getUmamiClientSurface(),
-      ...getCampaignEventProps(),
     });
   } catch (error) {
     console.error('Ошибка при трекинге сессии Umami:', error);

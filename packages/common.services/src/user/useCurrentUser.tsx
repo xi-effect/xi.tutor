@@ -13,6 +13,8 @@ export const currentUserQueryKey = [UserQueryKey.Home] as const;
 
 const currentUserQueryOptions = {
   queryKey: currentUserQueryKey,
+  // Не оставляем вход в paused, если сеть пропала между home и единственным повтором.
+  networkMode: 'always' as const,
   retry: shouldRetryCurrentUserQuery,
   retryDelay: currentUserRetryDelay,
   retryOnMount: false,

@@ -1,6 +1,6 @@
 import type { DrAsset } from '@ibodr/draw';
 import { edgeBucket } from './rasterBudget';
-import { getCachedBlobUrl, rememberBlob, resolveAssetUrl } from './resolveAssetUrl';
+import { getCachedBlobUrl, rememberBlob, resolveAssetUrl, retainBlobUrl } from './resolveAssetUrl';
 import { reportBoardProblem } from './boardProblem';
 import { isMemoryConstrainedDevice, maxDecodePixels } from './deviceBudget';
 import { readImageSize } from './imageHeader';
@@ -205,7 +205,31 @@ async function buildDisplayUrl(
     rememberKeepOriginal(cacheKey);
     return originalUrl;
   }
-  return rememberBlob(cacheKey, resized);
+  return rememberBlob(cacheKey, resized, 'preview');
+}
+
+export class BoardImageTooLargeError extends Error {
+  constructor() {
+    super('Board image exceeds the local decode budget');
+    this.name = 'BoardImageTooLargeError';
+  }
+}
+
+type DisplayImageOptions = {
+  guardOriginal?: boolean;
+  ignoreNegativeCache?: boolean;
+};
+
+async function guardOriginalUrl(original: string, signal?: AbortSignal): Promise<string> {
+  // Managed board files resolve to blob URLs. Inspect bytes, not the shape dimensions.
+  // Leave external URLs with no readable metadata unchanged (e.g. legacy CORS-restricted assets).
+  if (!original.startsWith('blob:') && !original.startsWith('data:')) return original;
+  const response = await fetch(original, { signal });
+  if (!response.ok) throw new Error('Board image could not be read');
+  const header = await readImageSize(await response.blob());
+  signal?.throwIfAborted();
+  if (header && header.w * header.h > maxDecodePixels()) throw new BoardImageTooLargeError();
+  return original;
 }
 
 /**
@@ -218,10 +242,35 @@ export async function resolveDisplayImageUrl(
   maxEdge: number | null,
   hint?: ImagePixelsHint,
   signal?: AbortSignal,
+  options?: DisplayImageOptions,
 ): Promise<string> {
   signal?.throwIfAborted();
-  const original = await resolveAssetUrl(src, token);
+  const guard = options?.guardOriginal && isMemoryConstrainedDevice();
+  if (guard && hint && hint.w * hint.h > maxDecodePixels()) {
+    throw new BoardImageTooLargeError();
+  }
+  const original = options?.ignoreNegativeCache
+    ? await resolveAssetUrl(src, token, { ignoreNegativeCache: true })
+    : await resolveAssetUrl(src, token);
   signal?.throwIfAborted();
+  if (!guard) return resolveDisplayVariant(src, original, maxEdge, hint, signal);
+
+  const release = retainBlobUrl(original);
+  try {
+    const url = await resolveDisplayVariant(src, original, maxEdge, hint, signal);
+    return url === original ? await guardOriginalUrl(original, signal) : url;
+  } finally {
+    release();
+  }
+}
+
+async function resolveDisplayVariant(
+  src: string,
+  original: string,
+  maxEdge: number | null,
+  hint?: ImagePixelsHint,
+  signal?: AbortSignal,
+): Promise<string> {
   if (!maxEdge || maxEdge < 32) return original;
   if (!original.startsWith('blob:')) return original;
 
@@ -243,14 +292,17 @@ export async function resolveDisplayImageUrl(
   if (pending) return joinResize(cacheKey, pending, signal);
 
   const job: ResizeJob = { promise: null!, controller: new AbortController(), consumers: 0 };
+  const releaseSource = retainBlobUrl(original);
   job.promise = withResizeSlot(() =>
     buildDisplayUrl(cacheKey, original, bucket, hint, job.controller.signal),
-  ).catch((error) => {
-    if (job.controller.signal.aborted) throw error;
-    rememberKeepOriginal(cacheKey);
-    reportBoardProblem('image-display', error);
-    return original;
-  });
+  )
+    .finally(releaseSource)
+    .catch((error) => {
+      if (job.controller.signal.aborted) throw error;
+      rememberKeepOriginal(cacheKey);
+      reportBoardProblem('image-display', error);
+      return original;
+    });
   inflight.set(cacheKey, job);
   return joinResize(cacheKey, job, signal);
 }

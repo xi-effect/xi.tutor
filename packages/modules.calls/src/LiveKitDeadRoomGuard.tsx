@@ -1,41 +1,25 @@
-import { useEffect } from 'react';
-import { useRoom } from '@xipkg/calls-providers';
-import { useCallStore } from '@xipkg/calls-store';
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { useCallsNavigation, useCallsSession, useRoom } from '@xipkg/calls-providers';
+import { guardRoomConnect } from './guardRoomConnect';
 
-function isDeadLiveKitRoomError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return (
-    message.includes('requested room does not exist') || message.includes('room does not exist')
-  );
-}
-
-/**
- * @xipkg/calls-providers retries `room.connect` after any disconnect while
- * `connect` stays true. A 404 from LiveKit ("requested room does not exist")
- * is terminal, but the grace window treats an in-flight `connecting` attempt
- * as a recovered session — so the client loops forever and floods the console.
- */
 export function LiveKitDeadRoomGuard() {
   const { room } = useRoom();
+  const navigation = useCallsNavigation();
+  const { clearConferenceUiState } = useCallsSession();
+  const { t } = useTranslation('calls');
+  const onMissing = useRef<() => void>(() => {});
+  onMissing.current = () => {
+    clearConferenceUiState();
+    // На странице звонка LiveKitProvider сам вернёт в кабинет при сбросе токена.
+    // На доске остаёмся на месте и убираем только фоновый звонок.
+    if (!navigation.pathnameIncludes('/call/') && navigation.search.call) {
+      navigation.clearCallSearchParam();
+    }
+    toast.error(t('roomUnavailable'), { id: 'call-room-unavailable' });
+  };
 
-  useEffect(() => {
-    const originalConnect = room.connect.bind(room);
-
-    room.connect = (async (...args: Parameters<typeof room.connect>) => {
-      try {
-        return await originalConnect(...args);
-      } catch (error) {
-        if (isDeadLiveKitRoomError(error)) {
-          useCallStore.getState().updateStore('connect', false);
-        }
-        throw error;
-      }
-    }) as typeof room.connect;
-
-    return () => {
-      room.connect = originalConnect;
-    };
-  }, [room]);
-
+  useEffect(() => guardRoomConnect(room, () => onMissing.current()), [room]);
   return null;
 }

@@ -1046,6 +1046,7 @@ export type ProductAnalyticsEventMap = {
   };
   campaign_visit: BaseProps & {
     campaign_id: string;
+    user_id?: number;
   };
 
   desktop_remote_control: {

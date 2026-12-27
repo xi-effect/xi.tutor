@@ -80,6 +80,37 @@
   max-width: 100%;
 }
 
+/*
+ * Глифы считаются по файлу шрифта, а не по сетке пикселей экрана.
+ * Иначе при разной плотности (ноутбук 150% и монитор 100%) строка
+ * на одном устройстве ещё влезает, а на другом переносится.
+ * Класс .dr-text есть и у скрытого замера, и у текста на доске.
+ */
+.dr-text {
+  text-rendering: geometricPrecision;
+  font-optical-sizing: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/*
+ * Автоширина: перенос только по Enter. Мягкий перенос здесь ошибка замера —
+ * на другом экране последнее слово срывается на следующую строку.
+ */
+[data-board-autosize='true'] .dr-text-shape-label,
+[data-board-autosize='true'] .dr-text-shape-label .dr-text,
+[data-board-autosize='true'] .dr-text-shape-label .dr-rich-text,
+[data-board-autosize='true'] .dr-text-shape-label .ProseMirror {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+[data-board-autosize='true'] .dr-text-shape-label__inner > .dr-text-shape.tl-text-content {
+  max-width: none;
+  width: max-content;
+}
+
 .dr-text-label__inner > .tl-text-input,
 .dr-text-label__inner > .dr-rich-text.tl-text-input,
 .dr-text-shape-label__inner > .tl-text-input,

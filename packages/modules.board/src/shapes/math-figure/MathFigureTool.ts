@@ -39,6 +39,8 @@ export class MathFigureTool extends StateNode {
       y: this.editor.inputs.currentPagePoint.y,
     };
 
+    this.editor.markHistoryStoppingPoint(`creating_math_figure:${this.currentShapeId}`);
+
     const kindValue = this.editor.getStyleForNextShape(MathFigureKindStyle);
     const kind = isMathFigureKind(kindValue) ? kindValue : 'cube';
     this.kind = kind;

@@ -10,75 +10,67 @@ type FileShape = {
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, VERSION);
-
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error('File storage upgrade blocked'));
+    };
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME);
-      }
+      if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
     };
-
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      // После onblocked запрос всё ещё может завершиться в другой вкладке.
+      if (blocked) db.close();
+      else resolve(db);
+    };
+    request.onerror = () => reject(request.error ?? new Error('Cannot open file storage'));
   });
 }
 
-export async function initFileDB() {
-  await openDB();
+async function transact<T>(
+  mode: IDBTransactionMode,
+  operation: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const db = await openDB();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, mode);
+      const request = operation(tx.objectStore(STORE_NAME));
+      // Успех запроса ещё не означает, что транзакция зафиксирована.
+      tx.oncomplete = () => resolve(request.result);
+      tx.onerror = () => reject(request.error ?? tx.error ?? new Error('File storage error'));
+      tx.onabort = () => reject(tx.error ?? new Error('File storage transaction aborted'));
+    });
+  } finally {
+    db.close();
+  }
 }
 
 export async function saveFileToDB(key: string, { file, token }: FileShape) {
-  const db = await openDB();
-
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-
-    store.put({ file, token }, key);
-
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  await transact('readwrite', (store) => store.put({ file, token }, key));
 }
 
-export async function getFileFromDB(key: string): Promise<FileShape | undefined> {
-  const db = await openDB();
+// Доску могли закрыть, пока сервер отвечал. Для восстановления карточки
+// нужен только полученный идентификатор, без содержимого файла и токена.
+export async function saveUploadedFileId(key: string, fileId: string) {
+  try {
+    await transact('readwrite', (store) => store.put({ fileId }, key));
+  } catch {
+    console.warn('Не удалось сохранить результат отправки после закрытия доски');
+  }
+}
 
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-
-    const request = store.get(key);
-
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+export function getFileFromDB(key: string): Promise<FileShape | { fileId: string } | undefined> {
+  return transact('readonly', (store) => store.get(key));
 }
 
 export async function deleteFileFromDB(key: string) {
-  const db = await openDB();
-
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-
-    store.delete(key);
-
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  await transact('readwrite', (store) => store.delete(key));
 }
 
 export async function getAllFileKeys(): Promise<string[]> {
-  const db = await openDB();
-
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-
-    const request = store.getAllKeys();
-
-    request.onsuccess = () => resolve(request.result as string[]);
-    request.onerror = () => reject(request.error);
-  });
+  const keys = await transact('readonly', (store) => store.getAllKeys());
+  return keys.filter((key): key is string => typeof key === 'string');
 }

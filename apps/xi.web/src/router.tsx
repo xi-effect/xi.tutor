@@ -69,7 +69,7 @@ declare module '@tanstack/react-router' {
     read_notification_id?: string;
     /** Возврат из ЮKassa на страницу результата оплаты */
     payment_id?: string;
-    /** Глобальная модалка. `cancelled-automatic-payment` открывает неоплаченный счёт вместе с payment_id. */
+    /** Глобальная модалка. `cancelled-automatic-payment` открывает неоплаченный счёт вместе с payment_id. `new-year-promo` открывает новогодние скидки. */
     modal?: string;
     /** Срок подписки: monthly | quarterly | semiyearly | yearly. Старые ссылки: month, months, year, 90, 180. */
     period?: string;

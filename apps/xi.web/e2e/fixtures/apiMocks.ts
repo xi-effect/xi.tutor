@@ -8,9 +8,10 @@ async function fulfillJson(route: Route, status: number, body: unknown) {
     status,
     contentType: 'application/json',
     headers: {
-      'Access-Control-Allow-Origin': 'http://localhost:5173',
+      'Access-Control-Allow-Origin': new URL(process.env.E2E_BASE_URL ?? 'http://localhost:5173')
+        .origin,
       'Access-Control-Allow-Credentials': 'true',
-      'Access-Control-Allow-Headers': 'content-type',
+      'Access-Control-Allow-Headers': 'content-type, x-testing',
       'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
     },
     body: JSON.stringify(body),
@@ -21,9 +22,10 @@ async function fulfillCorsPreflight(route: Route) {
   await route.fulfill({
     status: 204,
     headers: {
-      'Access-Control-Allow-Origin': 'http://localhost:5173',
+      'Access-Control-Allow-Origin': new URL(process.env.E2E_BASE_URL ?? 'http://localhost:5173')
+        .origin,
       'Access-Control-Allow-Credentials': 'true',
-      'Access-Control-Allow-Headers': 'content-type',
+      'Access-Control-Allow-Headers': 'content-type, x-testing',
       'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
     },
   });
@@ -34,6 +36,7 @@ type HomeController = {
   user: MockUser;
   getStage?: () => string;
   remainingNetworkFailures: number;
+  remainingServerFailures: number;
 };
 
 const homeState = new WeakMap<Page, HomeController>();
@@ -45,6 +48,7 @@ async function ensureHomeMock(page: Page) {
     mode: 'unauthenticated',
     user: mockUser(),
     remainingNetworkFailures: 0,
+    remainingServerFailures: 0,
   };
   homeState.set(page, state);
 
@@ -63,6 +67,12 @@ async function ensureHomeMock(page: Page) {
 
     if (!current || current.mode === 'unauthenticated') {
       await fulfillJson(route, 401, { detail: 'Not authenticated' });
+      return;
+    }
+
+    if (current.remainingServerFailures > 0) {
+      current.remainingServerFailures -= 1;
+      await fulfillJson(route, 503, { detail: 'Profile temporarily unavailable' });
       return;
     }
 
@@ -91,6 +101,7 @@ export async function mockUnauthenticatedSession(page: Page) {
   const state = homeState.get(page)!;
   state.mode = 'unauthenticated';
   state.remainingNetworkFailures = 0;
+  state.remainingServerFailures = 0;
 }
 
 export async function mockAuthenticatedSession(page: Page, user: MockUser = mockUser()) {
@@ -100,6 +111,7 @@ export async function mockAuthenticatedSession(page: Page, user: MockUser = mock
   state.user = user;
   state.getStage = undefined;
   state.remainingNetworkFailures = 0;
+  state.remainingServerFailures = 0;
 }
 
 /** Сессия валидна, но первые N запросов home падают как обрыв сети. */
@@ -120,7 +132,8 @@ export async function mockHomeAfterAuth(page: Page, user: MockUser) {
   state.getStage = undefined;
 
   return {
-    markAuthenticated: () => {
+    markAuthenticated: (failedHomeRequests = 0) => {
+      state.remainingServerFailures = failedHomeRequests;
       state.mode = 'authenticated';
     },
   };

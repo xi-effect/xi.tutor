@@ -543,6 +543,7 @@
     "hideFromStudents": "Hide from students",
     "showToStudents": "Show to students",
     "delete": "Delete",
+    "accessDenied": "You do not have access to this audio file",
     "loadError": "Failed to load audio",
     "enableSound": "Turn sound on",
     "enableSoundHint": "Phones and tablets play sound only after a tap"
@@ -551,6 +552,7 @@
     "downloadStarted": "Download started...",
     "noConnection": "No connection",
     "loading": "Loading...",
+    "imageTooLargeToDisplay": "This image is too large for this device",
     "loadFailed": "Failed to load",
     "heavyImage": "Image hidden to keep the device responsive. Select it or zoom in",
     "crashedImage": "Couldn't display: the tab crashed last time. Tap to try again",
@@ -629,6 +631,7 @@
     "fileUploadSuccess": "File uploaded successfully",
     "fileUploadError": "File upload error",
     "fileUploadFailed": "Failed to upload file",
+    "fileNotQueued": "Could not save this file for retry. Select it again when you are online.",
     "offlineUpload": "No network connection; upload will continue when connected",
     "fileLimitTitle": "File limit",
     "fileLimitDesc": "The board can have at most {{max}} files.",
@@ -861,6 +864,9 @@
     }
   },
   "problem": {
+    "missingDocument": "This board is missing or unavailable. Check the link and your access permissions.",
+    "connection": "Could not connect to the board.",
+    "retry": "Try again",
     "board": "The board failed to open. Refresh the page.",
     "activity": "The activity failed to open"
   }

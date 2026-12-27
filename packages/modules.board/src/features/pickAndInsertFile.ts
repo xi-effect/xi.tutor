@@ -1,8 +1,10 @@
 import { Editor, DrShapeId } from '@ibodr/draw';
 import { toast } from 'sonner';
 import {
-  deleteFileFromDB,
+  discardQueuedFile,
+  withFileUpload,
   saveFileToDB,
+  saveUploadedFileId,
   uploadFileIdRequest,
   type RetryRequest,
 } from 'common.services';
@@ -74,97 +76,109 @@ export async function insertFile(
 
   editor.setSelectedShapes([shapeId]);
   Promise.resolve().then(() => {
-    editor.zoomToSelection({ animation: { duration: 200 } });
+    if (!editor.isDisposed && editor.getShape(shapeId))
+      editor.zoomToSelection({ animation: { duration: 200 } });
   });
 
-  await saveFileToDB(shapeId, { file, token });
-
-  try {
+  await withFileUpload(shapeId, async () => {
+    const saved = await saveFileToDB(shapeId, { file, token }).then(
+      () => true,
+      () => false,
+    );
+    if (editor.isDisposed) {
+      attempt.reject('unknown');
+      return;
+    }
     if (!editor.getShape(shapeId)) {
       attempt.reject('unknown');
-      void deleteFileFromDB(shapeId);
+      if (saved) await discardQueuedFile(shapeId);
       return;
     }
 
-    runWithoutHistory(editor, () => {
-      editor.updateShape<FileShape>({
-        id: shapeId,
-        type: 'file',
-        props: {
-          status: 'loading',
-        },
+    let fileId: string;
+    try {
+      fileId = await uploadFileIdRequest({ file, token });
+    } catch (err) {
+      rejectFileUploadFromError(attempt, err, {
+        fileSize: file.size,
+        maxBytes: getMaxFileBytes(),
       });
-    });
+      if (editor.isDisposed) return;
+      if (!editor.getShape(shapeId)) {
+        if (saved) await discardQueuedFile(shapeId);
+        return;
+      }
+      const isOffline = !navigator.onLine;
 
-    const fileId = await uploadFileIdRequest({ file, token });
-    void deleteFileFromDB(shapeId);
+      if (isNonRetryableBoardUploadError(err, file, getMaxFileBytes())) {
+        runWithoutHistory(editor, () => {
+          editor.deleteShapes([shapeId]);
+        });
+        if (saved) await discardQueuedFile(shapeId);
+        toastBoardUploadError(err, file, getMaxFileBytes(), {
+          sizeDescKey: 'toast.fileSizeDesc',
+          failedTitleKey: 'toast.fileUploadError',
+          failedDescKey: 'toast.fileUploadFailed',
+        });
+        return;
+      }
 
-    runWithoutHistory(editor, () => {
-      editor.updateShape<FileShape>({
-        id: shapeId,
-        type: 'file',
-        props: {
-          src: fileId,
-          status: 'uploaded',
-        },
+      runWithoutHistory(editor, () => {
+        editor.updateShape<FileShape>({
+          id: shapeId,
+          type: 'file',
+          props: {
+            status: isOffline && saved ? 'offline' : 'error',
+          },
+        });
       });
-    });
+
+      if (saved) {
+        addToQueue({
+          shapeId,
+          retryCount: 0,
+          maxRetries: 5,
+          token,
+        });
+      }
+
+      if (!saved) {
+        toast.error(i18n.t('toast.fileUploadError', { ns: 'board' }), {
+          description: i18n.t('toast.fileNotQueued', { ns: 'board' }),
+          duration: 5000,
+        });
+      } else if (isOffline) {
+        toast.error(i18n.t('toast.fileUploadError', { ns: 'board' }), {
+          description: i18n.t('toast.offlineUpload', { ns: 'board' }),
+          duration: 5000,
+        });
+      } else {
+        toastBoardUploadError(err, file, getMaxFileBytes(), {
+          sizeDescKey: 'toast.fileSizeDesc',
+          failedTitleKey: 'toast.fileUploadError',
+          failedDescKey: 'toast.fileUploadFailed',
+        });
+      }
+      return;
+    }
 
     attempt.succeed();
-    toast.success(i18n.t('toast.fileUploadSuccess', { ns: 'board' }), { duration: 5000 });
-  } catch (err) {
-    rejectFileUploadFromError(attempt, err, {
-      fileSize: file.size,
-      maxBytes: getMaxFileBytes(),
-    });
-    if (!editor.getShape(shapeId)) return;
-    const isOffline = !navigator.onLine;
-
-    if (!isOffline && isNonRetryableBoardUploadError(err, file, getMaxFileBytes())) {
-      runWithoutHistory(editor, () => {
-        editor.deleteShapes([shapeId]);
-      });
-      void deleteFileFromDB(shapeId);
-      toastBoardUploadError(err, file, getMaxFileBytes(), {
-        sizeDescKey: 'toast.fileSizeDesc',
-        failedTitleKey: 'toast.fileUploadError',
-        failedDescKey: 'toast.fileUploadFailed',
-      });
+    if (editor.isDisposed) {
+      await saveUploadedFileId(shapeId, fileId);
       return;
     }
-
-    runWithoutHistory(editor, () => {
-      editor.updateShape<FileShape>({
-        id: shapeId,
-        type: 'file',
-        props: {
-          status: isOffline ? 'offline' : 'error',
-        },
+    if (editor.getShape(shapeId)) {
+      runWithoutHistory(editor, () => {
+        editor.updateShape<FileShape>({
+          id: shapeId,
+          type: 'file',
+          props: { src: fileId, status: 'uploaded' },
+        });
       });
-    });
-
-    addToQueue({
-      shapeId,
-      retryCount: 0,
-      maxRetries: 5,
-      token,
-    });
-
-    console.error('[insertFile] Upload failed:', err);
-
-    if (isOffline) {
-      toast.error(i18n.t('toast.fileUploadError', { ns: 'board' }), {
-        description: i18n.t('toast.offlineUpload', { ns: 'board' }),
-        duration: 5000,
-      });
-    } else {
-      toastBoardUploadError(err, file, getMaxFileBytes(), {
-        sizeDescKey: 'toast.fileSizeDesc',
-        failedTitleKey: 'toast.fileUploadError',
-        failedDescKey: 'toast.fileUploadFailed',
-      });
+      toast.success(i18n.t('toast.fileUploadSuccess', { ns: 'board' }), { duration: 5000 });
     }
-  }
+    if (saved) await discardQueuedFile(shapeId);
+  });
 }
 
 function validateFile(

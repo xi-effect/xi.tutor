@@ -1,0 +1,81 @@
+.new-year-promo-flake {
+  transform: rotate(var(--flake-angle));
+}
+
+.new-year-promo-flake-main {
+  --flake-angle: 12deg;
+  --flake-offset-x: 9px;
+}
+
+.new-year-promo-flake-side {
+  --flake-angle: -16deg;
+  --flake-offset-x: 5px;
+  --flake-delay: 80ms;
+}
+
+.new-year-promo-flake-small {
+  --flake-angle: 25deg;
+  --flake-offset-x: 3px;
+  --flake-delay: 160ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .new-year-promo-trigger:focus-visible .new-year-promo-trigger-flake {
+    animation: new-year-promo-twinkle 600ms ease-in-out;
+  }
+
+  .new-year-promo-flake {
+    animation: new-year-promo-flurry 1050ms cubic-bezier(0.2, 0.65, 0.25, 1) var(--flake-delay, 0ms)
+      both;
+  }
+
+  .new-year-promo-value {
+    animation: new-year-promo-price-in 210ms ease-out both;
+  }
+
+  @media (hover: hover) {
+    .new-year-promo-trigger:hover .new-year-promo-trigger-flake {
+      animation: new-year-promo-twinkle 600ms ease-in-out;
+    }
+  }
+}
+
+@keyframes new-year-promo-twinkle {
+  0%,
+  100% {
+    transform: rotate(0) scale(1);
+  }
+
+  42% {
+    transform: rotate(19deg) scale(1.16);
+  }
+
+  72% {
+    transform: rotate(-6deg) scale(1.03);
+  }
+}
+
+@keyframes new-year-promo-flurry {
+  from {
+    opacity: 0;
+    transform: translate(var(--flake-offset-x), -17px) rotate(calc(var(--flake-angle) - 24deg))
+      scale(0.91);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(0, 0) rotate(var(--flake-angle)) scale(1);
+  }
+}
+
+@keyframes new-year-promo-price-in {
+  from {
+    opacity: 0.55;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

@@ -36,6 +36,11 @@ export class ConferenceController {
     return Boolean(this.view) && this.view?.webContents === contents;
   }
 
+  getRecordingWriter(): WebContents | null {
+    const contents = this.view?.webContents;
+    return contents && !contents.isDestroyed() ? contents : null;
+  }
+
   /** Сообщение в рендерер конференции, где живёт LiveKit. */
   postToConference(channel: string, payload: unknown): boolean {
     if (!this.view || this.view.webContents.isDestroyed()) return false;

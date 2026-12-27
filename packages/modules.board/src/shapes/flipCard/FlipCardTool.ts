@@ -15,6 +15,7 @@ export class FlipCardTool extends StateNode {
     const size = this.editor.getStyleForNextShape(DefaultSizeStyle);
     const id = createShapeId();
 
+    this.editor.markHistoryStoppingPoint(`creating_flip_card:${id}`);
     this.editor.createShape({
       id,
       type: 'flip-card',

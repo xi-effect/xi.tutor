@@ -19,11 +19,14 @@ import {
   resolveSrcForSvgExport,
 } from '../../utils/shapeSvgExport';
 import { isDisplayableAssetUrl } from '../../utils/storedFileSrc';
-import { resolveAssetUrl } from '../../utils/resolveAssetUrl';
 import { useRetainedBlobUrl } from '../../utils/useRetainedBlobUrl';
 import { useImageQuality } from '../../utils/useImageBudget';
 import { estimateImageDisplayPixels, IMAGE_LOW_QUALITY_EDGE } from '../../utils/imageBudget';
-import { staticImagePixels } from '../../utils/displayImage';
+import {
+  BoardImageTooLargeError,
+  resolveDisplayImageUrl,
+  staticImagePixels,
+} from '../../utils/displayImage';
 import { useOcrProcessingStore } from '../../ocr';
 
 export class CustomImageShapeUtil extends DrawImageShapeUtil {
@@ -294,7 +297,7 @@ const CustomImageShapeContent = memo(function CustomImageShapeContent({
   const editor = useEditor();
 
   const { w } = getUncroppedSize(shape.props, shape.props.crop);
-  const { asset, url } = useBoardImageAsset({
+  const { asset, url, blocked, culled, maxEdge, assetWidth, assetHeight } = useBoardImageAsset({
     shapeId: shape.id,
     assetId: shape.props.assetId,
     width: w,
@@ -307,6 +310,7 @@ const CustomImageShapeContent = memo(function CustomImageShapeContent({
   const [imgError, setImgError] = useState(false);
   const [retryUrl, setRetryUrl] = useState<string | null>(null);
   const [retryExhausted, setRetryExhausted] = useState(false);
+  const [blockedRetrySrc, setBlockedRetrySrc] = useState<string | null>(null);
   const isAnimated = asset && getIsAnimated(editor, asset.id);
   const assetSrc = typeof asset?.props.src === 'string' ? asset.props.src : '';
   useEffect(() => {
@@ -317,7 +321,8 @@ const CustomImageShapeContent = memo(function CustomImageShapeContent({
     setImgError(false);
   }, [assetSrc, shape.props.assetId]);
   const hookUrl = isDisplayableAssetUrl(url) ? url : null;
-  const resolvedUrl = hookUrl ?? retryUrl;
+  const displayBlocked = blocked || Boolean(!hookUrl && assetSrc && blockedRetrySrc === assetSrc);
+  const resolvedUrl = displayBlocked ? null : (hookUrl ?? retryUrl);
 
   useEffect(() => {
     setImgError(false);
@@ -325,32 +330,48 @@ const CustomImageShapeContent = memo(function CustomImageShapeContent({
 
   useEffect(() => {
     const needsRetry =
-      Boolean(assetSrc) && !isDisplayableAssetUrl(assetSrc) && (!hookUrl || imgError);
+      !culled &&
+      !displayBlocked &&
+      Boolean(assetSrc) &&
+      !isDisplayableAssetUrl(assetSrc) &&
+      (!hookUrl || imgError);
     if (!needsRetry) {
       setRetryExhausted(false);
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
     const delays = [400, 1000, 2000, 4000];
     let attempt = 0;
     let timer = 0;
 
     const run = async () => {
       const token = getBoardStorageToken();
-      if (!token || cancelled) return;
+      if (!token || controller.signal.aborted) return;
       try {
-        const resolved = await resolveAssetUrl(assetSrc, token, { ignoreNegativeCache: true });
-        if (!cancelled && isDisplayableAssetUrl(resolved)) {
+        const resolved = await resolveDisplayImageUrl(
+          assetSrc,
+          token,
+          maxEdge,
+          assetWidth && assetHeight ? { w: assetWidth, h: assetHeight } : undefined,
+          controller.signal,
+          { guardOriginal: true, ignoreNegativeCache: true },
+        );
+        if (!controller.signal.aborted && isDisplayableAssetUrl(resolved)) {
           setRetryUrl(resolved);
           setImgError(false);
           setRetryExhausted(false);
           return;
         }
-      } catch {
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        if (error instanceof BoardImageTooLargeError) {
+          setBlockedRetrySrc(assetSrc);
+          return;
+        }
         // storage ещё не отдал файл или токен не подошёл
       }
-      if (cancelled) return;
+      if (controller.signal.aborted) return;
       if (attempt >= delays.length) {
         setRetryExhausted(true);
         return;
@@ -360,10 +381,10 @@ const CustomImageShapeContent = memo(function CustomImageShapeContent({
 
     timer = window.setTimeout(run, delays[0]);
     return () => {
-      cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [hookUrl, assetSrc, imgError]);
+  }, [hookUrl, assetSrc, imgError, culled, displayBlocked, maxEdge, assetWidth, assetHeight]);
 
   useEffect(() => {
     if (resolvedUrl && isAnimated) {
@@ -390,11 +411,12 @@ const CustomImageShapeContent = memo(function CustomImageShapeContent({
 
   const containerStyle = getCroppedContainerStyle(shape);
   const nextSrc = resolvedUrl && resolvedUrl !== loadedUrl ? resolvedUrl : null;
-  const loadedSrc = reduceMotion ? staticFrameSrc : loadedUrl;
+  const loadedSrc = displayBlocked ? null : reduceMotion ? staticFrameSrc : loadedUrl;
 
-  const isResolving = !resolvedUrl && !!assetSrc && !retryExhausted;
+  const isResolving = !displayBlocked && !resolvedUrl && !!assetSrc && !retryExhausted;
   const isMissing = !resolvedUrl && !assetSrc && !asset;
-  const showError = (isMissing || retryExhausted || (imgError && !isResolving)) && !loadedSrc;
+  const showError =
+    (displayBlocked || isMissing || retryExhausted || (imgError && !isResolving)) && !loadedSrc;
 
   const crossOrigin = isAnimated ? ('anonymous' as const) : undefined;
 
@@ -450,7 +472,9 @@ const CustomImageShapeContent = memo(function CustomImageShapeContent({
           <div className="text-text-secondary pointer-events-none flex flex-col items-center gap-1.5">
             <BrokenImageIcon />
             <span className="text-[11px] select-none">
-              {i18n.t('file.loadFailed', { ns: 'board' })}
+              {i18n.t(displayBlocked ? 'file.imageTooLargeToDisplay' : 'file.loadFailed', {
+                ns: 'board',
+              })}
             </span>
           </div>
         </div>

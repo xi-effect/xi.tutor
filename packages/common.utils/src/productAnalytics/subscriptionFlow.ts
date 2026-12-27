@@ -10,6 +10,7 @@ const LOCAL_EXTENSION_KEY = 'subscription_local_period_extension';
 
 const SOURCES: readonly SubscriptionAnalyticsSource[] = [
   'expiry_notice',
+  'new_year_promo',
   'settings',
   'pricing',
   'product_limit',

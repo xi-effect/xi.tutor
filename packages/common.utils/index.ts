@@ -71,6 +71,7 @@ export {
   resetTrackOnceKeys,
   captureCampaignAttribution,
   getCampaignId,
+  getCampaignUserId,
   trackProductLimitReached,
   trackFileSizeLimitReached,
   trackFileSizeLimitFromUploadError,
@@ -288,3 +289,4 @@ export {
   getAppWeekdayIndex,
   type ZonedDateParts,
 } from './src/appTimeZone';
+export { reportCallProblem, setCallProblemReporter } from './src/callProblem';

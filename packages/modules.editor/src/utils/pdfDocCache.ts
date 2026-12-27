@@ -22,12 +22,15 @@ export const pdfDocCache = {
 
     const loadPromise = pdfjsLib.getDocument(blobUrl).promise.then((doc) => {
       cache.set(blobUrl, { doc, refs: 1 });
-      pendingLoads.delete(blobUrl);
       return doc;
     });
 
     pendingLoads.set(blobUrl, loadPromise);
-    return loadPromise;
+    try {
+      return await loadPromise;
+    } finally {
+      pendingLoads.delete(blobUrl);
+    }
   },
 
   release(blobUrl: string) {

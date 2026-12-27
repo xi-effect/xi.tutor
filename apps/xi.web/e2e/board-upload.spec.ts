@@ -39,18 +39,44 @@ test.describe('Доска — загрузка файлов', () => {
     expect(kindSpecific).toEqual([]);
   });
 
-  test('отправляет pdf на ту же generic ручку', async ({ page }) => {
+  test('читает PDF локальным worker и отправляет на общий endpoint', async ({ page }) => {
+    const pdf = await page.pdf();
+    const workers: string[] = [];
+    page.on('worker', (worker) => workers.push(worker.url()));
+    await page.route('https://unpkg.com/**', (route) => route.abort());
     await openBoard(page);
     const uploaded = await mockContentFileUploads(page);
 
+    await page.route(
+      '**/content-service/files/11111111-1111-4111-8111-111111111111**',
+      async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        await route.fulfill({
+          contentType: 'application/pdf',
+          body: pdf,
+          headers: {
+            'Access-Control-Allow-Origin': new URL(page.url()).origin,
+            'Access-Control-Allow-Credentials': 'true',
+          },
+        });
+      },
+    );
     await pickBoardFile(page, {
       name: 'notes.pdf',
       mimeType: 'application/pdf',
-      buffer: Buffer.from('%PDF-1.1\ntrailer\n%%EOF\n'),
+      buffer: pdf,
     });
 
     await expect.poll(() => uploaded.length).toBeGreaterThan(0);
     expect(uploaded[0]?.url).toContain('/content-service/files/');
+    await expect(
+      page.locator('.dr-shape[data-shape-type="pdf"] img[src^="blob:"]').first(),
+    ).toBeVisible();
+    expect(
+      workers.some(
+        (url) => url.startsWith(new URL(page.url()).origin + '/') && url.includes('pdf.worker'),
+      ),
+    ).toBe(true);
   });
 
   test('отправляет pptx с octet-stream на generic ручку', async ({ page }) => {

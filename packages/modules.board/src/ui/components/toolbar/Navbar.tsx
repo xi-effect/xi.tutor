@@ -13,7 +13,7 @@ import { ActivityPicker } from '../../../activities';
 import { useDrawStore } from '../../../store';
 import { useDrawStyles, useHotkeys } from '../../../hooks';
 import { NavbarButton } from '../shared';
-import { initFileDB, useRetryFileQueue } from 'common.services';
+import { useRetryFileQueue } from 'common.services';
 import { getMaxFileBytes, isStorageQuotaReached } from 'common.subscription';
 import { boardChromeZClass, boardPanelClass } from '../../boardTheme';
 import { useBoardChrome } from '../../useBoardChrome';
@@ -134,45 +134,27 @@ export const Navbar = track(({ token }: { token: string }) => {
   useEffect(() => {
     if (!isOnline) return;
 
-    (async () => {
-      const { uploaded, failed } = await processQueue({
-        hasShape: (shapeId) => Boolean(editor.getShape(shapeId)),
-        canUpload: () => !isStorageQuotaReached(),
-        maxBytes: getMaxFileBytes,
-      });
-
-      uploaded.forEach(({ fileId, shapeId }) => {
-        if (!editor.getShape(shapeId)) return;
-
+    void processQueue({
+      getState: (id) => {
+        if (editor.isDisposed) return 'closed';
+        const shape = editor.getShape(id);
+        if (shape?.type !== 'file') return undefined;
+        return shape.props.src ? 'uploaded' : 'pending';
+      },
+      canUpload: () => !isStorageQuotaReached(),
+      maxBytes: getMaxFileBytes,
+      onUploaded: (id, fileId) => {
         runWithoutHistory(editor, () => {
-          editor.updateShape({
-            id: shapeId,
-            type: 'file',
-            props: {
-              src: fileId,
-              status: 'uploaded',
-            },
-          });
+          editor.updateShape({ id, type: 'file', props: { src: fileId, status: 'uploaded' } });
         });
-      });
-
-      failed.forEach((shapeId) => {
-        if (!editor.getShape(shapeId)) return;
-
+      },
+      onFailed: (id) => {
         runWithoutHistory(editor, () => {
-          editor.updateShape({
-            id: shapeId,
-            type: 'file',
-            props: { status: 'error' },
-          });
+          editor.updateShape({ id, type: 'file', props: { status: 'error' } });
         });
-      });
-    })();
+      },
+    }).catch(() => console.warn('Не удалось восстановить очередь файлов доски'));
   }, [isOnline, processQueue, editor]);
-
-  useEffect(() => {
-    initFileDB();
-  }, []);
 
   useHotkeys();
 

@@ -121,8 +121,23 @@ export type LessonRecordingCommand =
 
 export type LessonRecordingStatus =
   | { phase: 'recording'; startedAt: number }
-  | { phase: 'saved'; sizeBytes: number; format: string; filename: string }
-  | { phase: 'error'; reason: string }
+  | {
+      phase: 'saved';
+      sizeBytes: number;
+      format: string;
+      filename: string;
+      fileId?: string;
+      folder?: string;
+      webmPreparation?: 'seekable' | 'original';
+    }
+  | {
+      phase: 'error';
+      reason: string;
+      /** Main adds the file details only when a nonempty partial recording was found. */
+      fileId?: string;
+      filename?: string;
+      folder?: string;
+    }
   | { phase: 'idle' };
 
 export interface LessonRecordingPresenceEvent {
@@ -222,7 +237,12 @@ export interface SovliumDesktopAPI {
     armSystemAudio(): Promise<void>;
     open(input: LessonRecordingOpenRequest): Promise<LessonRecordingOpenResult>;
     write(input: { fileId: string; bytes: Uint8Array }): Promise<boolean>;
-    close(input: { fileId: string }): Promise<{ sizeBytes: number } | null>;
+    close(input: { fileId: string; durationMs?: number }): Promise<{
+      sizeBytes: number;
+      filename?: string;
+      webmPreparation?: 'seekable' | 'original';
+    } | null>;
+    reveal?(input: { fileId: string }): Promise<boolean>;
     discard(input: { fileId: string }): Promise<void>;
     requestStop(): Promise<void>;
     reportStatus(status: LessonRecordingStatus): Promise<void>;

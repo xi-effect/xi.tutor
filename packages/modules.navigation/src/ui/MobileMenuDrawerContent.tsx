@@ -17,6 +17,7 @@ import { useCallStore } from 'modules.calls';
 import { useMenuStore } from '../store';
 import { cn } from '@xipkg/utils';
 import { MaintenanceNotice } from './MaintenanceNotice';
+import { NewYearPromoNotice, type OpenNewYearPromo } from './NewYearPromoNotice';
 import { SubscriptionExpiryNotice } from './SubscriptionExpiryNotice';
 import { UnpaidRenewalNotice } from './UnpaidRenewalNotice';
 
@@ -31,7 +32,13 @@ type MenuItem = {
   icon: React.ComponentType<{ className?: string }>;
 };
 
-export const MobileMenuDrawerContent = ({ onClose }: { onClose: () => void }) => {
+export const MobileMenuDrawerContent = ({
+  onClose,
+  onOpenPromo,
+}: {
+  onClose: () => void;
+  onOpenPromo?: OpenNewYearPromo;
+}) => {
   const { t } = useTranslation('navigation');
   const { close } = useMenuStore();
   const { data: user } = useCurrentUser();
@@ -82,7 +89,7 @@ export const MobileMenuDrawerContent = ({ onClose }: { onClose: () => void }) =>
   };
 
   return (
-    <div className="dark:bg-background-surface flex flex-col gap-5 rounded-t-2xl">
+    <div className="dark:bg-background-surface flex max-h-[calc(100dvh-6rem)] flex-col gap-5 overflow-y-auto rounded-t-2xl">
       <div className="flex flex-col gap-3">
         {menuItems.map((item) => {
           const isActive = getIsActive(item.url);
@@ -137,6 +144,7 @@ export const MobileMenuDrawerContent = ({ onClose }: { onClose: () => void }) =>
           }}
         />
       )}
+      {onOpenPromo && <NewYearPromoNotice onOpen={onOpenPromo} mobile />}
       <MaintenanceNotice collapsedFallback={false} />
 
       <div className="flex items-center justify-between gap-3">

@@ -18,6 +18,7 @@ export class EmojiTool extends StateNode {
     const emoji = isAllowedEmoji(nextEmoji) ? nextEmoji : '😀';
     const id = createShapeId();
 
+    this.editor.markHistoryStoppingPoint(`creating_emoji:${id}`);
     this.editor.createShape({
       id,
       type: 'emoji',

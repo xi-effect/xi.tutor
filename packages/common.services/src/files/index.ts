@@ -20,11 +20,11 @@ export { useAttachFileToYDoc, attachFileToYDocRequest } from './useAttachFileToY
 export type { AttachFileToYDocVars } from './useAttachFileToYDoc';
 export { useRetryFileQueue, type RetryRequest } from './useRetryFileQueue';
 export {
+  saveUploadedFileId,
   saveFileToDB,
   getFileFromDB,
   deleteFileFromDB,
   getAllFileKeys,
-  initFileDB,
 } from './fileStorage';
 export {
   MAX_FILENAME_LENGTH,
@@ -32,3 +32,4 @@ export {
   isFileNameTooLong,
   assertValidFileName,
 } from './validateFileName';
+export { withFileUpload, discardQueuedFile } from './fileUploadQueue';

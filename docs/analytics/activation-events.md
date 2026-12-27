@@ -48,7 +48,7 @@
 - `event_version: 1`
 - `activation_flow_id` — если в этой вкладке есть незавершённый signup или flow уже привязан к текущему пользователю. Завершённый id другого `user_id` не подмешивается.
 
-`user_id` передаётся через `umami.identify(String(user.id), …)` — distinct id для склейки сессий — и дублируется в session properties. В каждом event payload его нет. Рядом уходят `role`, `onboarding_stage`, `source` и `client_surface` (`web` / `pwa` / `electron` / `native`). `display_name` в identify не передаётся.
+`user_id` передаётся через `umami.identify(String(user.id), …)` — distinct id для склейки сессий — и дублируется в session properties. В обычном event payload его нет, кроме `onboarding_role_selected` и атрибуции перехода из рассылки (`?user_id=<int>` рядом с `campaign_id`). Рядом уходят `role`, `onboarding_stage`, `source` и `client_surface` (`web` / `pwa` / `electron` / `native`). `display_name` в identify не передаётся.
 
 ### Окружения
 

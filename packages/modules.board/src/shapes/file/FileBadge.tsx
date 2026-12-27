@@ -33,11 +33,13 @@ export const FileBadge = ({ shape }: FileBadgeProps) => {
     setIsLoading(false);
   };
 
-  if (status === 'offline') {
+  if (status === 'offline' || status === 'error') {
     return (
       <div className={fileBadgeSurfaceClass} style={{ pointerEvents: 'none' }}>
         <div className="text-text-disabled flex h-full w-full items-center justify-center">
-          <span className="text-xs">{t('file.noConnection')}</span>
+          <span className="text-xs">
+            {status === 'error' ? t('toast.fileUploadFailed') : t('file.noConnection')}
+          </span>
         </div>
       </div>
     );

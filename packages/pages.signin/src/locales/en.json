@@ -11,10 +11,16 @@
     "hint": "You are probably not registered in sovlium yet.",
     "cta": "Sign up"
   },
+  "profile_load": {
+    "title": "Could not load your profile",
+    "description": "Try again. You do not need to re-enter your password.",
+    "retry": "Try again"
+  },
   "errors": {
     "not_found_account": "Account not found",
     "not_found_password": "Wrong password",
     "error_signin": "Error signing in",
+    "signin_timeout": "The request timed out. Try signing in again.",
     "validation_error": "Validation error"
   },
   "validation": {

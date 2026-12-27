@@ -1,4 +1,3 @@
-import * as pdfjsLib from 'pdfjs-dist';
 import { isPublicAssetSrc } from 'common.services';
 import { resolveAssetUrl } from '../../utils/resolveAssetUrl';
 import { pdfDocCache } from './pdfDocCache';
@@ -78,9 +77,4 @@ export async function renderPdfShapeToDataUrl(opts: {
   } finally {
     pdfDocCache.release(blobUrl);
   }
-}
-
-// Keep worker src in sync with PdfViewer (CDN for production bundling).
-if (typeof window !== 'undefined' && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
 }
