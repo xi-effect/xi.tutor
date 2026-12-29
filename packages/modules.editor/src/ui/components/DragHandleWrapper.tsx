@@ -17,8 +17,12 @@ import {
 } from '../../utils/positionDragHandle';
 
 function getEditorContentBox(editorDom: HTMLElement) {
-  const rect = editorDom.getBoundingClientRect();
-  const styles = getComputedStyle(editorDom);
+  const contentNode = editorDom.querySelector(
+    '.ProseMirror > *:not(.node-noteCover):not(.node-noteChrome)',
+  );
+  const target = contentNode instanceof HTMLElement ? contentNode : editorDom;
+  const rect = target.getBoundingClientRect();
+  const styles = getComputedStyle(target);
   const paddingLeft = parseFloat(styles.paddingLeft) || 0;
   const paddingRight = parseFloat(styles.paddingRight) || 0;
 
@@ -62,7 +66,16 @@ const handleButtonClass = 'drag-handle-btn';
 const handleIconClass = 'drag-handle-icon';
 
 /** Без edge detection: иначе при движении к ручке цель прыгает с пункта на весь список. */
-const NESTED_DRAG_OPTIONS = { edgeDetection: 'none' as const };
+const NESTED_DRAG_OPTIONS = {
+  edgeDetection: 'none' as const,
+  rules: [
+    {
+      id: 'excludeNoteChrome',
+      evaluate: ({ node }: { node: { type: { name: string } } }) =>
+        node.type.name === 'noteCover' || node.type.name === 'noteChrome' ? 1000 : 0,
+    },
+  ],
+};
 
 type DragHandleWrapperPropsT = {
   editor: Editor;
@@ -114,6 +127,7 @@ export const DragHandleWrapper = ({
 
   const handleNodeChange = useCallback((data: ActiveBlockT) => {
     if (!data?.node || data?.pos === null || data.pos < 0) return;
+    if (data.node.type.name === 'noteCover' || data.node.type.name === 'noteChrome') return;
 
     const id = data.node.attrs?.['id'] ?? data.node.attrs?.id ?? null;
 

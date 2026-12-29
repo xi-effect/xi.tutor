@@ -10,6 +10,7 @@ const countContentBlocks = (doc: ProseMirrorNode): number => {
   let count = 0;
 
   doc.descendants((node) => {
+    if (node.type.name === 'noteCover' || node.type.name === 'noteChrome') return;
     if (node.isTextblock || (node.isAtom && node.isBlock)) count += 1;
   });
 
@@ -19,6 +20,7 @@ const countContentBlocks = (doc: ProseMirrorNode): number => {
 const isEmptyDocument = (doc: ProseMirrorNode): boolean => {
   let hasAtom = false;
   doc.descendants((node) => {
+    if (node.type.name === 'noteCover' || node.type.name === 'noteChrome') return true;
     if (node.isAtom && node.isBlock) hasAtom = true;
     return !hasAtom;
   });

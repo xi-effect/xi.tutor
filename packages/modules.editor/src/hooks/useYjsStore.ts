@@ -76,6 +76,7 @@ export type UseCollaborativeTiptapReturn = {
   commentReadsMap: Y.Map<number>;
   commentThreadsMap: Y.Map<EditorCommentThread>;
   commentMessagesMap: Y.Map<EditorCommentMessage>;
+  noteMetaMap: Y.Map<string>;
 };
 
 export function useYjsStore({
@@ -121,6 +122,7 @@ export function useYjsStore({
   const commentReadsMap = ydoc.getMap<number>('commentReads');
   const commentThreadsMap = ydoc.getMap<EditorCommentThread>('commentThreads');
   const commentMessagesMap = ydoc.getMap<EditorCommentMessage>('commentMessages');
+  const noteMetaMap = ydoc.getMap<string>('noteMeta');
 
   const { awareness } = provider;
   const { setCollaboratorsIfChanged, reset } = useCollaborators();
@@ -375,6 +377,7 @@ export function useYjsStore({
       commentReadsMap,
       commentMessagesMap,
       commentThreadsMap,
+      noteMetaMap,
     }),
     [
       editor,
@@ -391,6 +394,7 @@ export function useYjsStore({
       commentReadsMap,
       commentMessagesMap,
       commentThreadsMap,
+      noteMetaMap,
     ],
   );
 }

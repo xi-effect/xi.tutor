@@ -25,7 +25,12 @@
 }
 
 /* Стили для пустого редактора */
-.xi-editor .ProseMirror p.is-editor-empty:first-child::before {
+.xi-editor .ProseMirror p.is-editor-empty:first-child::before,
+.xi-editor .ProseMirror p.is-empty:first-child::before,
+.xi-editor .ProseMirror .node-noteChrome + p.is-editor-empty::before,
+.xi-editor .ProseMirror .node-noteChrome + p.is-empty::before,
+.xi-editor .ProseMirror .node-noteCover + .node-noteChrome + p.is-editor-empty::before,
+.xi-editor .ProseMirror .node-noteCover + .node-noteChrome + p.is-empty::before {
   content: attr(data-placeholder);
   float: left;
   color: var(--xi-text-disabled);
@@ -527,6 +532,43 @@
 .xi-editor .document-outline-item:hover .document-outline-tooltip,
 .xi-editor .document-outline-item:focus-visible .document-outline-tooltip {
   display: block;
+}
+
+/* Заметка: обложка на всю ширину, тело и заголовок в колонке как у homework */
+.xi-editor.note-editor .ProseMirror {
+  padding-left: 0;
+}
+
+.xi-editor.note-editor .ProseMirror > *:not(.node-noteCover):not(.node-noteChrome) {
+  box-sizing: border-box;
+  width: min(800px, 100%);
+  margin-left: auto;
+  margin-right: auto;
+  /* Тот же inset, что у заголовка: ручка блока стоит слева от колонки. */
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+@media (min-width: 640px) {
+  .xi-editor.note-editor .ProseMirror > *:not(.node-noteCover):not(.node-noteChrome) {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+}
+
+.xi-editor.note-editor .node-noteCover,
+.xi-editor.note-editor .node-noteChrome {
+  width: 100%;
+}
+
+.xi-editor.note-editor .node-noteChrome {
+  overflow: visible;
+}
+
+.xi-editor.note-editor .ProseMirror > .node-noteCover,
+.xi-editor.note-editor .ProseMirror > .node-noteChrome,
+.xi-editor.note-editor .ProseMirror > .node-noteCover + .node-noteChrome {
+  margin-top: 0;
 }
 
 /* Стили для мобильных устройств */

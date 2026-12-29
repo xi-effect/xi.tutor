@@ -1,29 +1,63 @@
-import { YjsProvider, TiptapEditor, useYjsContext } from 'modules.editor';
+import { YjsProvider, TiptapEditor, useYjsContext, NoteEditorChromeContext } from 'modules.editor';
 import { Header } from './Header';
 import { useParams } from '@tanstack/react-router';
 import {
   useCurrentUser,
+  useGetClassroomMaterial,
+  useGetClassroomMaterialStudent,
   useGetClassroomStorageItem,
   useGetClassroomStorageItemStudent,
+  useGetMaterial,
   useGetStorageItem,
   useIsClassroomOnPause,
 } from 'common.services';
 import { LoadingScreen, NotFoundPage } from 'common.ui';
+import { useMaterialUpdate } from '../hooks';
 
 const NoteContent = () => {
-  const { isSynced, hasSyncError } = useYjsContext();
+  const { isSynced, hasSyncError, isReadOnly } = useYjsContext();
+  const { classroomId, noteId, materialId } = useParams({ strict: false });
+  const { data: user } = useCurrentUser();
+  const isTutor = user?.default_layout === 'tutor';
+  const isClassroomPaused = useIsClassroomOnPause(classroomId);
+  const { update } = useMaterialUpdate();
+
+  const getMaterial = classroomId
+    ? isTutor
+      ? useGetClassroomMaterial
+      : useGetClassroomMaterialStudent
+    : useGetMaterial;
+
+  const materialIdValue = noteId ?? materialId;
+  if (!materialIdValue) {
+    throw new Error('noteId or materialId must be provided');
+  }
+
+  const { data: material } = getMaterial({
+    classroomId: classroomId || '',
+    id: materialIdValue,
+    disabled: !materialIdValue,
+  });
 
   if (!isSynced && !hasSyncError) return <LoadingScreen />;
 
   return (
-    <div className="bg-background-page flex h-full min-h-0 flex-col overflow-auto px-5 pt-3.5 pb-5">
-      <Header />
-      <div className="flex w-full flex-1 justify-center pt-4 pb-8">
-        <div className="w-full max-w-4xl sm:pl-16" data-first-step="note-editor">
+    <NoteEditorChromeContext.Provider
+      value={{
+        title: material?.name ?? '',
+        canEditTitle: Boolean(isTutor && !isClassroomPaused && !isReadOnly),
+        onTitleCommit: async (title) => {
+          await update(materialIdValue, { name: title });
+        },
+      }}
+    >
+      <div className="bg-background-page relative flex h-full min-h-0 flex-col overflow-auto">
+        <Header />
+        <div className="flex w-full flex-1 flex-col" data-first-step="note-editor">
           <TiptapEditor />
         </div>
       </div>
-    </div>
+    </NoteEditorChromeContext.Provider>
   );
 };
 

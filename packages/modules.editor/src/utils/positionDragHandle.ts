@@ -9,13 +9,21 @@ export function getFirstBlockAnchor(editor: Editor): { pos: number; id: string |
   const { doc } = editor.state;
   if (doc.childCount === 0) return null;
 
-  const node = doc.child(0);
-  if (!node?.isBlock) return null;
+  let pos = 0;
+  for (let index = 0; index < doc.childCount; index += 1) {
+    const node = doc.child(index);
+    if (node.type.name === 'noteCover' || node.type.name === 'noteChrome') {
+      pos += node.nodeSize;
+      continue;
+    }
+    if (!node?.isBlock) return null;
+    return {
+      pos,
+      id: node.attrs?.id ?? node.attrs?.['id'] ?? null,
+    };
+  }
 
-  return {
-    pos: 0,
-    id: node.attrs?.id ?? node.attrs?.['id'] ?? null,
-  };
+  return null;
 }
 
 export function positionDragHandle(

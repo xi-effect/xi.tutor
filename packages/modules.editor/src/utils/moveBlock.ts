@@ -69,6 +69,9 @@ export function moveBlock(
   const activeBlock = getCurrentBlock(editor, block);
 
   if (!activeBlock?.node) return false;
+  if (activeBlock.node.type.name === 'noteCover' || activeBlock.node.type.name === 'noteChrome') {
+    return false;
+  }
 
   try {
     const { state, view } = editor;
@@ -90,6 +93,12 @@ export function moveBlock(
 
     const sibling = getSiblingInfo(parent, currentIndex, direction);
     if (!sibling) return false;
+    if (
+      sibling.targetNode.type.name === 'noteCover' ||
+      sibling.targetNode.type.name === 'noteChrome'
+    ) {
+      return false;
+    }
 
     const currentNodePos = getChildPos(parent, parentStart, currentIndex);
     const siblingPos = getChildPos(parent, parentStart, sibling.targetIndex);

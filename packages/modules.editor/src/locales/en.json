@@ -173,6 +173,32 @@
       "unsupported_link": "This link does not point to embeddable content (for VK, use the embed code from “Share → Export”)"
     }
   },
+  "cover": {
+    "addIcon": "Add icon",
+    "changeIcon": "Change icon",
+    "removeIcon": "Remove icon",
+    "add": "Add cover",
+    "change": "Change",
+    "remove": "Remove",
+    "reposition": "Reposition",
+    "repositionHint": "Drag the image to choose the crop",
+    "savePosition": "Save position",
+    "cancel": "Cancel",
+    "gallery": "Gallery",
+    "upload": "Upload",
+    "link": "Link",
+    "gradients": "Color and gradient",
+    "galleryItems": "Illustrations",
+    "textures": "Textures",
+    "uploadHint": "Choose an image from your computer",
+    "uploadDrop": "or drop a file here",
+    "uploading": "Uploading cover…",
+    "linkPlaceholder": "https://",
+    "applyLink": "Apply",
+    "titlePlaceholder": "Enter a title",
+    "titleRequired": "Title cannot be empty",
+    "titleMax": "Title is too long"
+  },
   "status": {
     "initializing": "Initializing editor...",
     "loadError": "Load error: {{message}}",

@@ -21,7 +21,7 @@ export const TiptapEditor = () => {
   }
 
   return (
-    <div className="xi-editor relative w-full min-w-0 p-4 pr-15 md:pr-40">
+    <div className="xi-editor note-editor relative w-full min-w-0 pb-8">
       <EditorContent editor={editor} className="max-w-none focus:outline-none" />
       <DocumentOutline editor={editor} />
       <EditorToolkit editor={editor} isReadOnly={isReadOnly} />
