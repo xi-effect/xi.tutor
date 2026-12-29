@@ -88,7 +88,12 @@ export const EmbedInsertModal = () => {
               className="border-border-default bg-background-surface text-text-primary w-full resize-none rounded-lg border p-2 font-mono text-sm outline-none"
             />
             <div className="min-h-5 text-sm" aria-live="polite">
-              {result?.ok && (
+              {result?.ok && result.embed.display === 'link' && (
+                <span className="text-text-secondary">
+                  {t('embed.linkOnly', { provider: result.embed.label })}
+                </span>
+              )}
+              {result?.ok && result.embed.display !== 'link' && (
                 <span className="text-green-100">
                   {t('embed.detected', { provider: result.embed.label })}
                 </span>

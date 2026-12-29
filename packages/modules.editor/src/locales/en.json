@@ -157,6 +157,8 @@
     "placeholder": "https://www.youtube.com/watch?v=… or <iframe src=\"…\"></iframe>",
     "supported": "Supported platforms",
     "detected": "Detected: {{provider}}",
+    "linkOnly": "Detected: {{provider}}. The spreadsheet cannot be shown inside the material: Yandex does not allow its documents to open on other websites. A link card will be added instead.",
+    "linkOnlyReason": "Yandex does not allow spreadsheets and documents to be displayed inside the material. Open the file in a new tab to view or edit it with your link.",
     "blocked": "Content blocked: the URL failed the security check",
     "open": "Open in new tab ↗",
     "loading": "Loading…",

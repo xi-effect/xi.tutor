@@ -246,13 +246,28 @@ const PROVIDERS: readonly ProviderDef[] = [
     label: 'Яндекс Документы',
     hosts: ['docs.yandex.ru', 'disk.yandex.ru', 'yadi.sk'],
     allow: 'fullscreen',
+    // Яндекс запрещает iframe на сторонних сайтах (X-Frame-Options / frame-ancestors).
+    display: 'link',
     resolve: (u, parts) => {
+      const card = { w: 480, h: 240 };
+
       if (u.hostname === 'docs.yandex.ru') {
-        if (parts.length !== 2 || parts[0] !== 'docs' || parts[1] !== 'view') return null;
-        const raw = u.searchParams.get('url')?.replace(/ /g, '+');
-        if (!raw || !/^ya-disk-public:\/\/[A-Za-z0-9+/=_-]{20,300}$/.test(raw)) return null;
-        const src = `https://docs.yandex.ru/docs/view?url=${encodeURIComponent(raw)}`;
-        return { src, openUrl: src, w: 800, h: 600 };
+        if (parts.length === 2 && parts[0] === 'docs' && parts[1] === 'view') {
+          const raw = u.searchParams.get('url')?.replace(/ /g, '+');
+          if (!raw || !/^ya-disk-public:\/\/[A-Za-z0-9+/=_-]{20,300}$/.test(raw)) return null;
+          const src = `https://docs.yandex.ru/docs/view?url=${encodeURIComponent(raw)}`;
+          return { src, openUrl: src, ...card };
+        }
+
+        // Актуальная публичная ссылка после редиректа с Диска: /view/d/<token>
+        if (parts.length === 3 && parts[0] === 'view' && parts[1] === 'd') {
+          const token = parts[2];
+          if (!token || !/^[A-Za-z0-9_-]{16,200}$/.test(token)) return null;
+          const src = `https://docs.yandex.ru/view/d/${token}`;
+          return { src, openUrl: src, ...card };
+        }
+
+        return null;
       }
 
       let kind: string;
@@ -260,8 +275,8 @@ const PROVIDERS: readonly ProviderDef[] = [
       if (parts[0] === 'edit' && parts[1] === 'd' && parts.length === 3) {
         kind = 'edit/d';
         id = parts[2];
-      } else if (parts[0] === 'i' && parts.length === 2) {
-        kind = 'i';
+      } else if ((parts[0] === 'i' || parts[0] === 'd') && parts.length === 2) {
+        kind = parts[0];
         id = parts[1];
       } else {
         return null;
@@ -269,7 +284,7 @@ const PROVIDERS: readonly ProviderDef[] = [
       if (!id || !/^[\w-]{8,64}$/.test(id)) return null;
       // yadi.sk → всегда канонический disk.yandex.ru
       const src = `https://disk.yandex.ru/${kind}/${id}`;
-      return { src, openUrl: src, w: 800, h: 600 };
+      return { src, openUrl: src, ...card };
     },
   },
   {
@@ -508,6 +523,7 @@ function resolveFromUrlString(raw: string): EmbedParseResult {
       src: r.src,
       openUrl: r.openUrl ?? r.src,
       allow: provider.allow,
+      display: provider.display ?? 'iframe',
       w: r.w,
       h: r.h,
     },

@@ -8,6 +8,7 @@ export {
   resolveEmbedUrl,
 } from './embedProviders';
 export type {
+  EmbedDisplay,
   EmbedErrorCode,
   EmbedParseResult,
   EmbedProviderId,

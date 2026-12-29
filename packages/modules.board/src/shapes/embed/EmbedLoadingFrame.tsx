@@ -8,6 +8,7 @@ import {
   EMBED_LOADER_TIMEOUT_MS,
   resolveEmbedUrl,
 } from 'modules.embed';
+import { EmbedLinkCard } from './EmbedLinkCard';
 
 type EmbedFrameProps = { url: string; w: number; h: number };
 
@@ -19,7 +20,7 @@ export const EmbedLoadingFrame = track(({ url, w, h }: EmbedFrameProps) => {
 
   const result = useMemo(() => resolveEmbedUrl(url), [url]);
   const embed = result.ok ? result.embed : null;
-  const src = embed?.src;
+  const src = embed?.display === 'iframe' ? embed.src : undefined;
 
   useEffect(() => {
     setLoaded(false);
@@ -44,6 +45,10 @@ export const EmbedLoadingFrame = track(({ url, w, h }: EmbedFrameProps) => {
         {t('embed.blocked')}
       </div>
     );
+  }
+
+  if (embed.display === 'link') {
+    return <EmbedLinkCard embed={embed} w={w} h={h} interactive={live} />;
   }
 
   return (

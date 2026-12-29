@@ -12,7 +12,7 @@ export const EMBED_PROVIDER_DEFAULT_SIZES: Record<
   'google-maps': { width: 600, height: 450 },
   miro: { width: 800, height: 500 },
   codepen: { width: 700, height: 450 },
-  'yandex-docs': { width: 800, height: 600 },
+  'yandex-docs': { width: 480, height: 240 },
   wordwall: { width: 640, height: 480 },
   abctest: { width: 640, height: 480 },
   quizlet: { width: 700, height: 500 },

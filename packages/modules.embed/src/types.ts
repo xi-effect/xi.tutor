@@ -27,12 +27,16 @@ export type EmbedErrorCode =
   | 'unsupported_markup'
   | 'unsupported_link';
 
+/** iframe — содержимое можно показать внутри страницы; link — только карточка со ссылкой. */
+export type EmbedDisplay = 'iframe' | 'link';
+
 export interface ResolvedEmbed {
   provider: EmbedProviderId;
   label: string;
   src: string;
   openUrl: string;
   allow: string;
+  display: EmbedDisplay;
   w: number;
   h: number;
 }
@@ -47,5 +51,6 @@ export interface ProviderDef {
   label: string;
   hosts: readonly string[];
   allow: string;
+  display?: EmbedDisplay;
   resolve: (u: URL, parts: string[]) => ProviderResult | null;
 }

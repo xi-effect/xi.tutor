@@ -123,7 +123,12 @@ const EmbedForm = ({ descId, inputRef, onClose }: FormProps) => {
       />
 
       <div className="min-h-5 text-sm" aria-live="polite">
-        {result?.ok && (
+        {result?.ok && result.embed.display === 'link' && (
+          <span className="text-text-secondary">
+            {t('embed.linkOnly', { provider: result.embed.label })}
+          </span>
+        )}
+        {result?.ok && result.embed.display !== 'link' && (
           <span className="text-green-100">
             {t('embed.detected', { provider: result.embed.label })}
           </span>
