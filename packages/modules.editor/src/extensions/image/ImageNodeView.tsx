@@ -59,23 +59,23 @@ export const ImageNodeView = ({ node, getPos, updateAttributes, selected }: Node
 
         {isDrawing && <DrawingToolbar {...toolbarProps} onClose={close} />}
 
-        <div
-          data-editor-ignore
-          className={cn(
-            'absolute top-1 right-1 bottom-1 flex flex-col-reverse flex-wrap-reverse content-start justify-end gap-1',
-            'opacity-100 transition-opacity group-hover:opacity-100 pointer-fine:opacity-0',
-            isDrawing && 'pointer-events-none opacity-0 group-hover:opacity-0',
-          )}
-        >
-          <DrawSwitchButton onClick={toggle} />
-          <MediaBlockMenu
-            editor={editor}
-            getActiveBlock={getActiveBlock}
-            isReadOnly={isReadOnly}
-            onDownload={() => downloadImage(imageSrc)}
-            onComment={startComment}
-          />
-        </div>
+        {!isDrawing && (
+          <div
+            data-editor-ignore
+            className={
+              'absolute top-1 right-1 bottom-1 flex flex-col-reverse flex-wrap-reverse content-start justify-end gap-1 opacity-100 transition-opacity group-hover:opacity-100 pointer-fine:opacity-0'
+            }
+          >
+            <DrawSwitchButton onClick={toggle} />
+            <MediaBlockMenu
+              editor={editor}
+              getActiveBlock={getActiveBlock}
+              isReadOnly={isReadOnly}
+              onDownload={() => downloadImage(imageSrc)}
+              onComment={startComment}
+            />
+          </div>
+        )}
       </div>
     </NodeViewWrapper>
   );

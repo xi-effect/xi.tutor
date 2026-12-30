@@ -177,10 +177,9 @@ export const PdfViewer = ({
   return (
     <div className="relative flex w-full flex-col">
       {isDrawingBarOpen && <DrawingToolbar {...toolbarProps} onClose={closeDrawingBar} />}
-
       <div
         ref={containerRef}
-        className="relative w-full overflow-hidden"
+        className="relative w-full overflow-hidden rounded-t-xl"
         style={pageRatio ? { aspectRatio: pageRatio } : { minHeight: 320 }}
       >
         {loading && (
