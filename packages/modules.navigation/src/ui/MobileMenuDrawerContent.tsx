@@ -9,6 +9,7 @@ import {
   Close,
   PersonalData,
   Task,
+  TaskFile,
 } from '@xipkg/icons';
 import { useCurrentUser } from 'common.services';
 import { useUnpaidRenewalNotice } from 'features.subscription';
@@ -58,9 +59,10 @@ export const MobileMenuDrawerContent = ({
       ? [
           { id: 'students-menu-item', titleKey: 'students', url: '/students', icon: PersonalData },
           { id: 'materials-menu-item', titleKey: 'materials', url: '/materials', icon: BookOpened },
+          { id: 'homework-menu-item', titleKey: 'homework', url: '/homework', icon: TaskFile },
           { id: 'bank-menu-item', titleKey: 'mathBank', url: '/bank', icon: Task },
         ]
-      : []),
+      : [{ id: 'homework-menu-item', titleKey: 'homework', url: '/homework', icon: TaskFile }]),
     { id: 'payments-menu-item', titleKey: 'payments', url: '/payments', icon: Payments },
   ];
 
@@ -73,13 +75,14 @@ export const MobileMenuDrawerContent = ({
 
   const handleClick = (url: string) => {
     const filteredSearch = isStarted && search.call ? { call: search.call } : {};
+    const sectionTabSearch = url === '/homework' ? { tab: 'active' } : {};
     if (isStarted && mode === 'full') {
       navigate({
         to: url,
-        search: () => ({ ...filteredSearch, call: callId }),
+        search: () => ({ ...filteredSearch, ...sectionTabSearch, call: callId }),
       });
     } else {
-      navigate({ to: url, search: () => filteredSearch });
+      navigate({ to: url, search: () => ({ ...filteredSearch, ...sectionTabSearch }) });
     }
     close();
     onClose();

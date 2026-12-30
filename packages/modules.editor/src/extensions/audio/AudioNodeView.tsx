@@ -1,5 +1,6 @@
 import { NodeViewWrapper, NodeViewProps } from '@tiptap/react';
 import { downloadFileRequest, useCurrentUser } from 'common.services';
+import { downloadEditorSrc } from '../../utils/persistEditorFile';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useCallback } from 'react';
@@ -30,12 +31,14 @@ export const AudioNodeView = ({ node, getPos, updateAttributes }: NodeViewProps)
   const studentsCanControlPlayback = parseBooleanAttr(node.attrs.studentsCanControlPlayback, false);
 
   const handleDownload = () => {
-    if (!node.attrs.src || !storageToken) return;
+    if (!node.attrs.src) return;
     toast.success(t('media.downloadStarted'));
-    void downloadFileRequest({
-      fileId: node.attrs.src,
-      fileName: node.attrs.fileName || 'audio',
-      token: storageToken,
+    downloadEditorSrc(node.attrs.src, node.attrs.fileName || 'audio', storageToken, () => {
+      void downloadFileRequest({
+        fileId: node.attrs.src,
+        fileName: node.attrs.fileName || 'audio',
+        token: storageToken,
+      });
     });
   };
 

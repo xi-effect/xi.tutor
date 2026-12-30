@@ -16,6 +16,8 @@ type useInterfaceStoreT = {
   cloudPickerOpen: boolean;
   mathBankPickerOpen: boolean;
   insertAnchor: ActiveBlockT | undefined;
+  ownerId: string | null;
+  setOwnerId: (ownerId: string | null) => void;
   openCloudPicker: (anchor?: ActiveBlockT) => void;
   closeCloudPicker: () => void;
   openMathBankPicker: (anchor?: ActiveBlockT) => void;
@@ -35,6 +37,8 @@ export const useInterfaceStore = create<useInterfaceStoreT>()((set) => ({
   cloudPickerOpen: false,
   mathBankPickerOpen: false,
   insertAnchor: undefined,
+  ownerId: null,
+  setOwnerId: (ownerId) => set({ ownerId }),
   openCloudPicker: (anchor) =>
     set({ cloudPickerOpen: true, mathBankPickerOpen: false, insertAnchor: anchor }),
   closeCloudPicker: () => set({ cloudPickerOpen: false, insertAnchor: undefined }),

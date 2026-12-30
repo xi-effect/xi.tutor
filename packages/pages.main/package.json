@@ -50,6 +50,7 @@
     "modules.editor": "workspace:*",
     "motion": "^13.1.1",
     "pages.classrooms": "workspace:*",
+    "pages.homework": "workspace:*",
     "pages.materials": "workspace:*",
     "react-hook-form": "^7.73.1",
     "react-i18next": "15.4.1",

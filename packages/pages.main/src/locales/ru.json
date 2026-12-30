@@ -42,6 +42,15 @@
     "note": "Заметка",
     "board": "Доска"
   },
+  "homework": {
+    "title": "Домашние задания",
+    "all": "Все домашние задания",
+    "reviewCount": "На проверке · {{count}}",
+    "tutorEmptyTitle": "Все домашние задания проверены",
+    "tutorEmptyDescription": "Когда ученики сдадут работы, они появятся здесь",
+    "studentEmptyTitle": "Пока нет домашних заданий",
+    "studentEmptyDescription": "Когда преподаватель назначит задание, оно появится здесь"
+  },
   "classrooms": {
     "title": "Кабинеты",
     "addStudent": "Ученика",

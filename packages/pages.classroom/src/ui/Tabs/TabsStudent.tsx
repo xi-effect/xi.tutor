@@ -17,6 +17,7 @@ export const TabsStudent = () => {
       { id: 'notes', label: t('materials.notes') },
       { id: 'files', label: t('materials.files') },
       { id: 'schedule', label: t('tabs.schedule') },
+      { id: 'homework', label: t('tabs.homework') },
       { id: 'payments', label: t('tabs.payments') },
     ],
     [t],
