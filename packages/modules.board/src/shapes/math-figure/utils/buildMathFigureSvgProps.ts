@@ -33,5 +33,9 @@ export function buildMathFigureSvgProps(shape: MathFigureShape, editor: Editor) 
     }),
     strokeColor: getColorValue(colors, color, 'solid'),
     strokeWidth: getMathFigureStrokeWidth(size),
+    accentColors: {
+      blue: getColorValue(colors, 'blue', 'solid'),
+      orange: getColorValue(colors, 'orange', 'solid'),
+    },
   };
 }

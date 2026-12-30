@@ -382,10 +382,19 @@ describe('buildMathFigureGeometry', () => {
 
     expect(geometry.ellipses).toHaveLength(2);
     expect(geometry.extraDots).toHaveLength(8);
-    expect(geometry.labels.map((label) => label.text)).toEqual(['Na', 'Cl', 'e⁻', 'Na⁺', 'Cl⁻']);
+    expect(geometry.labels.map((label) => label.text)).toEqual(['Na', 'Cl', 'e⁻']);
+
+    const [naElectron, clElectron] = geometry.extraDots;
+    const [{ from, to }] = geometry.visibleEdges;
+    expect(from.x).toBeGreaterThan(naElectron.x);
+    expect(to.x).toBeGreaterThan(from.x);
+    expect(to.x).toBeLessThan(clElectron.x);
+    expect(from.y).toBeCloseTo(naElectron.y);
+    expect(to.y).toBeCloseTo(clElectron.y);
+    expect(geometry.labels[2].x).toBe(Math.round((from.x + to.x) / 2));
   });
 
-  it('рисует ковалентную пару H₂ без лишней черты', () => {
+  it('рисует общую пару H₂ в перекрытии и сохраняет цвета атомов', () => {
     const geometry = buildMathFigureGeometry({
       w: 260,
       h: 130,
@@ -397,7 +406,17 @@ describe('buildMathFigureGeometry', () => {
 
     expect(geometry.visibleEdges).toHaveLength(0);
     expect(geometry.extraDots).toHaveLength(2);
+    expect(geometry.ellipses).toHaveLength(0);
+    expect(geometry.visibleArcs).toHaveLength(2);
     expect(geometry.labels.map((label) => label.text)).toEqual(['H', 'H']);
+    expect(geometry.extraDots.map(({ accent }) => accent)).toEqual(['blue', 'orange']);
+    expect(geometry.labels.map(({ accent }) => accent)).toEqual(['blue', 'orange']);
+    expect(geometry.visibleArcs.map(({ accent }) => accent)).toEqual(['blue', 'orange']);
+    for (const dot of geometry.extraDots) {
+      for (const { cx, cy, rx, ry } of geometry.visibleArcs) {
+        expect(((dot.x - cx) / rx) ** 2 + ((dot.y - cy) / ry) ** 2).toBeLessThan(1);
+      }
+    }
   });
 
   it('рисует водородную связь линейно O–H···O', () => {
@@ -410,11 +429,16 @@ describe('buildMathFigureGeometry', () => {
       showHeight: false,
     });
 
-    expect(geometry.hiddenEdges).toHaveLength(1);
-    const oLabels = geometry.labels.filter((label) => label.text === 'O');
-    const hBond = geometry.hiddenEdges[0];
-    expect(oLabels).toHaveLength(2);
-    expect(Math.abs((hBond?.from.y ?? 0) - (hBond?.to.y ?? 1))).toBeLessThan(2);
+    expect(geometry.hiddenEdges).toHaveLength(0);
+    const ticks = geometry.hydrogenBondTicks ?? [];
+    expect(ticks).toHaveLength(7);
+    expect(geometry.labels.filter((label) => label.text === 'O')).toHaveLength(2);
+    const step = ticks[1].from.x - ticks[0].from.x;
+    ticks.forEach(({ from, to }, index) => {
+      expect(from.x).toBe(to.x);
+      expect(to.y - from.y).toBe(6);
+      expect(from.x - ticks[0].from.x).toBeCloseTo(index * step);
+    });
   });
 
   it('рисует воду, CO₂, метан и бензол', () => {
@@ -427,6 +451,7 @@ describe('buildMathFigureGeometry', () => {
       showHeight: false,
     });
     expect(water.visibleEdges).toHaveLength(2);
+    expect(water.visibleArcs).toHaveLength(1);
     expect(water.labels.map((label) => label.text)).toEqual(['O', 'H', 'H']);
 
     const co2 = buildMathFigureGeometry({
@@ -448,8 +473,17 @@ describe('buildMathFigureGeometry', () => {
       showLabels: true,
       showHeight: false,
     });
-    expect(methane.visibleEdges).toHaveLength(4);
-    expect(methane.labels.filter((label) => label.text === 'H')).toHaveLength(4);
+    expect(methane.visibleEdges).toHaveLength(0);
+    expect(methane.ellipses).toHaveLength(4);
+    expect(methane.orbitalLobes?.filter((lobe) => lobe.minor)).toHaveLength(4);
+    expect(methane.orbitalLobes?.filter((lobe) => !lobe.minor)).toHaveLength(4);
+    const hydrogens = methane.labels.filter((label) => label.text === 'H');
+    expect(hydrogens).toHaveLength(4);
+    for (const [index, hydrogen] of hydrogens.entries()) {
+      const orbital = methane.ellipses[index];
+      expect(hydrogen.x).toBe(orbital.cx);
+      expect(hydrogen.y - (hydrogen.fontSize ?? 0) * 0.36).toBeCloseTo(orbital.cy);
+    }
 
     const benzene = buildMathFigureGeometry({
       w: 240,
@@ -477,6 +511,7 @@ describe('buildMathFigureGeometry', () => {
         geometry.visibleEdges.length +
         geometry.ellipses.length +
         geometry.visibleArcs.length +
+        (geometry.orbitalLobes?.length ?? 0) +
         geometry.labels.length;
       expect(drawn).toBeGreaterThan(0);
     }

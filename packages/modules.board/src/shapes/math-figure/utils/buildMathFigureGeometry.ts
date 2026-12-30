@@ -3,6 +3,8 @@ import { MATH_FIGURE_VISUAL } from './visualStyles';
 import { buildChemFigureGeometry } from './buildChemFigureGeometry';
 import { buildTrigCircle } from './buildTrigCircle';
 
+type MathFigureDot = MathFigurePoint & { accent?: MathFigureAccent };
+
 export type MathFigurePoint = { x: number; y: number };
 
 export type MathFigureEdge = {
@@ -15,6 +17,7 @@ export type MathFigureEllipse = {
   cy: number;
   rx: number;
   ry: number;
+  accent?: MathFigureAccent;
 };
 
 export type MathFigureArc = MathFigureEllipse & {
@@ -29,6 +32,17 @@ export type MathFigureLabel = {
   text: string;
   anchor: 'start' | 'middle' | 'end';
   baseline: 'auto' | 'middle' | 'hanging';
+  fontSize?: number;
+  accent?: MathFigureAccent;
+};
+
+export type MathFigureAccent = 'blue' | 'orange';
+
+export type MathFigureOrbitalLobe = {
+  from: MathFigurePoint;
+  to: MathFigurePoint;
+  halfWidth: number;
+  minor?: boolean;
 };
 
 export type MathFigureGeometry = {
@@ -43,7 +57,9 @@ export type MathFigureGeometry = {
   visibleCurves: MathFigurePoint[][];
   hiddenCurves: MathFigurePoint[][];
   marks: MathFigurePoint[][];
-  extraDots: MathFigurePoint[];
+  extraDots: MathFigureDot[];
+  hydrogenBondTicks?: MathFigureEdge[];
+  orbitalLobes?: MathFigureOrbitalLobe[];
   labels: MathFigureLabel[];
 };
 
