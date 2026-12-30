@@ -257,7 +257,14 @@
     "cloudAddToBoard": "Add to board",
     "cloudInsertFailed": "Could not add the file to the board",
     "activities": "Activities",
-    "more": "More"
+    "more": "More",
+    "repeatGeneric": "Double-click to create several objects in a row",
+    "repeatShapes": "Double-click to create several shapes in a row",
+    "repeatArrows": "Double-click to draw several arrows in a row",
+    "repeatStickers": "Double-click to place several stickers in a row",
+    "repeatEmojis": "Double-click to place several emojis in a row",
+    "repeatFrames": "Double-click to create several frames in a row",
+    "repeatEscape": "Press Esc to switch to selection"
   },
   "dice": {
     "title": "Dice",

@@ -26,6 +26,18 @@ import { AssetUploadControl } from './AssetUploadControl';
 import { runWithoutHistory } from '../../../utils/runWithoutHistory';
 import { EmbedInsertDialog } from '../../../shapes/embed/EmbedInsertDialog';
 import { applyRememberedArrowDash } from '../../../utils/toolDash';
+import { useTranslation } from 'react-i18next';
+import {
+  getLastShapeGroupTool,
+  isBoardToolRepeating,
+  isShapeGroupTool,
+  rememberToolForInsert,
+  repeatHintKey,
+  restoreToolAfterInsertCancel,
+  selectBoardTool,
+  toolbarActionSupportsRepeat,
+  useBoardToolPress,
+} from '../../../tools';
 
 const TOOL_SHORTCUT: Record<string, string> = {
   select: 'board.tool.select',
@@ -57,6 +69,7 @@ const toolbarToolByEditorTool: Record<string, string> = {
   'xi-triangle': 'geo',
   'xi-trapezoid': 'geo',
   arrow: 'arrow',
+  line: 'arrow',
   eraser: 'eraser',
   laser: 'laser',
   note: 'sticker',
@@ -98,6 +111,7 @@ const toolPopupIdByAction: Record<string, string> = {
 };
 
 export const Navbar = track(({ token }: { token: string }) => {
+  const { t } = useTranslation('board');
   const {
     pencilColor,
     pencilThickness,
@@ -112,6 +126,8 @@ export const Navbar = track(({ token }: { token: string }) => {
   const [activityPickerOpen, setActivityPickerOpen] = React.useState(false);
 
   const [embedDialogOpen, setEmbedDialogOpen] = React.useState(false);
+  const insertOpRef = React.useRef<number | null>(null);
+  const bindPress = useBoardToolPress();
 
   const editor = useEditor();
   const { wide, dock } = useBoardChrome();
@@ -159,15 +175,24 @@ export const Navbar = track(({ token }: { token: string }) => {
   useHotkeys();
 
   const currentToolId = useValue('board-current-tool', () => editor.getCurrentToolId(), [editor]);
+  const isRepeating = useValue('board-tool-repeat', () => isBoardToolRepeating(editor), [editor]);
   const currentTool = toolbarToolByEditorTool[currentToolId] ?? 'select';
 
-  const handleSelectTool = (toolName: string) => {
+  const resolveMappedTool = (toolName: string) => {
+    if (toolName === 'geo') return getLastShapeGroupTool(editor);
+    if (toolName === 'arrow' && currentToolId === 'line') return 'line';
+    return toolMapping[toolName];
+  };
+
+  const handleSelectTool = (toolName: string, repeat = false) => {
+    const isDouble = repeat;
     editor.selectNone();
     setPlacingComment(false);
 
     if (toolName === 'activity') {
       if (activePopup && !NO_RESET_ON_CLOSE_POPUPS.has(activePopup)) resetToDefaults();
       setActivePopup(null);
+      insertOpRef.current = rememberToolForInsert(editor);
       setActivityPickerOpen((open) => !open);
       editor.setCurrentTool('select');
       return;
@@ -176,12 +201,29 @@ export const Navbar = track(({ token }: { token: string }) => {
     setActivityPickerOpen(false);
 
     const popupId = toolPopupIdByAction[toolName] ?? null;
+    const mappedTool = resolveMappedTool(toolName);
+    const alreadyActive =
+      toolName === currentTool ||
+      (toolName === 'geo' && isShapeGroupTool(currentToolId)) ||
+      mappedTool === currentToolId;
+
+    if (isDouble && toolbarActionSupportsRepeat(toolName) && mappedTool) {
+      if (toolName === 'pen') {
+        applyStoreStylesForShape('pen');
+      } else if (toolName === 'sticker') {
+        setColor(stickerColor);
+      }
+      selectBoardTool(editor, mappedTool, { repeat: true });
+      if (mappedTool === 'arrow') applyRememberedArrowDash(editor);
+      setActivePopup(null);
+      return;
+    }
 
     if (popupId) {
-      if (activePopup === popupId) {
+      if (activePopup === popupId && !isDouble) {
         if (!NO_RESET_ON_CLOSE_POPUPS.has(popupId)) resetToDefaults();
         setActivePopup(null);
-      } else {
+      } else if (!isDouble) {
         setActivePopup(popupId);
       }
     } else {
@@ -204,14 +246,16 @@ export const Navbar = track(({ token }: { token: string }) => {
       if (activePopup && !NO_RESET_ON_CLOSE_POPUPS.has(activePopup)) resetToDefaults();
       setActivePopup(null);
       setActivityPickerOpen(false);
+      insertOpRef.current = rememberToolForInsert(editor);
       setEmbedDialogOpen(true);
       editor.setCurrentTool('select');
       return;
     }
 
-    const mappedTool = toolMapping[toolName];
     if (mappedTool) {
-      editor.setCurrentTool(mappedTool);
+      if (!(alreadyActive && isRepeating && !isDouble)) {
+        selectBoardTool(editor, mappedTool, { repeat: false });
+      }
       if (mappedTool === 'arrow') applyRememberedArrowDash(editor);
     }
   };
@@ -259,9 +303,13 @@ export const Navbar = track(({ token }: { token: string }) => {
                 icon={item.icon}
                 title={item.title}
                 isActive={isActive}
+                isRepeating={isActive && isRepeating && toolbarActionSupportsRepeat(item.action)}
                 data-board-tool={item.action}
                 data-umami-event={item.action === 'dice' ? 'board-dice-open' : undefined}
-                onClick={() => handleSelectTool(item.action)}
+                {...bindPress({
+                  id: item.action,
+                  onSingle: () => handleSelectTool(item.action, false),
+                })}
               />
             </TooltipTrigger>
             <TooltipContent>
@@ -274,6 +322,8 @@ export const Navbar = track(({ token }: { token: string }) => {
       );
     }
 
+    const repeatHint = repeatHintKey(item.action, isActive && isRepeating);
+
     return (
       <TooltipProvider>
         <Tooltip>
@@ -282,15 +332,25 @@ export const Navbar = track(({ token }: { token: string }) => {
               icon={item.icon}
               title={item.title}
               isActive={isActive}
+              isRepeating={isActive && isRepeating && toolbarActionSupportsRepeat(item.action)}
               data-board-tool={item.action}
               data-umami-event={item.action === 'dice' ? 'board-dice-open' : undefined}
-              onClick={() => handleSelectTool(item.action)}
+              {...bindPress({
+                id: item.action,
+                onSingle: () => handleSelectTool(item.action, false),
+                onDouble: toolbarActionSupportsRepeat(item.action)
+                  ? () => handleSelectTool(item.action, true)
+                  : undefined,
+              })}
             />
           </TooltipTrigger>
           <TooltipContent>
             <p>{item.title}</p>
             <ToolShortcut action={item.action} />
             {item.hint ? <p className="mt-1 max-w-56 text-xs opacity-80">{item.hint}</p> : null}
+            {repeatHint ? (
+              <p className="mt-1 max-w-56 text-xs opacity-80">{t(repeatHint)}</p>
+            ) : null}
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -328,14 +388,15 @@ export const Navbar = track(({ token }: { token: string }) => {
       dock={dock}
       recentEmojis={filterAllowedEmojis(recentEmojis)}
       stickers={stickers}
-      onEmojiSelect={(emoji) => {
+      onEmojiSelect={(emoji, repeat) => {
         if (!isAllowedEmoji(emoji)) return;
         editor.setStyleForNextShapes(EmojiStyle, emoji);
         addRecentEmoji(emoji);
+        selectBoardTool(editor, 'emoji', { repeat });
       }}
-      onEmojiStickerSelect={(sticker) => {
+      onEmojiStickerSelect={(sticker, repeat) => {
         editor.setStyleForNextShapes(EmojiStickerStyle, sticker.src);
-        editor.setCurrentTool('emoji-sticker');
+        selectBoardTool(editor, 'emoji-sticker', { repeat });
         setActivePopup(null);
       }}
       onClose={closeToolbarPanel}
@@ -350,8 +411,20 @@ export const Navbar = track(({ token }: { token: string }) => {
 
   return (
     <BoardToolPortal>
-      <EmbedInsertDialog open={embedDialogOpen} onOpenChange={setEmbedDialogOpen} />
-      <ActivityPicker open={activityPickerOpen} onOpenChange={setActivityPickerOpen} />
+      <EmbedInsertDialog
+        open={embedDialogOpen}
+        onOpenChange={(open) => {
+          setEmbedDialogOpen(open);
+          if (!open) restoreToolAfterInsertCancel(editor, insertOpRef.current ?? undefined);
+        }}
+      />
+      <ActivityPicker
+        open={activityPickerOpen}
+        onOpenChange={(open) => {
+          setActivityPickerOpen(open);
+          if (!open) restoreToolAfterInsertCancel(editor, insertOpRef.current ?? undefined);
+        }}
+      />
       {wide ? (
         <ToolbarDockFrame dock={dock} options={optionsPanel} tools={desktopTools} />
       ) : (

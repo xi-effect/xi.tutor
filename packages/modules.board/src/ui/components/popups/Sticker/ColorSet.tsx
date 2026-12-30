@@ -1,9 +1,10 @@
 import { Sticker } from '@xipkg/icons';
 import { cn } from '@xipkg/utils';
-import { useEditor } from '@ibodr/draw';
+import { useEditor, useValue } from '@ibodr/draw';
 import { useDrawStyles } from '../../../../hooks';
 import { useDrawStore } from '../../../../store';
 import { BOARD_COLORS } from '../../../../utils/boardColors';
+import { isBoardToolRepeating, selectBoardTool, useBoardToolPress } from '../../../../tools';
 
 const stickerColors = [
   ...BOARD_COLORS.filter((color) => color.name === 'grey'),
@@ -22,16 +23,17 @@ export const ColorSet = ({
   const editor = useEditor();
   const { setStickerColor, stickerColor } = useDrawStore();
   const { setColor } = useDrawStyles();
+  const bindPress = useBoardToolPress();
+  const repeating = useValue('sticker-tool-repeat', () => isBoardToolRepeating(editor), [editor]);
 
-  const handleColorClick = (colorName: string) => {
-    // После постановки стикера draw уходит в select.editing_shape —
-    // без возврата на note следующий клик по канвасу ничего не создаёт.
-    if (editor.getEditingShapeId()) {
-      editor.setEditingShape(null);
-    }
-    editor.setCurrentTool('note');
+  const handleColorClick = (colorName: string, repeat: boolean) => {
     setColor(colorName);
     setStickerColor(colorName);
+    if (editor.getEditingShapeId() && editor.getCurrentToolId() === 'select') {
+      return;
+    }
+    const keepRepeat = isBoardToolRepeating(editor) && editor.getCurrentToolId() === 'note';
+    selectBoardTool(editor, 'note', { repeat: repeat || keepRepeat });
   };
 
   return (
@@ -47,13 +49,19 @@ export const ColorSet = ({
         return (
           <div
             key={name}
-            className={`flex rounded-lg p-1 ${isActive ? 'border-border-focus border' : 'border border-transparent'}`}
+            className={`flex rounded-lg p-1 ${isActive ? 'border-border-focus border' : 'border border-transparent'} ${
+              isActive && repeating ? 'ring-border-focus ring-2 ring-inset' : ''
+            }`}
           >
             <button
               type="button"
-              className="bg-transparent text-left"
-              onClick={() => handleColorClick(name)}
+              className="touch-manipulation bg-transparent text-left"
               aria-label={name}
+              {...bindPress({
+                id: name,
+                onSingle: () => handleColorClick(name, false),
+                onDouble: () => handleColorClick(name, true),
+              })}
             >
               <Sticker className={fillClass} />
             </button>

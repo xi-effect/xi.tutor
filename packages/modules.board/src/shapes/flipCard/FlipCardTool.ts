@@ -2,9 +2,11 @@ import { createShapeId, DefaultSizeStyle, StateNode } from '@ibodr/draw';
 import { BASE_CARD_HEIGHT, BASE_CARD_WIDTH, EMPTY_RICH_TEXT } from './consts';
 import { startLabelEditing } from '../labels/startLabelEditing';
 import { FlipCardBackColorStyle, FlipCardFrontColorStyle } from '../shapeStyles';
+import { completeCreatedShape } from '../../tools';
 
 export class FlipCardTool extends StateNode {
   static override id = 'flip-card';
+  static override isLockable = true;
 
   override onEnter() {
     this.editor.setCursor({ type: 'cross', rotation: 0 });
@@ -34,9 +36,11 @@ export class FlipCardTool extends StateNode {
       },
     });
 
-    this.editor.setCurrentTool('select');
-    this.editor.setSelectedShapes([id]);
-    startLabelEditing(this.editor, id);
+    if (!this.editor.getShape(id)) return;
+
+    const repeating = this.editor.getInstanceState().isToolLocked;
+    completeCreatedShape(this.editor, id);
+    if (!repeating) startLabelEditing(this.editor, id);
   }
 
   override onCancel() {

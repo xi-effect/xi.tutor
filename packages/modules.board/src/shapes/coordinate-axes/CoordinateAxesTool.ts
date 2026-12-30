@@ -10,6 +10,7 @@ import {
   COORDINATE_AXES_DEFAULT_HEIGHT,
   COORDINATE_AXES_DEFAULT_WIDTH,
 } from './CoordinateAxesShape';
+import { completeCreatedShape } from '../../tools';
 
 const CLICK_DRAG_THRESHOLD = 4;
 const MIN_DRAG_SIZE = 160;
@@ -109,11 +110,22 @@ export class CoordinateAxesTool extends StateNode {
     const shapeId = this.currentShapeId;
     this.currentShapeId = null;
     this.startPoint = null;
-    this.editor.setSelectedShapes([shapeId]);
-    this.editor.setCurrentTool('select');
+    completeCreatedShape(this.editor, shapeId);
   }
 
   override onCancel() {
+    this.cancelPending();
+  }
+
+  override onInterrupt() {
+    this.cancelPending();
+  }
+
+  override onComplete() {
+    this.cancelPending();
+  }
+
+  private cancelPending() {
     const hasPendingGesture = Boolean(this.currentShapeId);
     if (this.currentShapeId) {
       this.editor.deleteShape(this.currentShapeId);

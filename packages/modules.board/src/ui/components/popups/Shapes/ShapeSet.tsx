@@ -12,6 +12,7 @@ import {
   prepareMathFigureTool,
 } from '../../../../shapes/math-figure/insertBoardTemplate';
 import { useGeoDrawIntent } from '../../../../shapes/geo/geoDrawIntent';
+import { isBoardToolRepeating, selectBoardTool, useBoardToolPress } from '../../../../tools';
 
 const TABS: ShapesPopupTab[] = ['flat', 'solid', 'templates'];
 
@@ -34,7 +35,9 @@ export const ShapeSet = ({ className, onClose }: { className?: string; onClose?:
   const [tab, setTab] = useState<ShapesPopupTab>('flat');
   const [activeSolid, setActiveSolid] = useState<string | null>(null);
   const { applyStoreStylesForShape } = useDrawStyles();
+  const bindPress = useBoardToolPress();
   const toolId = useValue('shapes-current-tool', () => editor.getCurrentToolId(), [editor]);
+  const repeating = useValue('shapes-tool-repeat', () => isBoardToolRepeating(editor), [editor]);
   const nextGeo = useValue('shapes-next-geo', () => editor.getStyleForNextShape(GeoShapeGeoStyle), [
     editor,
   ]);
@@ -69,6 +72,26 @@ export const ShapeSet = ({ className, onClose }: { className?: string; onClose?:
               : toolId === 'xi-geo' &&
                 item.geo === nextGeo &&
                 Boolean(item.lockAspect) === geoIntent.lockAspect;
+            const choose = (repeat: boolean) => {
+              editor.run(() => {
+                applyStoreStylesForShape('xi-geo');
+                setActiveSolid(null);
+                const nextRepeat = repeat || isBoardToolRepeating(editor);
+                if (item.tool) {
+                  selectBoardTool(editor, item.tool, { repeat: nextRepeat });
+                  if (repeat) onClose?.();
+                  return;
+                }
+                if (!item.geo) return;
+                useGeoDrawIntent.getState().setIntent({
+                  geo: item.geo,
+                  lockAspect: Boolean(item.lockAspect),
+                });
+                editor.setStyleForNextShapes(GeoShapeGeoStyle, item.geo);
+                selectBoardTool(editor, 'xi-geo', { repeat: nextRepeat });
+                if (repeat) onClose?.();
+              });
+            };
             return (
               <button
                 key={item.name}
@@ -76,25 +99,15 @@ export const ShapeSet = ({ className, onClose }: { className?: string; onClose?:
                 title={item.hintKey ? `${t(item.labelKey)}. ${t(item.hintKey)}` : t(item.labelKey)}
                 className={cn(
                   iconButtonClass,
+                  'touch-manipulation',
                   isActive ? 'border-border-focus' : 'border-transparent',
+                  isActive && repeating && 'ring-border-focus ring-2 ring-inset',
                 )}
-                onClick={() => {
-                  editor.run(() => {
-                    applyStoreStylesForShape('xi-geo');
-                    setActiveSolid(null);
-                    if (item.tool) {
-                      editor.setCurrentTool(item.tool);
-                      return;
-                    }
-                    if (!item.geo) return;
-                    useGeoDrawIntent.getState().setIntent({
-                      geo: item.geo,
-                      lockAspect: Boolean(item.lockAspect),
-                    });
-                    editor.setStyleForNextShapes(GeoShapeGeoStyle, item.geo);
-                    editor.setCurrentTool('xi-geo');
-                  });
-                }}
+                {...bindPress({
+                  id: item.name,
+                  onSingle: () => choose(false),
+                  onDouble: () => choose(true),
+                })}
               >
                 {item.icon}
               </button>
@@ -107,6 +120,16 @@ export const ShapeSet = ({ className, onClose }: { className?: string; onClose?:
         <div className="flex flex-wrap gap-1">
           {solidFigures.map((item) => {
             const isActive = item.kind === activeSolid;
+            const choose = (repeat: boolean) => {
+              editor.run(() => {
+                prepareMathFigureTool(editor, item.kind);
+                selectBoardTool(editor, 'math-figure', {
+                  repeat: repeat || isBoardToolRepeating(editor),
+                });
+                setActiveSolid(item.kind);
+                if (repeat) onClose?.();
+              });
+            };
             return (
               <button
                 key={item.kind}
@@ -114,14 +137,15 @@ export const ShapeSet = ({ className, onClose }: { className?: string; onClose?:
                 title={t(item.labelKey)}
                 className={cn(
                   iconButtonClass,
+                  'touch-manipulation',
                   isActive ? 'border-border-focus' : 'border-transparent',
+                  isActive && repeating && 'ring-border-focus ring-2 ring-inset',
                 )}
-                onClick={() => {
-                  editor.run(() => {
-                    prepareMathFigureTool(editor, item.kind);
-                    setActiveSolid(item.kind);
-                  });
-                }}
+                {...bindPress({
+                  id: item.kind,
+                  onSingle: () => choose(false),
+                  onDouble: () => choose(true),
+                })}
               >
                 {item.icon}
               </button>

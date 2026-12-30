@@ -110,6 +110,12 @@ export const shapes: TShapeOption[] = [
   { name: 'hexagon', icon: <HexagonIcon />, geo: 'hexagon', labelKey: 'shapesPopup.geo.hexagon' },
   { name: 'octagon', icon: <OctagonIcon />, geo: 'octagon', labelKey: 'shapesPopup.geo.octagon' },
   { name: 'star', icon: <Star />, geo: 'star', labelKey: 'shapesPopup.geo.star' },
+  {
+    name: 'coordinate-axes',
+    icon: <AxesIcon />,
+    tool: 'coordinate-axes',
+    labelKey: 'shapesPopup.templates.axes',
+  },
 ];
 
 export const solidFigures: SolidFigureOption[] = [

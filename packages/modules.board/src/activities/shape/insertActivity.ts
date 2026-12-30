@@ -2,6 +2,7 @@ import { createShapeId, type Editor } from '@ibodr/draw';
 import { type ActivityKind } from '../model/kinds';
 import { getActivityDefaultProps } from './ActivityShape';
 import { useActivityEditStore } from '../store/activityEditStore';
+import { completeBoardInsert } from '../../tools';
 
 function getViewportCenter(editor: Editor): { x: number; y: number } {
   const bounds = editor.getViewportPageBounds();
@@ -24,8 +25,7 @@ export function insertActivity(editor: Editor, kind: ActivityKind): string {
     y: center.y - props.h / 2,
     props,
   });
-  editor.setSelectedShapes([id]);
-  editor.setCurrentTool('select');
+  completeBoardInsert(editor, id);
   useActivityEditStore.getState().setEditing(id, true);
   return id;
 }

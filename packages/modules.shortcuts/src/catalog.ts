@@ -94,9 +94,6 @@ export const shortcutActions: ShortcutAction[] = [
   board('board.tool.frame', 'actions.board.tool.frame', [key('KeyF')], {
     host: { library: 'board', kind: 'tool', id: 'frame' },
   }),
-  board('board.tool.lock', 'actions.board.tool.lock', [key('KeyQ')], {
-    host: { library: 'board', kind: 'action', id: 'toggle-tool-lock' },
-  }),
   board('board.tool.line', 'actions.board.tool.line', [key('KeyL')], {
     host: { library: 'board', kind: 'tool', id: 'line' },
   }),

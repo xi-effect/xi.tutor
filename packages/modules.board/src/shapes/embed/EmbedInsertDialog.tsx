@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { EMBED_PROVIDER_LABELS, parseEmbedInput } from 'modules.embed';
 import type { ResolvedEmbed } from 'modules.embed';
 import { EMBED_MIN_HEIGHT, EMBED_MIN_WIDTH } from './consts';
+import { completeBoardInsert } from '../../tools';
 
 export function insertEmbed(editor: Editor, embed: ResolvedEmbed) {
   const vb = editor.getViewportPageBounds();
@@ -31,8 +32,7 @@ export function insertEmbed(editor: Editor, embed: ResolvedEmbed) {
     y: c.y - h / 2,
     props: { url: embed.src, w, h },
   });
-  editor.select(id);
-  editor.setCurrentTool('select');
+  completeBoardInsert(editor, id);
 }
 
 type DialogProps = { open: boolean; onOpenChange: (open: boolean) => void };

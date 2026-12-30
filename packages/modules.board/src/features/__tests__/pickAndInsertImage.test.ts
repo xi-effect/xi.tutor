@@ -28,7 +28,16 @@ vi.mock('../../utils/resolveAssetUrl', () => ({}));
 vi.mock('../../utils/boardUploadError', () => ({}));
 it('отказ по тарифу и превышение размеров изображения завершают вставку без исключения', async () => {
   const file = new File(['abc'], 'a.png', { type: 'image/png' });
-  const editor = {} as Editor;
+  const editor = {
+    isDisposed: false,
+    getCurrentToolId: () => 'select',
+    getSelectedShapeIds: () => [],
+    getInstanceState: () => ({ isToolLocked: false }),
+    getShape: () => undefined,
+    setSelectedShapes: () => undefined,
+    setCurrentTool: () => undefined,
+    updateInstanceState: () => undefined,
+  } as unknown as Editor;
   mocks.allowed.mockReturnValueOnce(false).mockReturnValueOnce(true);
   await expect(insertImage(editor, file, 'token')).resolves.toBeUndefined();
   expect(mocks.oversized).not.toHaveBeenCalled();
@@ -81,7 +90,16 @@ it('ошибка декодирования на доске и карточке 
   const { file, insert, decode } = setupCard();
   decode.mockRejectedValue(new Error('decode'));
   await insert();
-  await insertImage({} as Editor, file, 'token');
+  await insertImage(
+    {
+      isDisposed: false,
+      getCurrentToolId: () => 'select',
+      getSelectedShapeIds: () => [],
+      getInstanceState: () => ({ isToolLocked: false }),
+    } as unknown as Editor,
+    file,
+    'token',
+  );
   expect(mocks.error).toHaveBeenCalledTimes(2);
   expect(mocks.upload).not.toHaveBeenCalled();
 });

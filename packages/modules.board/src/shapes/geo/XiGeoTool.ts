@@ -12,6 +12,7 @@ import {
 import { BorderColorStyle } from '../shapeStyles';
 import { draggedBox, REGULAR_HEXAGON_ASPECT } from './draggedBox';
 import { getGeoDrawIntent } from './geoDrawIntent';
+import { completeCreatedShape } from '../../tools';
 
 /** Порог «клик без протягивания» — ниже считаем, что пользователь не задавал размер. */
 const CLICK_DRAG_THRESHOLD = 4;
@@ -118,11 +119,22 @@ export class XiGeoTool extends StateNode {
 
     this.currentShapeId = null;
     this.startPoint = null;
-    this.editor.setSelectedShapes([shapeId]);
-    this.editor.setCurrentTool('select');
+    completeCreatedShape(this.editor, shapeId);
   }
 
   override onCancel() {
+    this.cancelPending();
+  }
+
+  override onInterrupt() {
+    this.cancelPending();
+  }
+
+  override onComplete() {
+    this.cancelPending();
+  }
+
+  private cancelPending() {
     const hasPendingGesture = Boolean(this.currentShapeId);
     if (this.currentShapeId) {
       this.editor.deleteShape(this.currentShapeId);

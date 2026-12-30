@@ -17,6 +17,7 @@ import {
   type MathFigureKind,
 } from './utils/kinds';
 import { squareDrawBox } from './utils/squareDrawBox';
+import { completeCreatedShape } from '../../tools';
 
 const CLICK_DRAG_THRESHOLD = 4;
 
@@ -126,8 +127,7 @@ export class MathFigureTool extends StateNode {
       const shapeId = this.currentShapeId;
       this.currentShapeId = null;
       this.startPoint = null;
-      this.editor.setSelectedShapes([shapeId]);
-      this.editor.setCurrentTool('select');
+      completeCreatedShape(this.editor, shapeId);
       return;
     }
 
@@ -148,11 +148,22 @@ export class MathFigureTool extends StateNode {
     const shapeId = this.currentShapeId;
     this.currentShapeId = null;
     this.startPoint = null;
-    this.editor.setSelectedShapes([shapeId]);
-    this.editor.setCurrentTool('select');
+    completeCreatedShape(this.editor, shapeId);
   }
 
   override onCancel() {
+    this.cancelPending();
+  }
+
+  override onInterrupt() {
+    this.cancelPending();
+  }
+
+  override onComplete() {
+    this.cancelPending();
+  }
+
+  private cancelPending() {
     const hasPendingGesture = Boolean(this.currentShapeId);
     if (this.currentShapeId) {
       this.editor.deleteShape(this.currentShapeId);

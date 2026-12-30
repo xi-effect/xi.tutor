@@ -6,6 +6,7 @@ import {
   COORDINATE_AXES_DEFAULT_HEIGHT,
   COORDINATE_AXES_DEFAULT_WIDTH,
 } from '../coordinate-axes/CoordinateAxesShape';
+import { completeBoardInsert } from '../../tools';
 
 export type BoardTemplateId = MathFigureKind | 'axes' | 'vector';
 
@@ -35,8 +36,7 @@ function insertMathFigure(editor: Editor, kind: MathFigureKind) {
       size,
     },
   });
-  editor.setSelectedShapes([id]);
-  editor.setCurrentTool('select');
+  completeBoardInsert(editor, id);
 }
 
 function insertCoordinateAxes(editor: Editor) {
@@ -68,8 +68,7 @@ function insertCoordinateAxes(editor: Editor) {
       size,
     },
   });
-  editor.setSelectedShapes([id]);
-  editor.setCurrentTool('select');
+  completeBoardInsert(editor, id);
 }
 
 function insertVector(editor: Editor) {
@@ -96,13 +95,13 @@ function insertVector(editor: Editor) {
       bend: 0,
     },
   });
-  editor.setSelectedShapes([id]);
-  editor.setCurrentTool('select');
+  completeBoardInsert(editor, id);
 }
 
 export function prepareMathFigureTool(editor: Editor, kind: MathFigureKind) {
   editor.setStyleForNextShapes(MathFigureKindStyle, kind);
   editor.setCurrentTool('math-figure');
+  editor.updateInstanceState({ isToolLocked: false });
 }
 
 export function insertBoardTemplate(editor: Editor, templateId: BoardTemplateId) {

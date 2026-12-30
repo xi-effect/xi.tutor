@@ -4,12 +4,20 @@ import { loadBankExercise } from '../activities/model/bankExercise';
 import { createEmptyAttempt } from '../activities/model/defaults';
 import { ACTIVITY_DEFAULT_SIZE } from '../activities/model/kinds';
 import { getActivityDefaultProps } from '../activities/shape/ActivityShape';
+import { beginBoardInsert, cancelBoardInsert, completeBoardInsert } from '../tools';
 
 export async function insertMathTaskToBoard(
   editor: Editor,
   task: MathTaskSearchDocument,
 ): Promise<string> {
-  const loaded = await loadBankExercise(task);
+  const insertOpId = beginBoardInsert(editor);
+  let loaded;
+  try {
+    loaded = await loadBankExercise(task);
+  } catch (error) {
+    cancelBoardInsert(editor, insertOpId);
+    throw error;
+  }
   const size = ACTIVITY_DEFAULT_SIZE.exercise;
   const bounds = editor.getViewportPageBounds();
   const id = createShapeId();
@@ -30,8 +38,7 @@ export async function insertMathTaskToBoard(
         attempt: createEmptyAttempt(loaded.definition),
       },
     });
-    editor.setSelectedShapes([id]);
-    editor.setCurrentTool('select');
+    completeBoardInsert(editor, id, insertOpId);
   });
 
   return id;

@@ -555,9 +555,7 @@ describe('согласованность реестра', () => {
     expect(shortcutActions.find((item) => item.id === 'board.tool.highlight')?.executedBy).toBe(
       'engine',
     );
-    expect(shortcutActions.find((item) => item.id === 'board.tool.lock')?.defaultBindings).toEqual([
-      keys('KeyQ'),
-    ]);
+    expect(shortcutActions.find((item) => item.id === 'board.tool.lock')).toBeUndefined();
     for (const id of ['board.clipboard.copy', 'board.clipboard.cut', 'board.clipboard.paste']) {
       expect(shortcutActions.find((item) => item.id === id)?.customizable).toBe(false);
     }

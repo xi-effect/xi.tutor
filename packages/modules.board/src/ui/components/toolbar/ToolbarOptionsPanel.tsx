@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { EmojiPickerPopup } from '@xipkg/emojipicker';
 import { cn } from '@xipkg/utils';
 import { useTranslation } from 'react-i18next';
@@ -21,8 +22,8 @@ type ToolbarOptionsPanelProps = {
   dock?: BoardToolbarDock;
   recentEmojis: string[];
   stickers: ToolbarSticker[];
-  onEmojiSelect: (emoji: string) => void;
-  onEmojiStickerSelect: (sticker: ToolbarSticker) => void;
+  onEmojiSelect: (emoji: string, repeat?: boolean) => void;
+  onEmojiStickerSelect: (sticker: ToolbarSticker, repeat?: boolean) => void;
   onClose?: () => void;
 };
 
@@ -56,6 +57,15 @@ export const ToolbarOptionsPanel = ({
 }: ToolbarOptionsPanelProps) => {
   const { t } = useTranslation('board');
   const isMobile = useBoardIsMobile();
+  const lastEmojiPressRef = useRef<{ id: string; at: number } | null>(null);
+
+  const pressRepeat = (id: string) => {
+    const now = Date.now();
+    const last = lastEmojiPressRef.current;
+    const repeat = Boolean(last && last.id === id && now - last.at <= 400);
+    lastEmojiPressRef.current = repeat ? null : { id, at: now };
+    return repeat;
+  };
 
   if (!activePopup) return null;
 
@@ -90,9 +100,11 @@ export const ToolbarOptionsPanel = ({
       {activePopup === 'emoji' && (
         <EmojiPickerPopup
           recentEmojis={recentEmojis}
-          onEmojiSelect={onEmojiSelect}
+          onEmojiSelect={(emoji) => onEmojiSelect(emoji, pressRepeat(`emoji:${emoji}`))}
           stickers={stickers}
-          onStickerSelect={onEmojiStickerSelect}
+          onStickerSelect={(sticker) =>
+            onEmojiStickerSelect(sticker, pressRepeat(`sticker:${sticker.id}`))
+          }
           className={isMobile ? mobileEmojiPickerClass : undefined}
         />
       )}

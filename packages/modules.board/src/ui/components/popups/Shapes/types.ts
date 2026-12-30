@@ -9,7 +9,7 @@ export type TShapeOption = {
   hintKey?: string;
   geo?: TGeoShape;
   lockAspect?: boolean;
-  tool?: 'xi-triangle' | 'xi-trapezoid';
+  tool?: 'xi-triangle' | 'xi-trapezoid' | 'coordinate-axes';
 };
 
 export type SolidFigureOption = {

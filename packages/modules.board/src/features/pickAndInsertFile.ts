@@ -18,6 +18,7 @@ import { isNonRetryableBoardUploadError, toastBoardUploadError } from '../utils/
 import { tryStartUpload } from 'common.subscription';
 import { getMaxFileBytes } from 'common.subscription';
 import { getPlanSizeLimitMessage } from '../utils/planUploadLimit';
+import { beginBoardInsert, cancelBoardInsert, completeBoardInsert } from '../tools';
 import {
   beginFileUploadAttempt,
   rejectFileUploadFromError,
@@ -36,6 +37,7 @@ export async function insertFile(
   token: string,
   addToQueue: (request: Omit<RetryRequest, 'id' | 'timestamp'>) => void,
 ) {
+  const insertOpId = beginBoardInsert(editor);
   const attempt = beginFileUploadAttempt('board', file);
   const validationError = validateFile(editor, file, attempt);
 
@@ -46,6 +48,7 @@ export async function insertFile(
         duration: 5000,
       });
     }
+    cancelBoardInsert(editor, insertOpId);
     return;
   }
 
@@ -71,10 +74,11 @@ export async function insertFile(
 
   if (!editor.getShape(shapeId)) {
     attempt.reject('unknown');
+    cancelBoardInsert(editor, insertOpId);
     return;
   }
 
-  editor.setSelectedShapes([shapeId]);
+  completeBoardInsert(editor, shapeId, insertOpId);
   Promise.resolve().then(() => {
     if (!editor.isDisposed && editor.getShape(shapeId))
       editor.zoomToSelection({ animation: { duration: 200 } });

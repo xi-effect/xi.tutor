@@ -76,7 +76,7 @@ import { boardCustomShapeUtils } from '../../../shapes/boardShapeUtils';
 import { boardCustomTools } from '../../../shapes/boardCustomTools';
 import { registerEmbedGuard } from '../../../shapes/embed/embedGuard';
 import { rememberBoardInsertPoint } from '../../../utils/boardInsertPoint';
-import { keepRepeatableToolsArmed } from '../../../utils/keepRepeatableToolsArmed';
+import { registerBoardToolPolicy, unlockBoardTool } from '../../../tools';
 
 async function waitForBoardUploadToken(
   tokenRef: MutableRefObject<string>,
@@ -239,6 +239,8 @@ export const DrawCanvas = ({
     if (isReadonly) {
       // В readonly режиме запрещаем выделение и снимаем текущее выделение
       editor.selectNone();
+      unlockBoardTool(editor);
+      editor.interrupt();
       // Блокируем все инструменты, переключаемся на hand (инструмент перемещения без редактирования)
       editor.setCurrentTool('hand');
 
@@ -593,7 +595,6 @@ export const DrawCanvas = ({
                   window.dispatchEvent(new CustomEvent('showBoardImportJson'));
                 };
                 editor.setCameraOptions({ zoomSteps: BOARD_ZOOM_STEPS });
-                editor.updateInstanceState({ isToolLocked: false });
 
                 const rememberInsertPoint = (info: { name: string }) => {
                   if (info.name !== 'pointer_down') return;
@@ -603,10 +604,10 @@ export const DrawCanvas = ({
                   rememberBoardInsertPoint(pagePoint);
                 };
                 editor.on('event', rememberInsertPoint);
-                const releaseRepeatableTools = keepRepeatableToolsArmed(editor);
+                const releaseToolPolicy = registerBoardToolPolicy(editor);
                 return () => {
                   editor.off('event', rememberInsertPoint);
-                  releaseRepeatableTools();
+                  releaseToolPolicy();
                 };
               }}
               store={store}

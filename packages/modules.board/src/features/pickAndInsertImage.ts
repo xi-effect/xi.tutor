@@ -15,6 +15,7 @@ import { waitForResolvedAssetUrl } from '../utils/resolveAssetUrl';
 import { toastBoardUploadError } from '../utils/boardUploadError';
 import { assertBoardUploadAllowed } from '../utils/planUploadLimit';
 import { getMaxImageBytes } from 'common.subscription';
+import { beginBoardInsert, cancelBoardInsert, completeBoardInsert } from '../tools';
 import { beginFileUploadAttempt, rejectFileUploadFromError } from 'common.utils';
 import i18n from 'i18next';
 
@@ -50,9 +51,11 @@ export async function insertImage(
     return;
   }
 
+  const insertOpId = beginBoardInsert(editor);
   const attempt = beginFileUploadAttempt('board', file);
 
   if (!assertBoardUploadAllowed(file, 'image', attempt)) {
+    cancelBoardInsert(editor, insertOpId);
     return;
   }
 
@@ -60,6 +63,7 @@ export async function insertImage(
   const oversizedMessage = await getOversizedImageMessage(file);
   if (oversizedMessage) {
     attempt.reject('unknown');
+    cancelBoardInsert(editor, insertOpId);
     toast.error(i18n.t('toast.imageUploadFailed', { ns: 'board' }), {
       description: oversizedMessage,
       duration: 5000,
@@ -72,6 +76,7 @@ export async function insertImage(
     bitmap = await createImageBitmap(file);
   } catch {
     attempt.reject('upload_error');
+    cancelBoardInsert(editor, insertOpId);
     toast.error(i18n.t('toast.imageOpenError', { ns: 'board' }), {
       description: i18n.t('toast.imageReadFailed', { ns: 'board' }),
       duration: 8000,
@@ -141,11 +146,11 @@ export async function insertImage(
   if (!editor.getShape(shapeId)) {
     editor.deleteAssets([tempAssetId]);
     attempt.reject('unknown');
+    cancelBoardInsert(editor, insertOpId);
     return;
   }
 
-  editor.setCurrentTool('select');
-  editor.setSelectedShapes([shapeId]);
+  completeBoardInsert(editor, shapeId, insertOpId);
   const insertedId = shapeId;
   Promise.resolve().then(() => {
     const bounds = editor.getShapePageBounds(insertedId);

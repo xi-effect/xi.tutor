@@ -81,6 +81,10 @@ export function createBoardUiOverrides(): DrUiOverrides {
       if (geo) {
         next = { ...next, 'select-geo-tool': { ...geo, kbd: '' } };
       }
+      const toolLock = next['toggle-tool-lock'];
+      if (toolLock) {
+        next = { ...next, 'toggle-tool-lock': { ...toolLock, kbd: '' } };
+      }
       return next;
     },
     tools(_editor, tools) {

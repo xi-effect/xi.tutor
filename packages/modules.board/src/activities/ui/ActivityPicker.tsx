@@ -17,7 +17,7 @@ import { CREATABLE_ACTIVITY_KINDS, type ActivityKind } from '../model/kinds';
 import { insertActivity } from '../shape/insertActivity';
 import { ACTIVITY_KIND_ICONS } from './activityKindIcons';
 import { ActivityMotionItem, ActivityMotionList } from './activityUiMotion';
-import { insertFlipCardShape } from '../../shapes/flipCard';
+import { selectBoardTool } from '../../tools';
 
 const PORTAL_Z = 9999;
 
@@ -50,10 +50,19 @@ export function ActivityPicker({
     };
   }, []);
 
+  const lastFlipPressRef = useRef<{ at: number } | null>(null);
+
   const addKind = (kind: ActivityKind) => {
     if (kind === 'flip-card') {
-      insertFlipCardShape(editor);
-      onOpenChange(false);
+      const now = Date.now();
+      const repeat = Boolean(lastFlipPressRef.current && now - lastFlipPressRef.current.at <= 400);
+      lastFlipPressRef.current = { at: now };
+      if (repeat) {
+        selectBoardTool(editor, 'flip-card', { repeat: true });
+        onOpenChange(false);
+        return;
+      }
+      selectBoardTool(editor, 'flip-card');
       return;
     }
     insertActivity(editor, kind);

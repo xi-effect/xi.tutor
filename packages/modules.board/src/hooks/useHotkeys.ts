@@ -7,6 +7,7 @@ import { isEmptyLabelEditOnTypeContext, shouldIgnoreBoardHotkeys } from '../util
 import { useYjsContext } from '../providers/YjsProvider';
 import { useDrawStyles } from './useDrawStyles';
 import { applyRememberedArrowDash } from '../utils/toolDash';
+import { getLastShapeGroupTool, selectBoardTool } from '../tools';
 
 const useDrawShortcutController =
   (
@@ -50,13 +51,13 @@ export const useHotkeys = () => {
           // Повторный вход в выделение не должен мешать смене инструмента.
         }
         resetToDefaults();
-        editor.setCurrentTool('select');
+        selectBoardTool(editor, 'select');
         setSelectedTool('select');
         return true;
       },
       'board.tool.hand': () => {
         resetToDefaults();
-        editor.setCurrentTool('hand');
+        selectBoardTool(editor, 'hand');
         setSelectedTool('hand');
         return true;
       },
@@ -66,69 +67,63 @@ export const useHotkeys = () => {
         setColor(pencilColor);
         setThickness(pencilThickness);
         setOpacity(pencilOpacity);
-        editor.setCurrentTool('draw');
+        selectBoardTool(editor, 'draw');
         setSelectedTool('pen');
         return true;
       },
       'board.tool.text': () => {
         resetToDefaults();
-        editor.setCurrentTool('text');
+        selectBoardTool(editor, 'text');
         setSelectedTool('text');
         return true;
       },
       'board.tool.shapes': () => {
-        editor.setCurrentTool('xi-geo');
+        selectBoardTool(editor, getLastShapeGroupTool(editor));
         setSelectedTool('xi-geo');
         applyStoreStylesForShape('xi-geo');
         return true;
       },
       'board.tool.arrow': () => {
         resetToDefaults();
-        editor.setCurrentTool('arrow');
+        selectBoardTool(editor, 'arrow');
         applyRememberedArrowDash(editor);
         setSelectedTool('arrow');
         return true;
       },
       'board.tool.eraser': () => {
         resetToDefaults();
-        editor.setCurrentTool('eraser');
+        selectBoardTool(editor, 'eraser');
         setSelectedTool('eraser');
         return true;
       },
       'board.tool.laser': () => {
         resetToDefaults();
-        editor.setCurrentTool('laser');
+        selectBoardTool(editor, 'laser');
         setSelectedTool('laser');
         return true;
       },
       'board.tool.frame': () => {
         resetToDefaults();
-        editor.setCurrentTool('frame');
+        selectBoardTool(editor, 'frame');
         setSelectedTool('frame');
         return true;
       },
       'board.tool.line': () => {
         resetToDefaults();
-        (editor.setCurrentTool as (toolId: string) => void)('line');
+        selectBoardTool(editor, 'line');
         setSelectedTool('line' as never);
         return true;
       },
       'board.tool.note': () => {
         resetToDefaults();
-        (editor.setCurrentTool as (toolId: string) => void)('note');
+        selectBoardTool(editor, 'note');
         setSelectedTool('note' as never);
         return true;
       },
       'board.tool.highlight': () => {
         resetToDefaults();
-        (editor.setCurrentTool as (toolId: string) => void)('highlight');
+        selectBoardTool(editor, 'highlight');
         setSelectedTool('highlight' as never);
-        return true;
-      },
-      'board.tool.lock': () => {
-        editor.updateInstanceState({
-          isToolLocked: !editor.getInstanceState().isToolLocked,
-        });
         return true;
       },
       'board.history.undo': () => {

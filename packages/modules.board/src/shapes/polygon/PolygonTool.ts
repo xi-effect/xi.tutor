@@ -7,6 +7,7 @@ import {
   StateNode,
 } from '@ibodr/draw';
 import { BorderColorStyle } from '../shapeStyles';
+import { completeCreatedShape } from '../../tools';
 import {
   distance,
   guideThrough,
@@ -148,8 +149,7 @@ abstract class PolygonBuildTool extends StateNode {
 
     this.points = [];
     usePolygonDraft.getState().setDraft(null);
-    this.editor.setSelectedShapes([id]);
-    this.editor.setCurrentTool('select');
+    completeCreatedShape(this.editor, id);
   }
 }
 

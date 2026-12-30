@@ -16,6 +16,10 @@ export function pickAndInsertComputerFiles(
   input.style.display = 'none';
   document.body.appendChild(input);
 
+  input.oncancel = () => {
+    input.remove();
+  };
+
   input.onchange = async (e) => {
     const selected = Array.from((e.target as HTMLInputElement).files ?? []);
     const anchor = getRememberedInsertPoint();

@@ -23,6 +23,7 @@ import {
   availableLineStyles,
   type LineStyleId,
 } from './lineStyle';
+import { isBoardToolRepeating, selectBoardTool, useBoardToolPress } from '../../../../tools';
 
 const LINE_ICONS: Record<LineStyleId, () => React.ReactNode> = {
   solid: SolidLineIcon,
@@ -49,6 +50,7 @@ export const ArrowSet = ({
 }) => {
   const { t } = useTranslation('board');
   const editor = useEditor();
+  const bindPress = useBoardToolPress();
   const start = useValue(
     'arrow-head-start',
     () => editor.getStyleForNextShape(ArrowShapeArrowheadStartStyle),
@@ -64,7 +66,14 @@ export const ArrowSet = ({
   ]);
 
   const isPlainLine = start === 'none' && end === 'none';
+  const repeating = useValue('arrow-tool-repeat', () => isBoardToolRepeating(editor), [editor]);
   const lineStyles = availableLineStyles;
+
+  const chooseArrow = (apply: () => void, repeat: boolean) => {
+    apply();
+    const keepRepeat = isBoardToolRepeating(editor) && editor.getCurrentToolId() === 'arrow';
+    selectBoardTool(editor, 'arrow', { repeat: repeat || keepRepeat });
+  };
 
   return (
     <div
@@ -76,17 +85,50 @@ export const ArrowSet = ({
     >
       <button
         type="button"
-        className={optionClass(start === 'none' && end === 'arrow')}
+        className={cn(
+          optionClass(start === 'none' && end === 'arrow'),
+          repeating && start === 'none' && end === 'arrow' && 'ring-border-focus ring-2 ring-inset',
+        )}
         title={t('lineStyle.arrowSingle')}
-        onClick={() => applyArrowHeads(editor, 'none', 'arrow', { applyToSelection: false })}
+        {...bindPress({
+          id: 'arrow-single',
+          onSingle: () =>
+            chooseArrow(
+              () => applyArrowHeads(editor, 'none', 'arrow', { applyToSelection: false }),
+              false,
+            ),
+          onDouble: () =>
+            chooseArrow(
+              () => applyArrowHeads(editor, 'none', 'arrow', { applyToSelection: false }),
+              true,
+            ),
+        })}
       >
         <Arrow />
       </button>
       <button
         type="button"
-        className={optionClass(start === 'arrow' && end === 'arrow')}
+        className={cn(
+          optionClass(start === 'arrow' && end === 'arrow'),
+          repeating &&
+            start === 'arrow' &&
+            end === 'arrow' &&
+            'ring-border-focus ring-2 ring-inset',
+        )}
         title={t('lineStyle.arrowDouble')}
-        onClick={() => applyArrowHeads(editor, 'arrow', 'arrow', { applyToSelection: false })}
+        {...bindPress({
+          id: 'arrow-double',
+          onSingle: () =>
+            chooseArrow(
+              () => applyArrowHeads(editor, 'arrow', 'arrow', { applyToSelection: false }),
+              false,
+            ),
+          onDouble: () =>
+            chooseArrow(
+              () => applyArrowHeads(editor, 'arrow', 'arrow', { applyToSelection: false }),
+              true,
+            ),
+        })}
       >
         <ArrowDouble />
       </button>
@@ -99,12 +141,30 @@ export const ArrowSet = ({
           <button
             key={style}
             type="button"
-            className={cn(optionClass(isPlainLine && String(dash) === style), 'text-icon-primary')}
+            className={cn(
+              optionClass(isPlainLine && String(dash) === style),
+              'text-icon-primary touch-manipulation',
+              repeating &&
+                isPlainLine &&
+                String(dash) === style &&
+                'ring-border-focus ring-2 ring-inset',
+            )}
             title={t(`lineStyle.${style}`)}
-            onClick={() => {
-              editor.setCurrentTool('arrow');
-              applyArrowLineStyle(editor, style, { asLine: true, applyToSelection: false });
-            }}
+            {...bindPress({
+              id: `line-${style}`,
+              onSingle: () =>
+                chooseArrow(
+                  () =>
+                    applyArrowLineStyle(editor, style, { asLine: true, applyToSelection: false }),
+                  false,
+                ),
+              onDouble: () =>
+                chooseArrow(
+                  () =>
+                    applyArrowLineStyle(editor, style, { asLine: true, applyToSelection: false }),
+                  true,
+                ),
+            })}
           >
             <Icon />
           </button>

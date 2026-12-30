@@ -1,12 +1,15 @@
-import { StateNode, createShapeId, VecLike } from '@ibodr/draw';
+import { StateNode, createShapeId, DrShapeId, VecLike } from '@ibodr/draw';
 import { isAllowedEmoji } from '../../utils/allowedEmojis';
 import { EmojiStyle } from '../shapeStyles';
+import { completeCreatedShape } from '../../tools';
 
 export class EmojiTool extends StateNode {
   static override id = 'emoji';
   static override initial = 'idle';
+  static override isLockable = true;
 
   private startPoint: VecLike | null = null;
+  private createdShapeId: DrShapeId | null = null;
 
   override onPointerDown() {
     this.startPoint = {
@@ -29,10 +32,37 @@ export class EmojiTool extends StateNode {
       },
     });
 
-    this.editor.setSelectedShapes([id]);
+    this.createdShapeId = this.editor.getShape(id) ? id : null;
+  }
+
+  override onPointerUp() {
+    const shapeId = this.createdShapeId;
+    this.createdShapeId = null;
+    this.startPoint = null;
+    if (!shapeId) return;
+    completeCreatedShape(this.editor, shapeId);
   }
 
   override onCancel() {
+    this.cancelPending();
+  }
+
+  override onInterrupt() {
+    this.cancelPending();
+  }
+
+  override onComplete() {
+    this.cancelPending();
+  }
+
+  private cancelPending() {
+    const pendingId = this.createdShapeId;
+    this.createdShapeId = null;
+    this.startPoint = null;
+    if (pendingId) {
+      this.editor.deleteShape(pendingId);
+      return;
+    }
     this.editor.setCurrentTool('select');
   }
 }
