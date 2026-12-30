@@ -4,7 +4,7 @@
  */
 
 import type { TiptapEditor } from '@ibodr/draw';
-import { getBoardColorOption } from '../../utils/boardColors';
+import { AUTO_LABEL_COLOR, getBoardColorOption } from '../../utils/boardColors';
 import type { DrRichTextWithNodesT, MarkT, RichNodeT } from './types';
 import { hasFormat } from './utils/textEditorUtils';
 
@@ -49,6 +49,28 @@ export const highlightBackgroundCss = (style: TextHighlightStyle): string => {
   return `color-mix(in srgb, ${token} ${style.opacity}%, transparent)`;
 };
 
+const INK_ON_DARK = '--board-highlight-ink-on-dark';
+const INK_ON_LIGHT = '--board-highlight-ink-on-light';
+
+/** Бледная подложка почти не меняет фон, цвет текста на ней остаётся прежним. */
+const CONTRAST_MIN_OPACITY = 60;
+
+/**
+ * Цвета текста на подложке. Их задаёт фигура, у которой цвет текста не выбирали: иначе чёрный
+ * текст пропадает на чёрной подложке. Выбранный цвет подложка не меняет.
+ */
+export const getHighlightInkVars = (textColor: string): Record<string, string> =>
+  textColor === AUTO_LABEL_COLOR || textColor === 'white'
+    ? { [INK_ON_DARK]: 'var(--xi-gray-0)', [INK_ON_LIGHT]: 'var(--xi-gray-100)' }
+    : {};
+
+const highlightTextCss = ({ color, opacity }: TextHighlightStyle): string => {
+  if (opacity < CONTRAST_MIN_OPACITY) return 'color: inherit';
+  const isDark = getBoardColorOption(color)?.noteTextCssVar === 'var(--xi-gray-0)';
+  // Обводка букв цвета доски на плотной подложке выглядит ореолом
+  return `color: var(${isDark ? INK_ON_DARK : INK_ON_LIGHT}, inherit); text-shadow: none`;
+};
+
 type HighlightAttrs = {
   color?: string | null;
   opacity?: string | number | null;
@@ -73,7 +95,7 @@ export const renderHighlightHTML = (attributes: HighlightAttrs): Record<string, 
   return {
     'data-color': style.color,
     'data-opacity': String(style.opacity),
-    style: `background-color: ${highlightBackgroundCss(style)}; color: inherit`,
+    style: `background-color: ${highlightBackgroundCss(style)}; ${highlightTextCss(style)}`,
   };
 };
 
@@ -207,17 +229,18 @@ export const applyHighlightToSelection = (
   return false;
 };
 
-export const toggleHighlightInEditor = (textEditor: TiptapEditor, style: TextHighlightStyle) => {
+/** Снимает подложку с выделения или со всего фрагмента под курсором. */
+export const removeHighlightFromSelection = (textEditor: TiptapEditor) => {
   const chain = highlightChain(textEditor).focus();
+  if (textEditor.state.selection.empty) chain.extendMarkRange('highlight');
+  chain.unsetHighlight().run();
+};
 
+export const toggleHighlightInEditor = (textEditor: TiptapEditor, style: TextHighlightStyle) => {
   if (textEditor.isActive('highlight')) {
-    if (textEditor.state.selection.empty) {
-      chain.extendMarkRange('highlight').unsetHighlight().run();
-    } else {
-      chain.unsetHighlight().run();
-    }
+    removeHighlightFromSelection(textEditor);
     return;
   }
 
-  chain.setHighlight(toHighlightAttrs(style)).run();
+  highlightChain(textEditor).focus().setHighlight(toHighlightAttrs(style)).run();
 };

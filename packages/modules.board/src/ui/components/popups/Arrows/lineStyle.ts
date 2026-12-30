@@ -2,6 +2,7 @@ import {
   ArrowShapeArrowheadEndStyle,
   ArrowShapeArrowheadStartStyle,
   DefaultDashStyle,
+  type DrArrowShape,
   type Editor,
 } from '@ibodr/draw';
 import { EXTRA_LINE_STYLES } from '../../../../shapes/lineStyles/extendedLineStyles';
@@ -133,4 +134,58 @@ export function applyArrowLineStyle(
       });
     }
   });
+}
+
+export const ARROW_HEADS = ['none', 'arrow', 'triangle', 'dot', 'diamond', 'bar'] as const;
+
+export type ArrowHeadId = (typeof ARROW_HEADS)[number];
+
+export type ArrowEnd = 'start' | 'end';
+
+export function isArrowHeadId(value: string): value is ArrowHeadId {
+  return (ARROW_HEADS as readonly string[]).includes(value);
+}
+
+function getSelectedArrows(editor: Editor) {
+  return editor
+    .getSelectedShapes()
+    .filter((shape): shape is DrArrowShape => shape.type === 'arrow');
+}
+
+/** Наконечник одного конца у выделенных стрелок. */
+export function setSelectedArrowHead(editor: Editor, end: ArrowEnd, head: ArrowHeadId) {
+  const key = end === 'start' ? 'arrowheadStart' : 'arrowheadEnd';
+  const arrows = getSelectedArrows(editor).filter((arrow) => arrow.props[key] !== head);
+  if (arrows.length === 0) return;
+
+  editor.markHistoryStoppingPoint('arrow head');
+  editor.updateShapes(
+    arrows.map((arrow) => {
+      const dash = String(arrow.props.dash);
+      // Волнистая и двойная линии рисуются только без наконечников
+      const needsSolid = head !== 'none' && (isWavyLineStyle(dash) || dash === 'double');
+      return {
+        id: arrow.id,
+        type: 'arrow' as const,
+        props: { [key]: head, ...(needsSolid ? { dash: asDash('solid') } : {}) },
+      };
+    }),
+  );
+}
+
+/** Меняет направление: наконечники переходят на противоположные концы, привязки не трогаем. */
+export function swapSelectedArrowHeads(editor: Editor) {
+  const arrows = getSelectedArrows(editor).filter(
+    ({ props }) => props.arrowheadStart !== props.arrowheadEnd,
+  );
+  if (arrows.length === 0) return;
+
+  editor.markHistoryStoppingPoint('swap arrow direction');
+  editor.updateShapes(
+    arrows.map(({ id, props }) => ({
+      id,
+      type: 'arrow' as const,
+      props: { arrowheadStart: props.arrowheadEnd, arrowheadEnd: props.arrowheadStart },
+    })),
+  );
 }

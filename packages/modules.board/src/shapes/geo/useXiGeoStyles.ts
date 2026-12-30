@@ -37,6 +37,8 @@ export const useXiGeoStyles = () => {
   const bgCurrentColorClass = bgColorOption?.class ?? DEFAULT_BG_COLOR;
   const bgCurrentColorCss = bgColorOption?.cssVar;
 
+  const bgCurrentSemiColorCss = bgColorOption?.semiCssVar;
+
   const isBorderNone = shapeProps?.borderColor === 'none';
 
   const currentBorderColorOption = useMemo((): TColorOption | undefined => {
@@ -55,6 +57,7 @@ export const useXiGeoStyles = () => {
   return {
     bgCurrentColorClass,
     bgCurrentColorCss,
+    bgCurrentSemiColorCss,
     currentBorderColorOption,
     borderCurrentColorClass,
     borderCurrentColorCss,

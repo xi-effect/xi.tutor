@@ -12,7 +12,11 @@ import { activeHighlightStyle } from '../../store/useTextHighlightStore';
 import { MarkFormatT } from './types';
 import { hasFormat } from './utils/textEditorUtils';
 import { FontFamilyMenu } from './FontFamilyMenu';
-import { applyHighlightToSelection, readEditorHighlightStyle } from './highlightStyle';
+import {
+  applyHighlightToSelection,
+  readEditorHighlightStyle,
+  removeHighlightFromSelection,
+} from './highlightStyle';
 
 function readToolbar(editor: TiptapEditor) {
   return {
@@ -109,6 +113,9 @@ export const TextEditorToolbarWithContext = () => {
         onHighlightChange={(style) => {
           if (!textEditor) return;
           applyHighlightToSelection(textEditor, style);
+        }}
+        onHighlightRemove={() => {
+          if (textEditor) removeHighlightFromSelection(textEditor);
         }}
       >
         <FontFamilyMenu textEditor={textEditor} />

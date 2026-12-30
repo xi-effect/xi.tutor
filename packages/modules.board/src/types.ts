@@ -6,6 +6,7 @@ import {
   DefaultTextAlignStyle,
   DefaultVerticalAlignStyle,
   GeoShapeGeoStyle,
+  type flowchartGeoTypeDefinitions,
   type DrDefaultColorStyle,
 } from '@ibodr/draw';
 
@@ -83,7 +84,9 @@ export interface ToolbarElement extends BoardElement {
   type: 'toolbar';
 }
 
-export type TGeoShape = (typeof GeoShapeGeoStyle)['defaultValue'];
+/** Фигуры блок-схем регистрируются в @ibodr/draw как дополнительные значения того же стиля. */
+export type TFlowchartGeoShape = keyof typeof flowchartGeoTypeDefinitions;
+export type TGeoShape = (typeof GeoShapeGeoStyle)['defaultValue'] | TFlowchartGeoShape;
 /** Named theme colors only (not CSS hex — those are for imports like Miro). */
 export type TColor = DrDefaultColorStyle;
 export type TSize = (typeof DefaultSizeStyle)['defaultValue'];

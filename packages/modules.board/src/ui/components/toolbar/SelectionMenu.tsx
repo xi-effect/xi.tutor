@@ -1,10 +1,12 @@
 import { useCallback } from 'react';
-import { track, useEditor, useValue } from '@ibodr/draw';
+import { track, useEditor, useValue, type DrArrowShape } from '@ibodr/draw';
 import { Button } from '@xipkg/button';
 import { Trash, Copy, Locked, Unlocked } from '@xipkg/icons';
 import { boardSelectionToolbarButtonClass, boardSelectionToolbarIconClass } from '../../boardTheme';
 import { MoreActionsMenu } from './MoreActionsMenu';
 import { ColorPicker } from './ColorPicker';
+import { ShapeTypePicker } from './ShapeTypePicker';
+import { TextColorPicker } from './TextColorPicker';
 import { useYjsContext } from '../../../providers/YjsProvider';
 import { isMac } from '../../../utils';
 import { BorderPicker } from '../../../shapes/geo';
@@ -14,10 +16,17 @@ import { TextEditorToolbar } from '../../../shapes/text';
 import { FlipCardImageButton } from '../../../shapes/flipCard';
 import { VisualizeSelectionButton } from './VisualizeMenu';
 import { useTranslation } from 'react-i18next';
-import { LineStylePicker } from '../popups/Arrows/LineStylePicker';
-import { applyArrowLineStyle, isLineStyleId, isPlainArrowLine } from '../popups/Arrows/lineStyle';
+import { ArrowControls, hasArrowLabel } from '../popups/Arrows/ArrowControls';
+import { isConnectableShape } from '../../../shapes/connections';
 
 const modKey = isMac ? '⌘' : 'Ctrl';
+
+/** Отступ панели от объекта. Над объектом с точками соединения она стоит выше верхней точки. */
+const MENU_OFFSET = 16;
+const MENU_OFFSET_FRAME = 30;
+const MENU_OFFSET_CONNECTABLE = 42;
+const MENU_OFFSET_CONNECTABLE_COARSE = 72;
+
 const shapesWithRichTextSet = new Set(['note', 'text', 'arrow', 'xi-geo']);
 
 export const SelectionMenu = track(function SelectionMenu() {
@@ -40,19 +49,10 @@ export const SelectionMenu = track(function SelectionMenu() {
   const isMathFigure = selectedShapes.length === 1 && selectedShapes[0].type === 'math-figure';
   const isArrowSelection =
     selectedShapes.length > 0 && selectedShapes.every((shape) => shape.type === 'arrow');
-  const arrowShapes = isArrowSelection ? selectedShapes : [];
-  const arrowDashValues = arrowShapes.map((shape) => String(shape.props.dash));
-  const sharedArrowDash =
-    arrowDashValues.length > 0 && arrowDashValues.every((dash) => dash === arrowDashValues[0])
-      ? arrowDashValues[0]
-      : null;
-  const allowDoubleLine =
-    arrowShapes.length > 0 &&
-    arrowShapes.every((shape) =>
-      isPlainArrowLine(
-        shape.props as { arrowheadStart: string; arrowheadEnd: string; dash: string },
-      ),
-    );
+  const arrowShapes = isArrowSelection ? (selectedShapes as DrArrowShape[]) : [];
+  // Пустую подпись форматировать нечем: сначала её добавляют кнопкой в настройках стрелки
+  const hasText =
+    isRichText && (!isArrowSelection || arrowShapes.some((a) => hasArrowLabel(editor, a)));
 
   // --- Данные / вычисления (без ранних return) ---
   const selectedIds = useValue('selection-menu-ids', () => editor.getSelectedShapeIds(), [editor]);
@@ -97,7 +97,13 @@ export const SelectionMenu = track(function SelectionMenu() {
   const localX = screenBounds!.x - rect.left;
   const localY = screenBounds!.y - rect.top;
   const centerX = localX + screenBounds!.width / 2;
-  const topY = isFrame ? localY - 30 : localY - 16;
+  let offset = isFrame ? MENU_OFFSET_FRAME : MENU_OFFSET;
+  if (selectedShapes.length === 1 && !isLocked && isConnectableShape(selectedShapes[0])) {
+    offset = editor.getInstanceState().isCoarsePointer
+      ? MENU_OFFSET_CONNECTABLE_COARSE
+      : MENU_OFFSET_CONNECTABLE;
+  }
+  const topY = localY - offset;
 
   return (
     <div
@@ -159,20 +165,15 @@ export const SelectionMenu = track(function SelectionMenu() {
           >
             <Locked className={boardSelectionToolbarIconClass} />
           </Button>
-          {isArrowSelection && (
-            <LineStylePicker
-              value={sharedArrowDash && isLineStyleId(sharedArrowDash) ? sharedArrowDash : null}
-              allowDouble={allowDoubleLine}
-              allowWavy={allowDoubleLine}
-              onChange={(style) => applyArrowLineStyle(editor, style)}
-            />
-          )}
+          {isArrowSelection && <ArrowControls />}
+          <ShapeTypePicker />
           {isGeo && <BorderPicker />}
           {isCoordinateAxes && <CoordinateAxesSettingsPicker />}
           {isMathFigure && <MathFigureSettingsPicker />}
           <ColorPicker />
-          {isRichText && <TextEditorToolbar editor={editor} />}
-          {isRichText && <VisualizeSelectionButton />}
+          <TextColorPicker />
+          {hasText && <TextEditorToolbar editor={editor} />}
+          {hasText && <VisualizeSelectionButton />}
           {isFlipCard && <FlipCardImageButton />}
 
           <MoreActionsMenu />

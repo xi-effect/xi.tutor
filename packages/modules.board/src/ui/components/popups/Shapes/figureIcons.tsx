@@ -75,6 +75,48 @@ export function HexagonIcon() {
   );
 }
 
+export function RoundedRectangleIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3" y="6" width="18" height="12" rx="4.5" />
+    </svg>
+  );
+}
+
+export function DatabaseIcon() {
+  return (
+    <svg {...iconProps}>
+      <ellipse cx="12" cy="6" rx="7" ry="2.75" />
+      <path d="M5 6 V18 A7 2.75 0 0 0 19 18 V6" />
+    </svg>
+  );
+}
+
+export function DocumentIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M3 5 H21 V17 C16.5 13.5 13 15.5 12 17 C10 19.5 6 20 3 17.5 Z" />
+    </svg>
+  );
+}
+
+export function SubprocessIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3" y="6" width="18" height="12" />
+      <path d="M6.5 6 V18 M17.5 6 V18" />
+    </svg>
+  );
+}
+
+export function ManualOperationIcon() {
+  return (
+    <svg {...iconProps}>
+      <polygon points="3,6 21,6 17.5,18 6.5,18" />
+    </svg>
+  );
+}
+
 export function OctagonIcon() {
   return (
     <svg {...iconProps}>

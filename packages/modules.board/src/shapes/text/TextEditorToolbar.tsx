@@ -25,6 +25,7 @@ import {
   applyHighlightStyle,
   hasHighlightMark,
   readCommonHighlightStyle,
+  removeHighlight,
   updateExistingHighlight,
   type TextHighlightStyle,
 } from './highlightStyle';
@@ -78,6 +79,7 @@ export const TextEditorToolbar = ({ editor }: { editor: Editor }) => {
     const shapes = getShapesWithRichText(editor.getSelectedShapes());
     if (shapes.length !== richTexts.length) return;
 
+    editor.markHistoryStoppingPoint('format text');
     editor.updateShapes(
       shapes.map((shape, index) => ({
         id: shape.id,
@@ -111,6 +113,11 @@ export const TextEditorToolbar = ({ editor }: { editor: Editor }) => {
       : applyHighlightStyle(richTexts, style);
 
     commitRichText(formatted);
+  };
+
+  const removeHighlightHandler = () => {
+    const shapes = getShapesWithRichText(editor.getSelectedShapes());
+    commitRichText(removeHighlight(shapes.map((shape) => shape.props.richText)));
   };
 
   const toggleBulletListHandler = () => {
@@ -230,6 +237,7 @@ export const TextEditorToolbar = ({ editor }: { editor: Editor }) => {
           highlightMenuOpen={highlightMenuOpen}
           onHighlightMenuClose={closeHighlightMenu}
           onHighlightChange={changeHighlightHandler}
+          onHighlightRemove={removeHighlightHandler}
         >
           <SelectionFontFamilyMenu fontId={fontId} onChange={changeFontHandler} />
           <StickerTextFormatControls editor={editor} notes={notes} />

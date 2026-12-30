@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { track, useEditor, useValue } from '@ibodr/draw';
+import { DefaultFillStyle, track, useEditor, useValue } from '@ibodr/draw';
 import { Slider } from '@xipkg/slider';
 import { BOARD_COLORS } from '../../../utils/boardColors';
 import { useDrawStyles } from '../../../hooks/useDrawStyles';
@@ -25,7 +25,14 @@ const supportedShapeTypes = new Set([
   'flip-card',
   'math-figure',
 ]);
-const drawShapeTypes = new Set(['draw']);
+const geoShapeTypes = new Set<string>(['xi-geo', 'xi-polygon']);
+/** У этих объектов толщина и прозрачность настраиваются вместе с цветом. */
+const strokeShapeTypes = new Set(['draw', 'arrow']);
+
+const NO_FILL_STYLE = {
+  backgroundImage: 'repeating-conic-gradient(rgba(0,0,0,0.3) 0% 25%, transparent 0% 50%)',
+  backgroundSize: '8px 8px',
+};
 
 export const ColorPicker = track(() => {
   const { t } = useTranslation('board');
@@ -33,7 +40,7 @@ export const ColorPicker = track(() => {
   const editor = useEditor();
   const { setSelectedShapesColor, setSelectedShapesThickness, setSelectedShapesOpacity } =
     useDrawStyles();
-  const { setGeoColor } = useDrawStore();
+  const { setGeoColor, setGeoFillType } = useDrawStore();
 
   // useValue: React Compiler иначе запоминает getSelectedShapes() и слайдер
   // толщины (и цвет) остаются на значении с первого рендера.
@@ -67,6 +74,7 @@ export const ColorPicker = track(() => {
       ) {
         color = first.props.color;
       }
+      const geoShapes = shapes.filter((shape) => geoShapeTypes.has(shape.type));
       const opacity = first?.opacity;
       return {
         count: shapes.length,
@@ -75,9 +83,12 @@ export const ColorPicker = track(() => {
         color,
         size: first?.props?.size || 'm',
         opacity: opacity === undefined ? 100 : Math.round(opacity * 100),
-        isGeo: shapes.some((shape) => shape.type === 'xi-geo' || shape.type === 'xi-polygon'),
+        isGeo: geoShapes.length > 0,
+        hasNoFill:
+          geoShapes.length > 0 &&
+          geoShapes.every((shape) => (shape.props as { fill?: string }).fill === 'none'),
         isCoordinateAxes: shapes.some((shape) => shape.type === 'coordinate-axes'),
-        isDrawShape: shapes.some((shape) => drawShapeTypes.has(shape.type)),
+        hasStroke: shapes.some((shape) => strokeShapeTypes.has(shape.type)),
         isSupported: shapes.some((shape) => supportedShapeTypes.has(shape.type)),
       };
     },
@@ -98,14 +109,21 @@ export const ColorPicker = track(() => {
 
       setSelectedShapesColor(colorName);
       if (selection.isGeo) setGeoColor(colorName);
+      if (selection.hasNoFill) {
+        // Без заливки выбранный цвет не был бы виден. Отменяется вместе с выбором цвета
+        editor.setStyleForSelectedShapes(DefaultFillStyle, 'semi');
+        setGeoFillType('semi');
+      }
     },
     [
       selection.flipId,
       selection.flipIsFlipped,
       selection.isGeo,
+      selection.hasNoFill,
       editor,
       setSelectedShapesColor,
       setGeoColor,
+      setGeoFillType,
     ],
   );
 
@@ -134,11 +152,16 @@ export const ColorPicker = track(() => {
     return (index === -1 ? sizes.indexOf('m') : index) + 1;
   };
 
+  const getTriggerTitle = () => {
+    if (selection.isCoordinateAxes) return t('toolbar.axisColor');
+    return selection.isGeo ? t('geo.fillColor') : t('toolbar.style');
+  };
+
   return (
     <Picker
       open={open}
       setOpen={setOpen}
-      triggerTitle={selection.isCoordinateAxes ? t('toolbar.axisColor') : t('toolbar.style')}
+      triggerTitle={getTriggerTitle()}
       triggerChild={
         <div
           className={cn(
@@ -146,13 +169,17 @@ export const ColorPicker = track(() => {
             !currentColorOption?.cssVar && 'bg-gray-100',
           )}
           style={
-            currentColorOption?.cssVar ? { backgroundColor: currentColorOption.cssVar } : undefined
+            selection.hasNoFill
+              ? NO_FILL_STYLE
+              : currentColorOption?.cssVar
+                ? { backgroundColor: currentColorOption.cssVar }
+                : undefined
           }
         />
       }
       popoverChild={
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-          {selection.isDrawShape && (
+          {selection.hasStroke && (
             <>
               <div className="flex min-w-0 flex-col gap-3">
                 <div className="flex items-center gap-2">
@@ -201,7 +228,7 @@ export const ColorPicker = track(() => {
                 key={name}
                 colorClass={colorClass}
                 colorCss={cssVar}
-                isSelected={selection.color === name}
+                isSelected={!selection.hasNoFill && selection.color === name}
                 onClick={() => handleColorClick(name)}
               />
             ))}

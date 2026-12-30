@@ -1,4 +1,4 @@
-import type { DrShapeId, Editor } from '@ibodr/draw';
+import type { DrRichText, DrShapeId, Editor } from '@ibodr/draw';
 import { renderPlaintextFromRichText } from '@ibodr/draw';
 import { isEditableTarget } from './isEditableTarget';
 
@@ -11,8 +11,9 @@ export function isEmptyLabelShape(editor: Editor, shapeId: DrShapeId): boolean {
   }
 
   if (shape.type === 'xi-geo') {
-    const text = shape.props.text;
-    return typeof text !== 'string' || text.trim() === '';
+    // Подпись старых фигур лежит в text, у остальных — в richText
+    const { text, richText } = shape.props as { text?: string; richText: DrRichText };
+    return !text?.trim() && renderPlaintextFromRichText(editor, richText).trim() === '';
   }
 
   return false;

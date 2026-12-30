@@ -5,6 +5,8 @@ import {
   CubeIcon,
   CuboidIcon,
   CylinderIcon,
+  DatabaseIcon,
+  DocumentIcon,
   EllipseIcon,
   FreeTrapezoidIcon,
   HexagonIcon,
@@ -22,6 +24,9 @@ import {
   VectorIcon,
   TriangleElementsIcon,
   IsoscelesTriangleIcon,
+  ManualOperationIcon,
+  RoundedRectangleIcon,
+  SubprocessIcon,
   CircleElementsIcon,
   TrigCircleIcon,
   IonicBondIcon,
@@ -33,6 +38,7 @@ import {
   MethaneIcon,
   BenzeneIcon,
 } from './figureIcons';
+import { getDiagramSize } from '../../../../shapes/geo/geoSizes';
 import type { BoardTemplateGroup, SolidFigureOption, TShapeOption } from './types';
 
 export const shapes: TShapeOption[] = [
@@ -115,6 +121,87 @@ export const shapes: TShapeOption[] = [
     icon: <AxesIcon />,
     tool: 'coordinate-axes',
     labelKey: 'shapesPopup.templates.axes',
+  },
+];
+
+export const flowchartShapes: TShapeOption[] = [
+  {
+    name: 'flow-process',
+    icon: <Rectangle />,
+    geo: 'rectangle',
+    clickSize: getDiagramSize('rectangle'),
+    labelKey: 'shapesPopup.flowchart.process',
+  },
+  {
+    name: 'flow-decision',
+    icon: <Diamond />,
+    geo: 'diamond',
+    clickSize: getDiagramSize('diamond'),
+    labelKey: 'shapesPopup.flowchart.decision',
+  },
+  {
+    name: 'flow-terminator',
+    icon: <OvalIcon />,
+    geo: 'oval',
+    clickSize: getDiagramSize('oval'),
+    labelKey: 'shapesPopup.flowchart.terminator',
+  },
+  {
+    name: 'flow-rounded',
+    icon: <RoundedRectangleIcon />,
+    geo: 'rounded-rectangle',
+    clickSize: getDiagramSize('rounded-rectangle'),
+    labelKey: 'shapesPopup.flowchart.roundedTerminator',
+  },
+  {
+    name: 'flow-data',
+    icon: <ParallelogramIcon />,
+    geo: 'rhombus',
+    clickSize: getDiagramSize('rhombus'),
+    labelKey: 'shapesPopup.flowchart.data',
+  },
+  {
+    name: 'flow-connector',
+    icon: <Circle />,
+    geo: 'ellipse',
+    lockAspect: true,
+    clickSize: { w: 80, h: 80 },
+    labelKey: 'shapesPopup.flowchart.connector',
+  },
+  {
+    name: 'flow-database',
+    icon: <DatabaseIcon />,
+    geo: 'cylinder',
+    clickSize: getDiagramSize('cylinder'),
+    labelKey: 'shapesPopup.flowchart.database',
+  },
+  {
+    name: 'flow-document',
+    icon: <DocumentIcon />,
+    geo: 'document',
+    clickSize: getDiagramSize('document'),
+    labelKey: 'shapesPopup.flowchart.document',
+  },
+  {
+    name: 'flow-subprocess',
+    icon: <SubprocessIcon />,
+    geo: 'subprocess',
+    clickSize: getDiagramSize('subprocess'),
+    labelKey: 'shapesPopup.flowchart.subprocess',
+  },
+  {
+    name: 'flow-preparation',
+    icon: <HexagonIcon />,
+    geo: 'hexagon',
+    clickSize: getDiagramSize('hexagon'),
+    labelKey: 'shapesPopup.flowchart.preparation',
+  },
+  {
+    name: 'flow-manual',
+    icon: <ManualOperationIcon />,
+    geo: 'manual-operation',
+    clickSize: getDiagramSize('manual-operation'),
+    labelKey: 'shapesPopup.flowchart.manualOperation',
   },
 ];
 

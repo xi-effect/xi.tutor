@@ -3,6 +3,7 @@ import {
   useValue,
   ArrowShapeArrowheadStartStyle,
   ArrowShapeArrowheadEndStyle,
+  ArrowShapeKindStyle,
   DefaultDashStyle,
 } from '@ibodr/draw';
 import { Arrow, ArrowDouble } from '@xipkg/icons';
@@ -17,6 +18,8 @@ import {
   SparseLineIcon,
   WavyLineIcon,
 } from './lineStyleIcons';
+import { LINE_SHAPES, setNextLineShape, useNextLineShape } from '../../../../shapes/arrow';
+import { LINE_SHAPE_ICONS } from './arrowIcons';
 import {
   applyArrowHeads,
   applyArrowLineStyle,
@@ -64,6 +67,10 @@ export const ArrowSet = ({
   const dash = useValue('arrow-dash', () => editor.getStyleForNextShape(DefaultDashStyle), [
     editor,
   ]);
+
+  const lineShape = useNextLineShape(
+    useValue('arrow-kind', () => editor.getStyleForNextShape(ArrowShapeKindStyle), [editor]),
+  );
 
   const isPlainLine = start === 'none' && end === 'none';
   const repeating = useValue('arrow-tool-repeat', () => isBoardToolRepeating(editor), [editor]);
@@ -165,6 +172,27 @@ export const ArrowSet = ({
                   true,
                 ),
             })}
+          >
+            <Icon />
+          </button>
+        );
+      })}
+
+      <span className={cn('shrink-0', vertical ? 'h-2' : 'w-2')} aria-hidden />
+
+      {LINE_SHAPES.map((id) => {
+        const Icon = LINE_SHAPE_ICONS[id];
+        return (
+          <button
+            key={id}
+            type="button"
+            className={cn(optionClass(lineShape === id), 'text-icon-primary touch-manipulation')}
+            title={t(`lineShape.${id}`)}
+            aria-pressed={lineShape === id}
+            onClick={() => {
+              setNextLineShape(editor, id);
+              selectBoardTool(editor, 'arrow', { repeat: isBoardToolRepeating(editor) });
+            }}
           >
             <Icon />
           </button>

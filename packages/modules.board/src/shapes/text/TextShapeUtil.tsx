@@ -1,6 +1,11 @@
-import { TextShapeUtil as TextShapeUtilDraw, type DrTextShape } from '@ibodr/draw';
+import {
+  TextShapeUtil as TextShapeUtilDraw,
+  type DrTextShape,
+  type SvgExportContext,
+} from '@ibodr/draw';
 import type { DrResizeInfo } from '@ibodr/editor';
 import { resolveLodStyle } from '../../utils/resolveLodStyle';
+import { getHighlightInkVars } from './highlightStyle';
 import {
   FIXED_TEXT_LINE_SLACK_PX,
   fixedTextBox,
@@ -58,11 +63,15 @@ export class TextShapeUtil extends BaseTextShapeUtil {
     return (
       <div
         data-board-autosize={shape.props.autoSize ? 'true' : 'false'}
-        style={{ display: 'contents' }}
+        style={{ display: 'contents', ...getHighlightInkVars(shape.props.color) }}
       >
         {super.component(shape)}
       </div>
     );
+  }
+
+  override toSvg(shape: DrTextShape, ctx: SvgExportContext) {
+    return <g style={getHighlightInkVars(shape.props.color)}>{super.toSvg(shape, ctx)}</g>;
   }
 
   override onResize(shape: DrTextShape, info: DrResizeInfo<DrTextShape>) {

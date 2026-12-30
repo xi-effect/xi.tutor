@@ -224,6 +224,33 @@
     "wavyNoArrowheads": "Wavy lines have no arrowheads",
     "double": "Double line"
   },
+  "lineShape": {
+    "label": "Line shape",
+    "straight": "Straight",
+    "curved": "Curved",
+    "elbow": "Right angle"
+  },
+  "arrowHead": {
+    "start": "Start",
+    "end": "End",
+    "none": "No arrowhead",
+    "arrow": "Arrow",
+    "triangle": "Triangle",
+    "dot": "Dot",
+    "diamond": "Diamond",
+    "bar": "Bar",
+    "swap": "Swap direction",
+    "text": "Label"
+  },
+  "connections": {
+    "label": "Next object",
+    "same": "Same shape",
+    "circle": "Circle",
+    "note": "Sticky note",
+    "text": "Text",
+    "more": "Other shapes",
+    "line": "Line only"
+  },
   "navbar": {
     "select": "Select",
     "hand": "Hand",
@@ -358,7 +385,9 @@
     "stickerAlignCenter": "Align center",
     "stickerAlignRight": "Align right",
     "stickerAlignJustify": "Justify",
-    "stickerFontSize": "Text size"
+    "stickerFontSize": "Text size",
+    "textColor": "Text color",
+    "textColorAuto": "Contrast with background"
   },
   "visualize": {
     "action": "Visualize",
@@ -385,7 +414,8 @@
     "highlightOpacity": "Highlight opacity",
     "highlightPreset": "Highlight preset {{index}}",
     "latex": "LaTeX",
-    "latexPlaceholder": "E = mc^2"
+    "latexPlaceholder": "E = mc^2",
+    "highlightRemove": "Remove highlight"
   },
   "math": {
     "title": "Formula",
@@ -440,7 +470,9 @@
     "semiTransparent": "Semi-transparent",
     "solid": "Solid",
     "borderColor": "Border color",
-    "noBorder": "No border"
+    "noBorder": "No border",
+    "fillColor": "Fill color",
+    "changeShape": "Change shape"
   },
   "axes": {
     "settings": "Axis settings",
@@ -495,6 +527,7 @@
     },
     "geo": {
       "rectangle": "Rectangle",
+      "roundedRectangle": "Rounded rectangle",
       "ellipse": "Ellipse",
       "oval": "Oval",
       "triangle": "Triangle",
@@ -510,6 +543,20 @@
       "hexagon": "Hexagon",
       "octagon": "Octagon",
       "star": "Star"
+    },
+    "flowchart": {
+      "title": "Flowcharts",
+      "process": "Process",
+      "decision": "Decision",
+      "terminator": "Start or end",
+      "roundedTerminator": "Start or end, rounded rectangle",
+      "data": "Input and output",
+      "connector": "Connector",
+      "database": "Database",
+      "document": "Document",
+      "subprocess": "Subprocess",
+      "preparation": "Preparation",
+      "manualOperation": "Manual operation"
     },
     "hints": {
       "rectangle": "Hold Shift to draw a square",

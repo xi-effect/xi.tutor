@@ -1,6 +1,7 @@
 import { createElement } from 'react';
-import { NoteShapeUtil, type DrNoteShape } from '@ibodr/draw';
+import { NoteShapeUtil, type DrNoteShape, type SvgExportContext } from '@ibodr/draw';
 import { resolveLodStyle } from '../../utils/resolveLodStyle';
+import { getHighlightInkVars } from '../text/highlightStyle';
 import { StickerShapeComponent } from './StickerShapeComponent';
 import { applyStickerFontMetrics } from './stickerTextStyle';
 
@@ -10,7 +11,19 @@ const BaseNoteShapeUtil = NoteShapeUtil.configure({
 
 export class StickerShapeUtil extends BaseNoteShapeUtil {
   override component(shape: DrNoteShape) {
-    return createElement(StickerShapeComponent, { util: this, shape });
+    return createElement(
+      'div',
+      { style: { display: 'contents', ...getHighlightInkVars(shape.props.labelColor) } },
+      createElement(StickerShapeComponent, { util: this, shape }),
+    );
+  }
+
+  override toSvg(shape: DrNoteShape, ctx: SvgExportContext) {
+    return createElement(
+      'g',
+      { style: getHighlightInkVars(shape.props.labelColor) },
+      super.toSvg(shape, ctx),
+    );
   }
 
   override getLodStyle(shape: DrNoteShape) {

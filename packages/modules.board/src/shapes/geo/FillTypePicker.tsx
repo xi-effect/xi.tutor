@@ -14,6 +14,7 @@ export const FillTypePicker = () => {
   const {
     bgCurrentColorClass,
     bgCurrentColorCss,
+    bgCurrentSemiColorCss,
     borderCurrentColorClass,
     borderCurrentColorCss,
     currentFillType,
@@ -27,14 +28,11 @@ export const FillTypePicker = () => {
     [setGeoFillType, setSelectedShapesFillType],
   );
 
-  const fillPreview = (opacity?: number) => (
+  const fillPreview = (colorCss?: string) => (
     <div className="border-border-default h-5 w-5 overflow-hidden rounded-full border-2">
       <div
-        className={cn('h-full w-full', !bgCurrentColorCss && bgCurrentColorClass)}
-        style={{
-          backgroundColor: bgCurrentColorCss,
-          opacity,
-        }}
+        className={cn('h-full w-full', !colorCss && bgCurrentColorClass)}
+        style={{ backgroundColor: colorCss }}
       />
     </div>
   );
@@ -73,7 +71,7 @@ export const FillTypePicker = () => {
         onClick={() => handleFillType('semi')}
         title={t('geo.semiTransparent')}
       >
-        {fillPreview(0.25)}
+        {fillPreview(bgCurrentSemiColorCss)}
       </Button>
       <Button
         variant="none"
@@ -85,7 +83,7 @@ export const FillTypePicker = () => {
         onClick={() => handleFillType('solid')}
         title={t('geo.solid')}
       >
-        {fillPreview()}
+        {fillPreview(bgCurrentColorCss)}
       </Button>
     </div>
   );

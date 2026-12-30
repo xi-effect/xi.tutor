@@ -4,6 +4,7 @@ import {
   DefaultFillStyle,
   DefaultSizeStyle,
   GeoShapeGeoStyle,
+  flowchartGeoTypeDefinitions,
   getGeoTypeDefinition,
   StateNode,
   DrShapeId,
@@ -97,8 +98,10 @@ export class XiGeoTool extends StateNode {
       return;
     }
 
-    const def = getGeoTypeDefinition(shape.props.geo);
-    const defaultSize = def?.defaultSize ?? DEFAULT_CLICK_SIZE;
+    const def = getGeoTypeDefinition(shape.props.geo, flowchartGeoTypeDefinitions);
+    const intent = getGeoDrawIntent();
+    const intentSize = intent.geo === shape.props.geo ? intent.clickSize : undefined;
+    const defaultSize = intentSize ?? def?.defaultSize ?? DEFAULT_CLICK_SIZE;
     const isClick = dragW < CLICK_DRAG_THRESHOLD && dragH < CLICK_DRAG_THRESHOLD;
     const ratio = this.lockedAspectRatio();
 

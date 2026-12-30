@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DrRichTextWithNodesT, RichNodeT } from '../types';
 import {
   applyHighlightStyle,
+  getHighlightInkVars,
   hasHighlightMark,
   highlightBackgroundCss,
   LEGACY_TEXT_HIGHLIGHT,
@@ -52,6 +53,16 @@ describe('highlight style', () => {
       'data-color': 'blue',
       'data-opacity': '60',
     });
+  });
+
+  it('контраст текста включается на плотной подложке', () => {
+    const getStyle = (color: string, opacity: string) =>
+      renderHighlightHTML({ color, opacity }).style;
+    expect(getStyle('black', '100')).toContain('ink-on-dark, inherit)');
+    expect(getStyle('yellow', '100')).toContain('ink-on-light, inherit)');
+    expect(getStyle('black', '30')).toContain('color: inherit');
+    expect(getHighlightInkVars('black')).not.toEqual({});
+    expect(getHighlightInkVars('red')).toEqual({});
   });
 
   it('обновляет только уже выделенный текст и сохраняет остальные метки', () => {

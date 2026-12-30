@@ -170,6 +170,15 @@ export const borderColorOptions = BOARD_COLORS.map(({ name, borderClass }) => ({
   class: borderClass,
 }));
 
+/**
+ * Значение цвета подписи по умолчанию. Рисуется контрастным к фону: на тёмной заливке
+ * белым, на светлой тёмным. Так же подпись стикера рисует сам редактор.
+ */
+export const AUTO_LABEL_COLOR = 'black';
+
+/** Чёрная подпись независимо от фона и темы. Имя `black` занято автоматическим цветом. */
+export const BLACK_LABEL_COLOR = '#1d1d1d';
+
 export const DEFAULT_BG_COLOR = 'bg-gray-100';
 export const DEFAULT_BORDER_COLOR = 'border-gray-100';
 

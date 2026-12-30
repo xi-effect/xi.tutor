@@ -9,6 +9,8 @@ export type TShapeOption = {
   hintKey?: string;
   geo?: TGeoShape;
   lockAspect?: boolean;
+  /** Размер фигуры, созданной щелчком, если он отличается от обычного. */
+  clickSize?: { w: number; h: number };
   tool?: 'xi-triangle' | 'xi-trapezoid' | 'coordinate-axes';
 };
 

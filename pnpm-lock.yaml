@@ -3769,11 +3769,11 @@ importers:
         specifier: ^5.2.2
         version: 5.9.2(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.0)(react@19.3.1))(zod@4.6.7)
       '@ibodr/draw':
-        specifier: ^0.3.3
-        version: 0.3.3(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.3.4
+        version: 0.3.4(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@ibodr/schema':
-        specifier: ^0.3.3
-        version: 0.3.3(react@19.3.1)
+        specifier: ^0.3.4
+        version: 0.3.4(react@19.3.1)
       '@paddleocr/paddleocr-js':
         specifier: ^0.4.2
         version: 0.4.2
@@ -8420,43 +8420,43 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
-  '@ibodr/draw@0.3.3':
-    resolution: {integrity: sha512-IzBRrcPxmVrECI98kM+RMq7im3OKpP9OeivJAxTPNPLoJw+ugm8YcXGEZbI2AJWJtoNbaTYXwWb5s8YBrfqFDw==}
+  '@ibodr/draw@0.3.4':
+    resolution: {integrity: sha512-ysw/Ei109WuRc5lPVbc52rjridNRLHgWboGQfTG/tBgE9PFEniVZAtCEQBgbj1hWylvG5AOXf9v2iKfP36vH6g==}
     peerDependencies:
       react: ^18.2.0 || ^19.2.1
       react-dom: ^18.2.0 || ^19.2.1
 
-  '@ibodr/driver@0.3.3':
-    resolution: {integrity: sha512-1nLYMloRuAbUcO7VFf41BGCNRkEIqqGjfNJ1voowzhELxnFxv+imDwbGF99h0uTQL7NcQLnc+CZEX6MK7PijZA==}
+  '@ibodr/driver@0.3.4':
+    resolution: {integrity: sha512-d+i7j2GFnNHl92cM/xF8T6hiKvtFc34vuGwC2YNFIrr9lPq1PhHsLZF1BSNqXqurgpunjqPwRid71UXQuc8IGg==}
 
-  '@ibodr/editor@0.3.3':
-    resolution: {integrity: sha512-o1cUZWB5ro7aJzxU8j3URYV5gjszC5rQrJwjG3NX7jBPeXc3hjt4sSdLOUNi5DiqpTW/HsuDqzv2QYIariaz8g==}
+  '@ibodr/editor@0.3.4':
+    resolution: {integrity: sha512-rdSFE3BSgGai1+jbWO8eTkdQc6DnU3/E2MPGJMU/Ggfp2F0Q3i3fY1a5d8f8HJR+nAqrwQ4BIdzaNkzNfo8gEg==}
     peerDependencies:
       react: ^18.2.0 || ^19.2.1
       react-dom: ^18.2.0 || ^19.2.1
 
-  '@ibodr/schema@0.3.3':
-    resolution: {integrity: sha512-pgqd6e2tRv2t0lTOOevh1/qsBq4/rK0lyRCZvRo30+jDPwS6GRRFebKZH+G72FLJtvZeU/2BI9qAJSNgnzxPXg==}
+  '@ibodr/schema@0.3.4':
+    resolution: {integrity: sha512-Xs5ngMrd/3DubOe6ZzzcoGxWI1qV04TM517RYchDMN+YSthTrPNx1N9HO/n1q6G/XahGDYNFOyLGPXd+sPzUCQ==}
 
-  '@ibodr/state-react@0.3.3':
-    resolution: {integrity: sha512-OJWn/xRcoQMHgkDn3D6IDJc4EI7nXO8neMQ/vZveg2niwZg0bDkuoIVUylhYdGU1w1rlOIMpxv1IgSZDlrnSqg==}
+  '@ibodr/state-react@0.3.4':
+    resolution: {integrity: sha512-vVx52bWWLWR8PjG/x5CONCl04DJpfgZxHj/7ebufmuhglZlLh32EEe3ynUnUawQ+B380gXP4VE4vww6DXnEWow==}
     peerDependencies:
       react: ^18.2.0 || ^19.2.1
       react-dom: ^18.2.0 || ^19.2.1
 
-  '@ibodr/state@0.3.3':
-    resolution: {integrity: sha512-i+LkfxMV1RuSSyHHJE0M+J7UFipkqm4nS1hKfXTeHv2KudTVy4TfufY6foMdACWwMIYB/bZw1RumVKgjmUKmwg==}
+  '@ibodr/state@0.3.4':
+    resolution: {integrity: sha512-4jyl4uZuNokaWDU4nr/e2/4oS0ZWObdaBsmzb1ZllIZzJg9YScNmaPJP2MM0gp95z2VM80H29Z1CeOY5YuA96w==}
 
-  '@ibodr/store@0.3.3':
-    resolution: {integrity: sha512-aUkcu9xPOuI6DJLXLB+9kbHKjEG10BaizEP4Buh+X2oZCvJ+CYYfG7F8hUtRPFt4ZnQCqfAZUABnrRm9EtoRKQ==}
+  '@ibodr/store@0.3.4':
+    resolution: {integrity: sha512-GMGtlEuO6+wUw1JrUsfNzdUTsV3EyD9bSpuFQ5q54ZXPMo4ASvZD212CD5Ly5RzFjNLW+2MQqztCOir12jk/hQ==}
     peerDependencies:
       react: ^18.2.0 || ^19.2.1
 
-  '@ibodr/utils@0.3.3':
-    resolution: {integrity: sha512-akIe+Dm7ls2T5OCOc34+NwZzB6y/gwil9f9PP1UdaM67QUx7ah+SfX+5fIjOtBERF7/UaQfBHOC5gCwTBBkxug==}
+  '@ibodr/utils@0.3.4':
+    resolution: {integrity: sha512-F3G33Yx46Kh9VLBWlc0VkQsFjDXd/JFmahX0ckwf/jJyEODEx0lBnf2+1XUb8Hl295nTHGibkLpeK06gEk6aMA==}
 
-  '@ibodr/validate@0.3.3':
-    resolution: {integrity: sha512-ihBS7N8cuuRGNLpwT4EW+CcdHhlaPkQ7Z+bq8ApTLA25N0fwfeq+J9ltRB1zxMg/KrY+8JS/IO+tjnYD8uzD9A==}
+  '@ibodr/validate@0.3.4':
+    resolution: {integrity: sha512-PnmQJBxg/HPWu30sJRRHMBSM62BMCkjkNGdr/Mb2LaE0zwgYoKeRF6p1ZwSo831TF50yfwqDc7ux/7e8trRPIw==}
 
   '@isaacs/cliui@9.0.0':
     resolution: {integrity: sha512-AokJm4tuBHillT+FpMtxQ60n8ObyXBatq7jD2/JA9dxbDDokKQm8KMht5ibGzLVU9IJDIKK4TPKgMHEYMn3lMg==}
@@ -16347,13 +16347,13 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@ibodr/draw@0.3.3(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@ibodr/draw@0.3.4(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@ibodr/driver': 0.3.3(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@ibodr/editor': 0.3.3(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@ibodr/schema': 0.3.3(react@19.3.1)
-      '@ibodr/state': 0.3.3
-      '@ibodr/store': 0.3.3(react@19.3.1)
+      '@ibodr/driver': 0.3.4(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@ibodr/editor': 0.3.4(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@ibodr/schema': 0.3.4(react@19.3.1)
+      '@ibodr/state': 0.3.4
+      '@ibodr/store': 0.3.4(react@19.3.1)
       '@tiptap/core': 3.34.0(@tiptap/pm@3.30.1)
       '@tiptap/extension-code': 3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.30.1))
       '@tiptap/extension-highlight': 3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.30.1))
@@ -16371,10 +16371,10 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
-  '@ibodr/driver@0.3.3(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@ibodr/driver@0.3.4(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@ibodr/editor': 0.3.3(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@ibodr/utils': 0.3.3
+      '@ibodr/editor': 0.3.4(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@ibodr/utils': 0.3.4
     transitivePeerDependencies:
       - '@floating-ui/dom'
       - '@types/react'
@@ -16382,14 +16382,14 @@ snapshots:
       - react
       - react-dom
 
-  '@ibodr/editor@0.3.3(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@ibodr/editor@0.3.4(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@ibodr/schema': 0.3.3(react@19.3.1)
-      '@ibodr/state': 0.3.3
-      '@ibodr/state-react': 0.3.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@ibodr/store': 0.3.3(react@19.3.1)
-      '@ibodr/utils': 0.3.3
-      '@ibodr/validate': 0.3.3
+      '@ibodr/schema': 0.3.4(react@19.3.1)
+      '@ibodr/state': 0.3.4
+      '@ibodr/state-react': 0.3.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@ibodr/store': 0.3.4(react@19.3.1)
+      '@ibodr/utils': 0.3.4
+      '@ibodr/validate': 0.3.4
       '@tiptap/core': 3.34.0(@tiptap/pm@3.30.1)
       '@tiptap/pm': 3.30.1
       '@tiptap/react': 3.30.1(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.30.1))(@tiptap/pm@3.30.1)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -16404,42 +16404,42 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
-  '@ibodr/schema@0.3.3(react@19.3.1)':
+  '@ibodr/schema@0.3.4(react@19.3.1)':
     dependencies:
-      '@ibodr/state': 0.3.3
-      '@ibodr/store': 0.3.3(react@19.3.1)
-      '@ibodr/utils': 0.3.3
-      '@ibodr/validate': 0.3.3
+      '@ibodr/state': 0.3.4
+      '@ibodr/store': 0.3.4(react@19.3.1)
+      '@ibodr/utils': 0.3.4
+      '@ibodr/validate': 0.3.4
     transitivePeerDependencies:
       - react
 
-  '@ibodr/state-react@0.3.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@ibodr/state-react@0.3.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@ibodr/state': 0.3.3
-      '@ibodr/utils': 0.3.3
+      '@ibodr/state': 0.3.4
+      '@ibodr/utils': 0.3.4
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@ibodr/state@0.3.3':
+  '@ibodr/state@0.3.4':
     dependencies:
-      '@ibodr/utils': 0.3.3
+      '@ibodr/utils': 0.3.4
 
-  '@ibodr/store@0.3.3(react@19.3.1)':
+  '@ibodr/store@0.3.4(react@19.3.1)':
     dependencies:
-      '@ibodr/state': 0.3.3
-      '@ibodr/utils': 0.3.3
+      '@ibodr/state': 0.3.4
+      '@ibodr/utils': 0.3.4
       react: 19.3.1
 
-  '@ibodr/utils@0.3.3':
+  '@ibodr/utils@0.3.4':
     dependencies:
       lodash.isequal: 4.5.0
       lodash.isequalwith: 4.4.0
       lodash.throttle: 4.1.1
       lodash.uniq: 4.5.0
 
-  '@ibodr/validate@0.3.3':
+  '@ibodr/validate@0.3.4':
     dependencies:
-      '@ibodr/utils': 0.3.3
+      '@ibodr/utils': 0.3.4
 
   '@isaacs/cliui@9.0.0': {}
 

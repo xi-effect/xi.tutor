@@ -224,6 +224,33 @@
     "wavyNoArrowheads": "Волнистая линия без стрелок",
     "double": "Двойная линия"
   },
+  "lineShape": {
+    "label": "Форма линии",
+    "straight": "Прямая",
+    "curved": "Изогнутая",
+    "elbow": "Под прямым углом"
+  },
+  "arrowHead": {
+    "start": "Начало",
+    "end": "Конец",
+    "none": "Без наконечника",
+    "arrow": "Стрелка",
+    "triangle": "Треугольник",
+    "dot": "Точка",
+    "diamond": "Ромб",
+    "bar": "Черта",
+    "swap": "Поменять направление",
+    "text": "Подпись"
+  },
+  "connections": {
+    "label": "Следующий объект",
+    "same": "Такая же фигура",
+    "circle": "Круг",
+    "note": "Стикер",
+    "text": "Текст",
+    "more": "Другие фигуры",
+    "line": "Только линия"
+  },
   "navbar": {
     "select": "Выбор",
     "hand": "Рука",
@@ -358,7 +385,9 @@
     "stickerAlignCenter": "По центру",
     "stickerAlignRight": "По правому краю",
     "stickerAlignJustify": "По ширине",
-    "stickerFontSize": "Размер текста"
+    "stickerFontSize": "Размер текста",
+    "textColor": "Цвет текста",
+    "textColorAuto": "Контрастный к фону"
   },
   "visualize": {
     "action": "Визуализировать",
@@ -385,7 +414,8 @@
     "highlightOpacity": "Прозрачность выделения",
     "highlightPreset": "Пресет выделения {{index}}",
     "latex": "LaTeX",
-    "latexPlaceholder": "E = mc^2"
+    "latexPlaceholder": "E = mc^2",
+    "highlightRemove": "Убрать подложку"
   },
   "math": {
     "title": "Формула",
@@ -440,7 +470,9 @@
     "semiTransparent": "Полупрозрачная",
     "solid": "Сплошная",
     "borderColor": "Цвет обводки",
-    "noBorder": "Без обводки"
+    "noBorder": "Без обводки",
+    "fillColor": "Цвет заливки",
+    "changeShape": "Сменить фигуру"
   },
   "axes": {
     "settings": "Настройки осей",
@@ -495,6 +527,7 @@
     },
     "geo": {
       "rectangle": "Прямоугольник",
+      "roundedRectangle": "Скруглённый прямоугольник",
       "ellipse": "Эллипс",
       "oval": "Овал",
       "triangle": "Треугольник",
@@ -510,6 +543,20 @@
       "hexagon": "Шестиугольник",
       "octagon": "Восьмиугольник",
       "star": "Звезда"
+    },
+    "flowchart": {
+      "title": "Блок-схемы",
+      "process": "Процесс",
+      "decision": "Условие",
+      "terminator": "Начало или конец",
+      "roundedTerminator": "Начало или конец, скруглённый прямоугольник",
+      "data": "Ввод и вывод",
+      "connector": "Соединитель",
+      "database": "База данных",
+      "document": "Документ",
+      "subprocess": "Подпроцесс",
+      "preparation": "Подготовка",
+      "manualOperation": "Ручная операция"
     },
     "hints": {
       "rectangle": "Удерживайте Shift, чтобы получить квадрат",

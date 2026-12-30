@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { useEditor, useValue, GeoShapeGeoStyle } from '@ibodr/draw';
 import { SwitcherAnimate } from '@xipkg/switcher-animate';
 import { pageSwitcherIndicatorClass, pageSwitcherTrackClass } from 'common.ui';
-import { boardTemplateGroups, shapes, solidFigures } from './shapeVariants';
+import { boardTemplateGroups, flowchartShapes, shapes, solidFigures } from './shapeVariants';
 import { useDrawStyles } from '../../../../hooks';
 import { cn } from '@xipkg/utils';
 import { useTranslation } from 'react-i18next';
-import type { ShapesPopupTab } from './types';
+import type { ShapesPopupTab, TShapeOption } from './types';
 import {
   insertBoardTemplate,
   prepareMathFigureTool,
@@ -48,6 +48,56 @@ export const ShapeSet = ({ className, onClose }: { className?: string; onClose?:
     [t],
   );
 
+  const renderShape = (item: TShapeOption) => {
+    const isActive = item.tool
+      ? toolId === item.tool
+      : toolId === 'xi-geo' &&
+        item.geo === nextGeo &&
+        Boolean(item.lockAspect) === geoIntent.lockAspect &&
+        item.clickSize === geoIntent.clickSize;
+    const choose = (repeat: boolean) => {
+      editor.run(() => {
+        applyStoreStylesForShape('xi-geo');
+        setActiveSolid(null);
+        const nextRepeat = repeat || isBoardToolRepeating(editor);
+        if (item.tool) {
+          selectBoardTool(editor, item.tool, { repeat: nextRepeat });
+          if (repeat) onClose?.();
+          return;
+        }
+        if (!item.geo) return;
+        useGeoDrawIntent.getState().setIntent({
+          geo: item.geo,
+          lockAspect: Boolean(item.lockAspect),
+          clickSize: item.clickSize,
+        });
+        editor.setStyleForNextShapes(GeoShapeGeoStyle, item.geo);
+        selectBoardTool(editor, 'xi-geo', { repeat: nextRepeat });
+        if (repeat) onClose?.();
+      });
+    };
+    return (
+      <button
+        key={item.name}
+        type="button"
+        title={item.hintKey ? `${t(item.labelKey)}. ${t(item.hintKey)}` : t(item.labelKey)}
+        className={cn(
+          iconButtonClass,
+          'touch-manipulation',
+          isActive ? 'border-border-focus' : 'border-transparent',
+          isActive && repeating && 'ring-border-focus ring-2 ring-inset',
+        )}
+        {...bindPress({
+          id: item.name,
+          onSingle: () => choose(false),
+          onDouble: () => choose(true),
+        })}
+      >
+        {item.icon}
+      </button>
+    );
+  };
+
   return (
     <div
       className={cn(
@@ -65,55 +115,13 @@ export const ShapeSet = ({ className, onClose }: { className?: string; onClose?:
       />
 
       {tab === 'flat' && (
-        <div className="flex flex-wrap gap-1">
-          {shapes.map((item) => {
-            const isActive = item.tool
-              ? toolId === item.tool
-              : toolId === 'xi-geo' &&
-                item.geo === nextGeo &&
-                Boolean(item.lockAspect) === geoIntent.lockAspect;
-            const choose = (repeat: boolean) => {
-              editor.run(() => {
-                applyStoreStylesForShape('xi-geo');
-                setActiveSolid(null);
-                const nextRepeat = repeat || isBoardToolRepeating(editor);
-                if (item.tool) {
-                  selectBoardTool(editor, item.tool, { repeat: nextRepeat });
-                  if (repeat) onClose?.();
-                  return;
-                }
-                if (!item.geo) return;
-                useGeoDrawIntent.getState().setIntent({
-                  geo: item.geo,
-                  lockAspect: Boolean(item.lockAspect),
-                });
-                editor.setStyleForNextShapes(GeoShapeGeoStyle, item.geo);
-                selectBoardTool(editor, 'xi-geo', { repeat: nextRepeat });
-                if (repeat) onClose?.();
-              });
-            };
-            return (
-              <button
-                key={item.name}
-                type="button"
-                title={item.hintKey ? `${t(item.labelKey)}. ${t(item.hintKey)}` : t(item.labelKey)}
-                className={cn(
-                  iconButtonClass,
-                  'touch-manipulation',
-                  isActive ? 'border-border-focus' : 'border-transparent',
-                  isActive && repeating && 'ring-border-focus ring-2 ring-inset',
-                )}
-                {...bindPress({
-                  id: item.name,
-                  onSingle: () => choose(false),
-                  onDouble: () => choose(true),
-                })}
-              >
-                {item.icon}
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <div className="flex flex-wrap gap-1">{shapes.map(renderShape)}</div>
+          <span className="text-text-secondary px-1 text-xs font-medium">
+            {t('shapesPopup.flowchart.title')}
+          </span>
+          <div className="flex flex-wrap gap-1">{flowchartShapes.map(renderShape)}</div>
+        </>
       )}
 
       {tab === 'solid' && (

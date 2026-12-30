@@ -104,6 +104,7 @@ export const useDrawStyles = () => {
   const setSelectedShapesColor = useCallback(
     (colorName: string) => {
       if (!editor) return;
+      editor.markHistoryStoppingPoint('shape color');
       editor.setStyleForSelectedShapes(
         DefaultColorStyle,
         colorName as
@@ -129,6 +130,7 @@ export const useDrawStyles = () => {
     (colorName: string) => {
       if (!editor) return;
 
+      editor.markHistoryStoppingPoint('border color');
       editor.setStyleForSelectedShapes(
         BorderColorStyle,
         colorName as typeof BorderColorStyle.defaultValue,
@@ -141,6 +143,7 @@ export const useDrawStyles = () => {
     (fillType: TFill) => {
       if (!editor) return;
 
+      editor.markHistoryStoppingPoint('fill type');
       editor.setStyleForSelectedShapes(DefaultFillStyle, fillType);
     },
     [editor],

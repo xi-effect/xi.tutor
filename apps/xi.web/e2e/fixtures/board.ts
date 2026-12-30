@@ -2,7 +2,11 @@ import type { Page, Route } from '@playwright/test';
 import { mockAuthenticatedSession, mockNoise } from './apiMocks';
 import { mockUser } from './mockUser';
 
+export const BOARD_SOCKET = /^wss?:\/\/(?:hocus|api)\.sovlium\.ru\//;
+
 const BACKEND = 'https://api.sovlium.ru';
+
+export const E2E_YDOC_ID = 'e2e-ydoc';
 
 const E2E_BOARD = {
   classroomId: 'e2e-classroom',
@@ -46,14 +50,22 @@ const mockMaterial = {
   access_kind: 'classroom',
 };
 
-export async function mockBoardSession(page: Page) {
+type BoardMocks = {
+  /** Сервер совместной работы. Без него доска работает без сети. */
+  collaboration?: (page: Page) => Promise<void>;
+  /** Моки поверх стандартных. */
+  prepare?: (page: Page) => Promise<void>;
+};
+
+export async function mockBoardSession(page: Page, { collaboration }: BoardMocks = {}) {
   await mockNoise(page);
   await mockAuthenticatedSession(
     page,
     mockUser({ onboarding_stage: 'completed', default_layout: 'tutor' }),
   );
 
-  await page.routeWebSocket(/^wss?:\/\/(?:hocus|api)\.sovlium\.ru\//, (socket) => socket.close());
+  if (collaboration) await collaboration(page);
+  else await page.routeWebSocket(BOARD_SOCKET, (socket) => socket.close());
 
   await page.route(`${BACKEND}/api/protected/**`, async (route) => {
     if (route.request().method() === 'OPTIONS') {
@@ -71,7 +83,7 @@ export async function mockBoardSession(page: Page) {
 
     if (url.includes('/materials/') && url.includes('/storage-item/')) {
       await fulfillJson(route, 200, {
-        ydoc_id: 'e2e-ydoc',
+        ydoc_id: E2E_YDOC_ID,
         content_token: 'e2e-token',
       });
       return;
@@ -145,13 +157,16 @@ export async function mockContentFileUploads(page: Page) {
   return uploaded;
 }
 
-export function boardPath() {
-  return `/classrooms/${E2E_BOARD.classroomId}/boards/${E2E_BOARD.boardId}?demo=1`;
+/** `demo=1` включает работу без сервера, для совместной доски он не нужен. */
+export function boardPath({ offline = true } = {}) {
+  const path = `/classrooms/${E2E_BOARD.classroomId}/boards/${E2E_BOARD.boardId}`;
+  return offline ? `${path}?demo=1` : path;
 }
 
-export async function openBoard(page: Page) {
-  await mockBoardSession(page);
-  await page.goto(boardPath());
+export async function openBoard(page: Page, mocks: BoardMocks = {}) {
+  await mockBoardSession(page, mocks);
+  await mocks.prepare?.(page);
+  await page.goto(boardPath({ offline: !mocks.collaboration }));
   await page.locator('[data-testid="board-canvas"]').waitFor({ state: 'visible', timeout: 30_000 });
 }
 

@@ -5,7 +5,8 @@ export type TShareShape = {
   props?: { class: string; borderColor?: string; color?: string; fill?: TFill; size?: TSize };
 };
 
-export type XiGeoShapeProps = DrGeoShapeProps & {
+export type XiGeoShapeProps = Omit<DrGeoShapeProps, 'geo'> & {
+  geo: TGeoShape;
   borderColor: TColor | 'none';
   text: string;
 };

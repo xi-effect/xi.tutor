@@ -73,6 +73,7 @@ import {
 } from '../../../demo/demoBoardGuideCamera';
 import { useDrawStore, useFollowUserStore, useBoardPreferencesStore } from '../../../store';
 import { boardCustomShapeUtils } from '../../../shapes/boardShapeUtils';
+import { boardOverlayUtils } from '../../../shapes/connections';
 import { boardCustomTools } from '../../../shapes/boardCustomTools';
 import { registerEmbedGuard } from '../../../shapes/embed/embedGuard';
 import { rememberBoardInsertPoint } from '../../../utils/boardInsertPoint';
@@ -613,6 +614,7 @@ export const DrawCanvas = ({
               store={store}
               tools={boardCustomTools}
               shapeUtils={boardCustomShapeUtils}
+              overlayUtils={boardOverlayUtils}
               components={drawComponents}
               collaboratorCursorLayout={{
                 badgeOffset: { x: 2, y: 4 },

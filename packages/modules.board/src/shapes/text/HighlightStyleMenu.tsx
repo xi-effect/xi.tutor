@@ -27,13 +27,19 @@ type HighlightStyleMenuProps = {
   /** Меняется, когда пользователь выбирает другой текст. Ползунок при этом не сбрасывается. */
   sourceId: string;
   onChange: (style: TextHighlightStyle) => void;
+  onRemove: () => void;
 };
 
 const keepTextSelection = (event: React.MouseEvent) => {
   event.preventDefault();
 };
 
-export const HighlightStyleMenu = ({ value, sourceId, onChange }: HighlightStyleMenuProps) => {
+export const HighlightStyleMenu = ({
+  value,
+  sourceId,
+  onChange,
+  onRemove,
+}: HighlightStyleMenuProps) => {
   const { t } = useTranslation('board');
   const { presets, activePresetIndex, setActivePreset, setHighlightStyle } =
     useTextHighlightStore();
@@ -77,6 +83,18 @@ export const HighlightStyleMenu = ({ value, sourceId, onChange }: HighlightStyle
       onMouseDown={keepTextSelection}
       onPointerDown={(event) => event.stopPropagation()}
     >
+      <button
+        type="button"
+        data-text-highlight-remove=""
+        className="border-border-default h-6 w-6 shrink-0 rounded-full border-2 hover:scale-110"
+        style={{
+          backgroundImage: 'repeating-conic-gradient(rgba(0,0,0,0.3) 0% 25%, transparent 0% 50%)',
+          backgroundSize: '10px 10px',
+        }}
+        title={t('textFormat.highlightRemove')}
+        aria-label={t('textFormat.highlightRemove')}
+        onClick={onRemove}
+      />
       <div className="flex shrink-0 items-center gap-1.5">
         {presets.map((preset, index) => {
           const colorOption = getBoardColorOption(preset.color);
@@ -159,6 +177,7 @@ type TextFormattingBarProps = {
   highlightMenuOpen: boolean;
   onHighlightMenuClose: () => void;
   onHighlightChange: (style: TextHighlightStyle) => void;
+  onHighlightRemove: () => void;
   children: ReactNode;
 };
 
@@ -169,6 +188,7 @@ export const TextFormattingBar = ({
   highlightMenuOpen,
   onHighlightMenuClose,
   onHighlightChange,
+  onHighlightRemove,
   children,
 }: TextFormattingBarProps) => {
   useEffect(() => {
@@ -192,6 +212,10 @@ export const TextFormattingBar = ({
           value={highlightValue}
           sourceId={highlightSourceId}
           onChange={onHighlightChange}
+          onRemove={() => {
+            onHighlightRemove();
+            onHighlightMenuClose();
+          }}
         />
       )}
       <div className={cn(boardTextToolbarClass, 'items-center')}>{children}</div>

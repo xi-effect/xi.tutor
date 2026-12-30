@@ -52,6 +52,9 @@ const TRANSIENT_SELECT_PATHS = [
   'select.editing_shape',
   'select.pointing_shape',
   'select.pointing_handle',
+  'select.pointing_connection_point',
+  'select.dragging_connection_point',
+  'select.choosing_connected_shape',
 ];
 
 export function syncBoardToolLock(editor: Editor): void {

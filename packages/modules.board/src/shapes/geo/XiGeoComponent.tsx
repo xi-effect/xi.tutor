@@ -1,17 +1,22 @@
 import {
+  DrGeoShape,
   DrRichText,
   HTMLContainer,
   RichTextArea,
   RichTextLabel,
   SVGContainer,
+  flowchartGeoTypeDefinitions,
   getColorValue,
   getFontFamily,
+  getGeoShapePath,
   toRichText,
   useEditor,
   useValue,
 } from '@ibodr/draw';
 import { runWithoutHistory } from '../../utils/runWithoutHistory';
-import { getFillColor, getSizeInPixels } from './geoUtils';
+import { getHighlightInkVars } from '../text/highlightStyle';
+import { getGeoLabelArea } from './geoLabelArea';
+import { getFillColor, getGeoTextColor, getSizeInPixels } from './geoUtils';
 import type { XiGeoShape, XiGeoShapeProps } from './type';
 
 type XiGeoComponentT = {
@@ -22,11 +27,9 @@ type RichTextChangeDataT = {
   richText: DrRichText;
 };
 
-const DEFAULT_SIZE_SCALE = 0.6;
-
 export const XiGeoComponent: React.FC<XiGeoComponentT> = ({ shape }) => {
   const editor = useEditor();
-  const { borderColor, color, fill, size, text, w, h, labelColor, font, richText } =
+  const { borderColor, color, fill, size, text, w, labelColor, font, richText } =
     shape.props as XiGeoShapeProps;
 
   // Логика для обратной совместимости со старыми фигурами
@@ -58,13 +61,17 @@ export const XiGeoComponent: React.FC<XiGeoComponentT> = ({ shape }) => {
     shape.id,
   ]);
 
-  const geometry = editor.getShapeGeometry(shape);
-  const pathData = geometry.getSvgPathData(false);
+  // Высота вместе с приростом под длинный текст: по ней же считаются контур и привязки стрелок
+  const h = shape.props.h + shape.props.growY;
+  const path = getGeoShapePath(shape as unknown as DrGeoShape, 0, flowchartGeoTypeDefinitions);
+  const labelArea = getGeoLabelArea(shape.props.geo, w, h);
   const fillColor = getFillColor(colors, fill, color);
   const hasBorder = borderColor !== 'none';
   const strokeWidth = hasBorder ? getSizeInPixels(size) : 0;
   const strokeColor = hasBorder ? getColorValue(colors, borderColor, 'fill') : 'none';
-  const textColor = getColorValue(colors, labelColor, 'solid');
+  const textColor = getGeoTextColor(colors, { labelColor, fill, color });
+
+  const fontFamily = getFontFamily(theme, font ?? 'draw');
 
   // Устанавливаем текст в фигуру;
   const changeRichTextHandle = ({ richText }: RichTextChangeDataT) => {
@@ -87,26 +94,33 @@ export const XiGeoComponent: React.FC<XiGeoComponentT> = ({ shape }) => {
       }}
     >
       <SVGContainer>
-        {pathData && (
-          <path
-            d={pathData}
-            fill={fillColor}
-            stroke={strokeColor}
-            strokeWidth={strokeWidth}
-            strokeLinejoin="round"
-          />
-        )}
+        <path d={path.toD({ onlyFilled: true })} fill={fillColor} />
+        <path
+          d={path.toD()}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={strokeWidth}
+          strokeLinejoin="round"
+        />
       </SVGContainer>
       <div
         className="absolute z-10"
         style={{
-          width: w * DEFAULT_SIZE_SCALE,
-          height: h * DEFAULT_SIZE_SCALE,
+          left: labelArea.x,
+          top: labelArea.y,
+          width: labelArea.w,
+          height: labelArea.h,
           pointerEvents: 'auto',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           textAlign: 'center',
+          // Поле ввода наследует шрифт: иначе текст при вводе мельче, чем после него
+          fontSize: theme.fontSize,
+          fontFamily,
+          lineHeight: theme.lineHeight,
+          color: textColor,
+          ...getHighlightInkVars(labelColor),
         }}
       >
         {isEditing ? (
@@ -128,12 +142,14 @@ export const XiGeoComponent: React.FC<XiGeoComponentT> = ({ shape }) => {
             type="xi-geo"
             shapeId={shape.id}
             fontSize={theme.fontSize}
-            fontFamily={getFontFamily(theme, font ?? 'draw')}
+            fontFamily={fontFamily}
             lineHeight={theme.lineHeight}
             textAlign="center"
             verticalAlign="middle"
             isSelected={isSelected}
             labelColor={textColor}
+            // Обводка цвета доски нужна тексту без заливки, на заливке она выглядит ореолом
+            showTextOutline={fill === 'none'}
             hasCustomTabBehavior
           />
         )}
