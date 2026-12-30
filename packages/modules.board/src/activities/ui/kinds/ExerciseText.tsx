@@ -1,6 +1,6 @@
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { splitMathText } from 'pages.bank/latex';
+import { splitMathText } from 'modules.bank/latex';
 import { cn } from '@xipkg/utils';
 
 const renderLatex = (latex: string, displayMode: boolean) => {

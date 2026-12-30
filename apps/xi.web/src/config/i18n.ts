@@ -79,7 +79,7 @@ const loadTranslations = async () => {
     import('pages.classroom/locales'),
     import('pages.classrooms/locales'),
     import('pages.materials/locales'),
-    import('pages.bank/locales'),
+    import('modules.bank/locales'),
     import('pages.payments/locales'),
     import('modules.board/locales'),
     import('modules.shortcuts/locales'),
@@ -308,6 +308,20 @@ const initI18n = async () => {
   i18n.on('languageChanged', (lng) => {
     syncLanguageSideEffects(lng);
   });
+
+  if (import.meta.hot) {
+    import.meta.hot.accept('modules.bank/locales', async () => {
+      const { mathBankEn, mathBankRu } = await import('modules.bank/locales');
+      i18n.addResourceBundle('en', 'mathBank', mathBankEn, true, true);
+      i18n.addResourceBundle('ru', 'mathBank', mathBankRu, true, true);
+    });
+
+    import.meta.hot.accept('pages.bank/locales', async () => {
+      const { mathBankEn, mathBankRu } = await import('pages.bank/locales');
+      i18n.addResourceBundle('en', 'mathBank', mathBankEn, true, true);
+      i18n.addResourceBundle('ru', 'mathBank', mathBankRu, true, true);
+    });
+  }
 };
 
 export const i18nInitPromise = initI18n();

@@ -58,6 +58,7 @@
     "i18next": "24.2.2",
     "motion": "^13.1.1",
     "dayjs": "1.11.13",
+    "modules.bank": "workspace:*",
     "modules.board": "workspace:*",
     "modules.calls": "workspace:*",
     "modules.editor": "workspace:*",

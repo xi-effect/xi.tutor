@@ -18,6 +18,8 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@xipkg/utils';
 import { useCurrentUser } from 'common.services';
 import { useBlockMenuActions, useYjsContext } from '../../hooks';
+import { useEditorInstanceId } from '../../context/EditorInstanceContext';
+import { useEditorFeatures } from '../../context/EditorFeaturesContext';
 import { Editor } from '@tiptap/core';
 import { useInterfaceStore } from '../../store/interfaceStore';
 import { ActiveBlockT } from '../../types';
@@ -73,8 +75,17 @@ export const BlockMenu = ({
   const isMac = navigator.platform.toUpperCase().includes('MAC');
   const { data: user } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
-  const { openModal, openCloudPicker, openMathBankPicker } = useInterfaceStore();
+  const { openModal, openCloudPicker, openMathBankPicker, setOwnerId } = useInterfaceStore();
   const { storageItem } = useYjsContext();
+  const instanceId = useEditorInstanceId();
+  const { exercise: canUseExercise, mathBank: canUseMathBank } = useEditorFeatures();
+  const canUseCloud = Boolean(storageItem.content_token);
+
+  const claimOwner = () => {
+    if (instanceId) {
+      setOwnerId(instanceId);
+    }
+  };
   const { insertBlock, duplicate, remove, moveUp, moveDown, insertCode } = useBlockMenuActions(
     editor,
     getActiveBlock,
@@ -96,15 +107,18 @@ export const BlockMenu = ({
   const alignBlock = mode === 'ops' ? getActiveBlock() : undefined;
 
   const pickFromComputer = (fileMode: 'image' | 'file') => {
+    claimOwner();
     pickAndInsertComputerFiles(editor, storageItem.content_token, getActiveBlock(), fileMode);
   };
 
   const pickFromCloud = () => {
+    claimOwner();
     openCloudPicker(getActiveBlock());
   };
 
   const pickFromMathBank = () => {
-    void import('pages.bank/picker');
+    claimOwner();
+    void import('modules.bank/picker');
     openMathBankPicker(getActiveBlock());
   };
 
@@ -135,22 +149,24 @@ export const BlockMenu = ({
               </DropdownMenuItem>
             ))}
 
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger
-                className={menuSubTriggerClass}
-                data-umami-event="editor-activity-open"
-              >
-                <Activity className="size-6" />
-                <span>{t('blockMenu.exercise')}</span>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className={menuContentClass}>
-                <ActivityKindMenuItems
-                  onSelect={(kind) => insertActivityBlock(editor, kind, getActiveBlock())}
-                />
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+            {canUseExercise ? (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger
+                  className={menuSubTriggerClass}
+                  data-umami-event="editor-activity-open"
+                >
+                  <Activity className="size-6" />
+                  <span>{t('blockMenu.exercise')}</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className={menuContentClass}>
+                  <ActivityKindMenuItems
+                    onSelect={(kind) => insertActivityBlock(editor, kind, getActiveBlock())}
+                  />
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            ) : null}
 
-            {isTutor ? (
+            {isTutor && canUseMathBank ? (
               <DropdownMenuItem
                 className={menuItemClass}
                 onSelect={pickFromMathBank}
@@ -174,7 +190,7 @@ export const BlockMenu = ({
                   <Laptop size="sm" className="size-6" />
                   <span>{t('blockMenu.fromComputer')}</span>
                 </DropdownMenuItem>
-                {isTutor ? (
+                {isTutor && canUseCloud ? (
                   <DropdownMenuItem className={menuItemClass} onSelect={pickFromCloud}>
                     <Materials size="sm" className="size-6" />
                     <span>{t('blockMenu.fromCloud')}</span>
@@ -196,7 +212,7 @@ export const BlockMenu = ({
                   <Laptop size="sm" className="size-6" />
                   <span>{t('blockMenu.fromComputer')}</span>
                 </DropdownMenuItem>
-                {isTutor ? (
+                {isTutor && canUseCloud ? (
                   <DropdownMenuItem className={menuItemClass} onSelect={pickFromCloud}>
                     <Materials size="sm" className="size-6" />
                     <span>{t('blockMenu.fromCloud')}</span>
@@ -204,7 +220,10 @@ export const BlockMenu = ({
                 ) : null}
                 <DropdownMenuItem
                   className={menuItemClass}
-                  onSelect={() => openModal('insertImageLink')}
+                  onSelect={() => {
+                    claimOwner();
+                    openModal('insertImageLink');
+                  }}
                 >
                   <Link size="sm" className="size-6" />
                   <span>{t('blockMenu.fromLink')}</span>
@@ -212,7 +231,13 @@ export const BlockMenu = ({
               </DropdownMenuSubContent>
             </DropdownMenuSub>
 
-            <DropdownMenuItem className={menuItemClass} onSelect={() => openModal('insertEmbed')}>
+            <DropdownMenuItem
+              className={menuItemClass}
+              onSelect={() => {
+                claimOwner();
+                openModal('insertEmbed');
+              }}
+            >
               <Link size="sm" className="size-6" />
               <span>{t('blockMenu.embed')}</span>
             </DropdownMenuItem>

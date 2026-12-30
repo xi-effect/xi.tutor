@@ -4,6 +4,7 @@ import { I18nextProvider } from 'react-i18next';
 import { Toaster } from 'sonner';
 import '../../src/index.css';
 import { useBrowserRecordingDownloads } from '../../../../packages/modules.calls/src/lessonRecording/RecordingReadyToast';
+import { LessonRecorder } from '../../../../packages/modules.calls/src/lessonRecording/LessonRecorder';
 import { createBrowserRecordingSink } from '../../../../packages/modules.calls/src/lessonRecording/sinks';
 import lessonRecording from '../../../../packages/modules.calls/src/lessonRecording/locales/en.json';
 
@@ -16,11 +17,32 @@ async function makeVideoSample(): Promise<{ data: Blob; durationMs: number }> {
   canvas.height = 96;
   const context = canvas.getContext('2d')!;
   const stream = canvas.captureStream(15);
-  const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+  const audio = new AudioContext();
+  await audio.resume();
+  const microphone = (hz: number) => {
+    const source = audio.createOscillator();
+    source.frequency.value = hz;
+    const destination = audio.createMediaStreamDestination();
+    source.connect(destination);
+    source.start();
+    return destination.stream.getAudioTracks()[0];
+  };
+  const first = microphone(440);
   const chunks: Blob[] = [];
-  recorder.ondataavailable = ({ data }) => chunks.push(data);
-  const stopped = new Promise<void>((resolve) => {
-    recorder.addEventListener('stop', () => resolve(), { once: true });
+  const recorder = await LessonRecorder.start({
+    videoStream: stream,
+    mimeType: 'video/webm;codecs=vp8,opus',
+    format: 'webm',
+    audioSources: [{ id: 'mic', track: first }],
+    sink: {
+      async write(blob) {
+        chunks.push(blob);
+      },
+      async abort() {},
+      async finalize() {
+        return { filename: 'lesson.webm', sizeBytes: new Blob(chunks).size };
+      },
+    },
   });
   const start = performance.now();
   const paint = () => {
@@ -29,18 +51,23 @@ async function makeVideoSample(): Promise<{ data: Blob; durationMs: number }> {
     context.fillRect(0, 0, canvas.width, canvas.height);
   };
   paint();
-  recorder.start(250);
+
   const timer = window.setInterval(paint, 40);
-  await new Promise<void>((resolve) => window.setTimeout(resolve, 2200));
+  await new Promise<void>((resolve) => window.setTimeout(resolve, 1100));
+  const second = microphone(880);
+  first.stop();
+  recorder.setAudioSources([{ id: 'mic', track: second }]);
+  await new Promise<void>((resolve) => window.setTimeout(resolve, 1100));
   const durationMs = performance.now() - start;
-  recorder.stop();
-  await stopped;
+  await recorder.stop();
+  second.stop();
+  await audio.close();
   window.clearInterval(timer);
   stream.getTracks().forEach((track) => track.stop());
   return { data: new Blob(chunks, { type: 'video/webm' }), durationMs };
 }
 
-function RecordingHarness() {
+export function RecordingHarness() {
   const { showReady } = useBrowserRecordingDownloads(owner);
   const finish = async (realMedia = false) => {
     let durationMs = 0;

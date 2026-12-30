@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button } from '@xipkg/button';
 import { useTranslation } from 'react-i18next';
 import type { BankSubject, MathBankCatalogItem, MathBankExamIndexItem } from 'features.bank';
@@ -20,6 +21,7 @@ type MathBankToolbarProps = {
   onSubjectChange: (subject: BankSubject) => void;
   onChange: (filters: MathBankFiltersT) => void;
   onReset: () => void;
+  leading?: ReactNode;
 };
 
 export const MathBankToolbar = ({
@@ -31,12 +33,14 @@ export const MathBankToolbar = ({
   onSubjectChange,
   onChange,
   onReset,
+  leading,
 }: MathBankToolbarProps) => {
   const { t } = useTranslation('mathBank');
   const showReset = hasActiveMathBankFilters(filters);
 
   return (
     <div className="flex w-full flex-wrap items-center gap-3">
+      {leading}
       <SubjectFilter value={subject} onChange={onSubjectChange} />
       <GradeFilter
         value={filters.grades}

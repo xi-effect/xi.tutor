@@ -142,7 +142,24 @@ test('WebM скачивается из тоста и перематываетс�
         const ended = waitFor('ended');
         await video.play();
         await ended;
-        return { duration, position, ended: video.ended };
+        const audio = new OfflineAudioContext(1, 1, 48000);
+        const decoded = await audio.decodeAudioData(new Uint8Array(bytes).buffer);
+        const samples = decoded.getChannelData(0);
+        const frequencyAt = (time: number) => {
+          const start = Math.round(time * decoded.sampleRate);
+          let crossings = 0;
+          for (let i = start; i < start + decoded.sampleRate / 4; i++) {
+            if (samples[i] < 0 && samples[i + 1] >= 0) crossings++;
+          }
+          return crossings * 4;
+        };
+        return {
+          duration,
+          position,
+          ended: video.ended,
+          first: frequencyAt(0.5),
+          second: frequencyAt(1.7),
+        };
       } finally {
         video.remove();
         URL.revokeObjectURL(url);
@@ -154,6 +171,8 @@ test('WebM скачивается из тоста и перематываетс�
   expect(media.duration).toBeLessThan(3);
   expect(media.position).toBeCloseTo(1.5, 1);
   expect(media.ended).toBe(true);
+  expect(Math.abs(media.first - 440)).toBeLessThan(20);
+  expect(Math.abs(media.second - 880)).toBeLessThan(20);
 });
 
 test('при исчерпании квоты предупреждает и отдаёт доступный фрагмент', async ({ page }) => {

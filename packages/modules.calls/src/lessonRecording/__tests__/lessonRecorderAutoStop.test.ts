@@ -88,3 +88,53 @@ it('automatically notifies the host and offers partial media after a failed writ
   expect(sink.finalize).not.toHaveBeenCalled();
   expect(video.stop).toHaveBeenCalledOnce();
 });
+
+it('waits for the final dataavailable after inactive and drains writes before closing', async () => {
+  vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+  vi.stubGlobal('MediaStream', class {});
+  const video = Object.assign(new EventTarget(), {
+    readyState: 'live',
+    muted: false,
+    stop: vi.fn(),
+  });
+  const chunks: string[] = [];
+  const finalize = vi.fn(async () => ({
+    filename: 'lesson.webm',
+    sizeBytes: chunks.join('').length,
+  }));
+  const recorder = await LessonRecorder.start({
+    videoStream: {
+      getTracks: () => [video],
+      getVideoTracks: () => [video],
+    } as unknown as MediaStream,
+    mixer: {
+      isRunning: false,
+      resume: async () => {},
+      close: async () => {},
+      setPlayback() {},
+      sync() {},
+    } as unknown as ConferenceAudioMixer,
+    audioSources: [],
+    sink: {
+      async write(blob) {
+        chunks.push(await blob.text());
+      },
+      finalize,
+      abort: vi.fn(),
+    },
+    mimeType: 'video/webm',
+    format: 'webm',
+  });
+  const media = TestMediaRecorder.instance;
+  media.write('first');
+  media.state = 'inactive';
+  const saved = recorder.stop();
+  expect(recorder.stop()).toBe(saved);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(finalize).not.toHaveBeenCalled();
+  media.write('last');
+  media.dispatchEvent(new Event('stop'));
+  await expect(saved).resolves.toMatchObject({ sizeBytes: 9 });
+  expect(chunks).toEqual(['first', 'last']);
+  expect(finalize).toHaveBeenCalledOnce();
+});

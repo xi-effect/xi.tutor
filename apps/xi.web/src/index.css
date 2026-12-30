@@ -106,6 +106,7 @@
 /* calls-tailwind-sources:end */
 @source "../../../packages/modules.calendar/src";
 @source "../../../packages/modules.editor/src";
+@source "../../../packages/modules.bank/src";
 @source "../../../packages/common.ui/src";
 @source "../../../packages/common.services/src";
 @source "../../../packages/pages.classrooms/src";

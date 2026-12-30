@@ -10,6 +10,8 @@ import { CloudFilesPicker } from 'pages.materials';
 import { useTranslation } from 'react-i18next';
 import { useInterfaceStore } from '../../store/interfaceStore';
 import { useYjsContext } from '../../hooks';
+import { useEditorInstanceId } from '../../context/EditorInstanceContext';
+import { useEditorFeatures } from '../../context/EditorFeaturesContext';
 import { insertLibraryFileToEditor } from '../../utils/insertLibraryFileToEditor';
 import { toast } from 'sonner';
 import { insertMathTaskToEditor } from '../../utils/insertMathTaskToEditor';
@@ -17,7 +19,7 @@ import { normalizeSelectionAfterDrop } from '../../utils/normalizeSelectionAfter
 import { EDITOR_MOBILE_MEDIA_QUERY } from '../../const/breakpoints';
 
 const MathBankPicker = lazy(() =>
-  import('pages.bank/picker').then((module) => ({ default: module.MathBankPicker })),
+  import('modules.bank/picker').then((module) => ({ default: module.MathBankPicker })),
 );
 
 type EditorToolkitProps = {
@@ -31,13 +33,18 @@ export const EditorToolkit: React.FC<EditorToolkitProps> = ({ editor, isReadOnly
   const [hasMountedDragHandle, setHasMountedDragHandle] = useState(false);
   const initialFixDone = React.useRef(false);
   const { storageItem } = useYjsContext();
+  const instanceId = useEditorInstanceId();
+  const { mathBank: canUseMathBank } = useEditorFeatures();
   const {
     cloudPickerOpen,
     closeCloudPicker,
     mathBankPickerOpen,
     closeMathBankPicker,
     insertAnchor,
+    ownerId,
   } = useInterfaceStore();
+  const isActiveInstance = !instanceId || !ownerId || ownerId === instanceId;
+  const canUseCloud = Boolean(storageItem.content_token);
   const [mathBankPickerMounted, setMathBankPickerMounted] = useState(false);
 
   useEffect(() => {
@@ -87,25 +94,32 @@ export const EditorToolkit: React.FC<EditorToolkitProps> = ({ editor, isReadOnly
       )}
       {isMobile && canShowToolbar && <MobileEditorControls editor={editor} />}
       <BubbleMenuWrapper editor={editor} isReadOnly={isReadOnly} />
-      <ImageLinkModal />
-      <EmbedInsertModal />
-      <CloudFilesPicker
-        open={cloudPickerOpen}
-        onOpenChange={(open) => {
-          if (!open) closeCloudPicker();
-        }}
-        addLabel={t('blockMenu.cloudAddToNote')}
-        description={t('blockMenu.cloudFilesDescription')}
-        umamiPrefix="editor"
-        onSelect={async (file) => {
-          try {
-            await insertLibraryFileToEditor(editor, file, storageItem.content_token, insertAnchor);
-          } catch (error) {
-            console.error('Ошибка при вставке файла из облака:', error);
-          }
-        }}
-      />
-      {mathBankPickerMounted ? (
+      {isActiveInstance ? <ImageLinkModal /> : null}
+      {isActiveInstance ? <EmbedInsertModal /> : null}
+      {isActiveInstance && canUseCloud ? (
+        <CloudFilesPicker
+          open={cloudPickerOpen}
+          onOpenChange={(open) => {
+            if (!open) closeCloudPicker();
+          }}
+          addLabel={t('blockMenu.cloudAddToNote')}
+          description={t('blockMenu.cloudFilesDescription')}
+          umamiPrefix="editor"
+          onSelect={async (file) => {
+            try {
+              await insertLibraryFileToEditor(
+                editor,
+                file,
+                storageItem.content_token,
+                insertAnchor,
+              );
+            } catch (error) {
+              console.error('Ошибка при вставке файла из облака:', error);
+            }
+          }}
+        />
+      ) : null}
+      {isActiveInstance && canUseMathBank && mathBankPickerMounted ? (
         <Suspense fallback={null}>
           <MathBankPicker
             open={mathBankPickerOpen}

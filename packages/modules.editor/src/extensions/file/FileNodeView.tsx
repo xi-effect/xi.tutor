@@ -1,6 +1,7 @@
 import { NodeViewWrapper, NodeViewProps } from '@tiptap/react';
 import { Download } from '@xipkg/icons';
 import { downloadFileRequest } from 'common.services';
+import { downloadEditorSrc } from '../../utils/persistEditorFile';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useNodeActiveBlock, useYjsContext } from '../../hooks';
@@ -15,12 +16,14 @@ export const FileNodeView = ({ node, getPos }: NodeViewProps) => {
   const fileSize = Number(node.attrs.fileSize) || 0;
 
   const handleDownload = () => {
-    if (!node.attrs.src || !storageToken) return;
+    if (!node.attrs.src) return;
     toast.success(t('media.downloadStarted'));
-    void downloadFileRequest({
-      fileId: node.attrs.src,
-      fileName,
-      token: storageToken,
+    downloadEditorSrc(node.attrs.src, fileName, storageToken, () => {
+      void downloadFileRequest({
+        fileId: node.attrs.src,
+        fileName,
+        token: storageToken,
+      });
     });
   };
 

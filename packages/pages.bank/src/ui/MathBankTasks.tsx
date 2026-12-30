@@ -2,13 +2,14 @@ import { type RefObject, useEffect, useMemo, useState } from 'react';
 import { GridVirtualizer } from '@xipkg/gridvirtualizer';
 import { useMediaQuery } from '@xipkg/utils';
 import type { MathTaskSearch, MathTaskSearchDocument, BankSubject } from 'features.bank';
-import { hasActiveMathBankFilters, searchMathBank } from '../utils/filters';
 import {
+  MathBankEmpty,
+  hasActiveMathBankFilters,
+  searchMathBank,
   useMathBankFavorites,
   useToggleMathBankFavorite,
-} from '../hooks/useToggleMathBankFavorite';
-import type { MathBankFiltersT } from '../types';
-import { MathBankEmpty } from './MathBankEmpty';
+  type MathBankFiltersT,
+} from 'modules.bank';
 import { MathBankSkeleton } from './MathBankSkeleton';
 import { MathBankTaskCard } from './MathBankTaskCard';
 import { MathBankTaskModal } from './MathBankTaskModal';

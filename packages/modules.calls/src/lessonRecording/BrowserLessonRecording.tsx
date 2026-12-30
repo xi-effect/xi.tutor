@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { subscribeDisplayCaptureAudio } from 'common.platform';
+import { useRoom } from '@xipkg/calls-providers';
 import { useCurrentUser } from 'common.services';
 import {
+  collectConferenceAudioSources,
   LessonRecordingPresenceSync,
   useConferenceAudioSources,
   useCurrentClassroomId,
@@ -11,6 +13,7 @@ import {
   usePublishLessonRecording,
 } from '@xipkg/calls-hooks';
 import { useLessonRecordingControlsStore } from '@xipkg/calls-store';
+import { watchRecordingRoom } from './watchRecordingRoom';
 import { RecordingBar } from './RecordingBar';
 import { useBrowserRecordingDownloads } from './RecordingReadyToast';
 import { ConferenceAudioMixer } from './audioMixer';
@@ -47,6 +50,7 @@ function BrowserLessonRecording({
   const { t } = useTranslation('lessonRecording');
   const { data: user } = useCurrentUser();
   const isTutor = user?.default_layout === 'tutor';
+  const { room } = useRoom();
   const audio = useConferenceAudioSources();
   const screenShare = useScreenShareAudioSources();
   const publish = usePublishLessonRecording();
@@ -141,7 +145,7 @@ function BrowserLessonRecording({
 
   useEffect(() => {
     useLessonRecordingControlsStore.getState().setSession({
-      visible: Boolean(isTutor && audio.connected),
+      visible: Boolean(isTutor && (audio.connected || phase !== 'idle')),
       phase,
       startedAt,
       start: () => startRef.current(),
@@ -155,9 +159,22 @@ function BrowserLessonRecording({
 
   useEffect(() => {
     if (phase !== 'recording') return;
-    if (audio.connected) return;
-    void stopRef.current();
-  }, [audio.connected, phase]);
+    return watchRecordingRoom(
+      room,
+      () => void stopRef.current(),
+      () => {
+        const current = collectConferenceAudioSources(room);
+        audioRef.current = current;
+        recorderRef.current?.setAudioSources(
+          sourcesAlongsidePlayback(
+            current.sources,
+            playbackIncludesCallRef.current,
+            mergeShareAudio(screenShareRef.current, displayAudioRef.current),
+          ),
+        );
+      },
+    );
+  }, [room, audio.connected, phase]);
 
   useEffect(() => {
     if (phase !== 'recording' && phase !== 'stopping') return;
@@ -181,14 +198,15 @@ function BrowserLessonRecording({
     phaseRef.current = 'starting';
     setPhase('starting');
     setError(null);
-    const mixer = new ConferenceAudioMixer();
-    void mixer.resume();
+    let mixer: ConferenceAudioMixer | undefined;
     const mime = selectRecordingMimeType();
     const filename = formatLessonRecordingFilename(new Date(), mime.extension);
     let captured: Awaited<ReturnType<typeof captureLessonTab>> | null = null;
     let sinkCreated = false;
-    let recorderOwned = false;
     try {
+      mixer = new ConferenceAudioMixer();
+      // Не теряем пользовательский жест для выбора вкладки. Повторный resume — в LessonRecorder.
+      void mixer.resume().catch(() => undefined);
       captured = await captureLessonTab();
       const playbackIncludesCall = captured.playbackIncludesCall && Boolean(captured.playbackTrack);
       playbackIncludesCallRef.current = playbackIncludesCall;
@@ -198,6 +216,7 @@ function BrowserLessonRecording({
       const recorder = await LessonRecorder.start({
         mixer,
         videoStream: captured.video,
+        videoBitsPerSecond: 5_000_000,
         extraStream: captured.extraStream,
         playbackTrack: captured.playbackTrack,
         audioSources: sourcesAlongsidePlayback(
@@ -224,7 +243,6 @@ function BrowserLessonRecording({
         },
         { once: true },
       );
-      recorderOwned = true;
       recorderRef.current = recorder;
       setStartedAt(recorder.startedAt);
       setPhase('recording');
@@ -237,8 +255,8 @@ function BrowserLessonRecording({
       });
     } catch (caught) {
       playbackIncludesCallRef.current = false;
-      if (!recorderOwned) await mixer.close().catch(() => undefined);
       if (!sinkCreated) {
+        await mixer?.close().catch(() => undefined);
         captured?.video.getTracks().forEach((track) => track.stop());
         captured?.extraStream?.getTracks().forEach((track) => track.stop());
       }
