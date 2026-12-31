@@ -263,6 +263,7 @@ export {
   reloadOnceOnStaleChunk,
   resetStaleChunkReloadState,
 } from './src/staleChunkError';
+export { reloadFreshApp, stripFreshReloadParam } from './src/reloadFreshApp';
 export {
   TIMEZONE_STORAGE_KEY,
   PINNED_TIME_ZONES,

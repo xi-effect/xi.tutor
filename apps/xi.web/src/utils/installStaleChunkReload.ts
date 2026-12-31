@@ -1,4 +1,4 @@
-import { reloadOnceOnStaleChunk } from 'common.utils';
+import { reloadOnceOnStaleChunk, stripFreshReloadParam } from 'common.utils';
 
 /**
  * Официальный хук Vite: после деплоя старые hashed-чанки отдают 404,
@@ -10,6 +10,8 @@ export const installStaleChunkReload = () => {
   if (typeof window === 'undefined') {
     return;
   }
+
+  stripFreshReloadParam();
 
   window.addEventListener('vite:preloadError', (event) => {
     if (reloadOnceOnStaleChunk()) {

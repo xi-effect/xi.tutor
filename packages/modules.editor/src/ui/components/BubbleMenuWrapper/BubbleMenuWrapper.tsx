@@ -50,7 +50,10 @@ export const BubbleMenuWrapper = ({ editor, isReadOnly }: BubbleMenuProps) => {
         return isValidTextSelectionForBubbleMenu(state);
       }}
       options={{
-        placement: 'top',
+        // top-start: меню начинается у выделенного текста и не заезжает в gutter ручки блока.
+        placement: 'top-start',
+        offset: 8,
+        shift: { padding: 8 },
       }}
     >
       <BubbleButton ariaLabel={t('bubbleMenu.bold')} type="bold" isActive={activeStates.bold}>

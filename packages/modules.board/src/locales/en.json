@@ -923,6 +923,7 @@
     "missingDocument": "This board is missing or unavailable. Check the link and your access permissions.",
     "connection": "Could not connect to the board.",
     "retry": "Try again",
+    "reload": "Reload the app",
     "board": "The board failed to open. Refresh the page.",
     "activity": "The activity failed to open"
   }

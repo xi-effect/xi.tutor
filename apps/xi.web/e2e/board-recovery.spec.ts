@@ -51,6 +51,7 @@ test('Доска — после двух повторов Server Error поль�
   const { tokens, documents } = await openWithAuth(page, 'Server Error', 3);
   const retry = page.getByRole('button', { name: 'Попробовать снова' });
   await expect(retry).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('button', { name: 'Загрузить заново' })).toBeVisible();
   expect(tokens.length).toBe(3);
   await retry.click();
   await expect(page.getByTestId('board-canvas')).toBeVisible();

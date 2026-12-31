@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import i18n from 'i18next';
 import { reportBoardProblem, type BoardProblemArea } from '../utils/boardProblem';
+import { BoardProblemScreen } from './BoardProblemScreen';
 
 type BoundaryArea = Extract<BoardProblemArea, 'board-render' | 'activity-render'>;
 
@@ -30,15 +31,11 @@ export class BoardProblemBoundary extends Component<Props, State> {
 
     const activity = this.props.area === 'activity-render';
     return (
-      <div
-        className={
-          activity
-            ? 'text-text-secondary flex h-full w-full items-center justify-center p-3 text-center text-xs'
-            : 'text-text-secondary flex h-full w-full items-center justify-center p-6 text-center text-sm'
-        }
-      >
-        {i18n.t(activity ? 'problem.activity' : 'problem.board', { ns: 'board' })}
-      </div>
+      <BoardProblemScreen
+        compact={activity}
+        freshReload={!activity}
+        message={i18n.t(activity ? 'problem.activity' : 'problem.board', { ns: 'board' })}
+      />
     );
   }
 }

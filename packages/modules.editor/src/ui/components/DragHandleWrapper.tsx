@@ -1,4 +1,5 @@
 import { Editor } from '@tiptap/core';
+import { Button } from '@xipkg/button';
 import { Add, Close, Move } from '@xipkg/icons';
 
 import DragHandle from '@tiptap/extension-drag-handle-react';
@@ -13,6 +14,7 @@ import { setDragHandleLocked } from '../../utils/setDragHandleLocked';
 import {
   getDragHandleElement,
   getFirstBlockAnchor,
+  getFirstLineHeight,
   positionDragHandle,
 } from '../../utils/positionDragHandle';
 
@@ -64,6 +66,7 @@ function snapToEditorGutter(editor: Editor) {
 
 const handleButtonClass = 'drag-handle-btn';
 const handleIconClass = 'drag-handle-icon';
+const actionIconClass = `${handleIconClass} fill-action-primary-text`;
 
 /** Без edge detection: иначе при движении к ручке цель прыгает с пункта на весь список. */
 const NESTED_DRAG_OPTIONS = {
@@ -175,7 +178,7 @@ export const DragHandleWrapper = ({
 
   const computePositionConfig = useMemo(
     () => ({
-      placement: 'left-start' as const,
+      placement: 'left' as const,
       strategy: 'absolute' as const,
       middleware: [snapToEditorGutter(editor)],
     }),
@@ -190,6 +193,7 @@ export const DragHandleWrapper = ({
     if (!blockDom) return null;
 
     const nodeRect = blockDom.getBoundingClientRect();
+    const firstLineHeight = getFirstLineHeight(blockDom);
     const { left, right } = getEditorContentBox(editor.view.dom);
 
     return {
@@ -199,7 +203,7 @@ export const DragHandleWrapper = ({
           x: left,
           y: nodeRect.top,
           width: Math.max(0, right - left),
-          height: nodeRect.height,
+          height: firstLineHeight,
         }),
     };
   }, [editor]);
@@ -307,8 +311,10 @@ export const DragHandleWrapper = ({
           getActiveBlock={getActiveBlock}
           mode="insert"
         >
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="s"
             draggable={false}
             className={`${handleButtonClass} cursor-pointer`}
             aria-label={t('dragHandle.addBlock')}
@@ -318,11 +324,11 @@ export const DragHandleWrapper = ({
             onPointerCancel={unlockHandleIfMenuClosed}
           >
             {isInsertOpen ? (
-              <Close className={handleIconClass} />
+              <Close theme="onBrand" className={actionIconClass} />
             ) : (
-              <Add className={handleIconClass} />
+              <Add theme="onBrand" className={actionIconClass} />
             )}
-          </button>
+          </Button>
         </BlockMenu>
 
         {/*

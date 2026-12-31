@@ -27,6 +27,7 @@ import {
   useBoardBackgroundSync,
 } from '../../../hooks';
 import { BoardProblem } from '../../../utils/boardProblem';
+import { BoardProblemScreen } from '../../BoardProblemScreen';
 import { useYjsContext } from '../../../providers/YjsProvider';
 import { buildBoardSnapshot, downloadBoardArchive } from '../../../utils/downloadBoardArchive';
 import { hiddenComponents } from '../../../utils/customConfig';
@@ -469,17 +470,15 @@ export const DrawCanvas = ({
       boardError.area === 'yjs-auth' &&
       boardError.details?.reason === 'YDoc not found';
     return (
-      <div className="text-text-secondary flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
-        {i18n.t(
+      <BoardProblemScreen
+        message={i18n.t(
           missing ? 'problem.missingDocument' : retryAuth ? 'problem.connection' : 'problem.board',
           { ns: 'board' },
         )}
-        {retryAuth && (
-          <button type="button" className="text-text-primary underline" onClick={retryAuth}>
-            {i18n.t('problem.retry', { ns: 'board' })}
-          </button>
-        )}
-      </div>
+        retryLabel={retryAuth ? i18n.t('problem.retry', { ns: 'board' }) : undefined}
+        onRetry={retryAuth}
+        freshReload={!missing}
+      />
     );
   }
 
